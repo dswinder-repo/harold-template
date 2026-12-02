@@ -1,12 +1,16 @@
 {
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "harold",
-  "description": "Harold: a chief-of-staff operating system. Boots from your Harold workspace and enforces filing at the end of every turn.",
-  "owner": { "name": "[YOUR NAME]" },
+  "description": "Harold: the operator's chief-of-staff operating system. Boots the constitution, playbooks, project map and due work from the Harold workspace, and checks filing at session end.",
+  "owner": {
+    "name": "Harold operator"
+  },
   "plugins": [
     {
       "name": "harold",
-      "source": "./tools/harold-plugin",
-      "description": "Boots Harold at session start, gates tools until an oversized boot is read, and files and saves at the end of every turn."
+      "description": "The Harold skills (analyst, compile, debrief, done, intake, morning-brief, push, status), each routing to its playbook, plus boot-harold and the SessionStart/Stop/SessionEnd hooks that call bin/harold.",
+      "category": "productivity",
+      "source": "./tools/harold-plugin"
     }
   ]
 }

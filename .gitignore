@@ -1,64 +1,57 @@
-# ── OS / editors ─────────────────────────────────────────
 .DS_Store
+.env
+.env.*
+!.env.example
+*.env
+.venv/
+venv/
+node_modules/
+dist/
+build/
+__pycache__/
+*.pyc
+*.pyo
+.next/
+.vercel/
+.turbo/
+.cache/
+*.tsbuildinfo
+npm-debug.log*
+.pnpm-debug.log*
 .vscode/
 .idea/
 *.swp
+*.bak
+*.lock/
 
-# ── Dependencies / build ─────────────────────────────────
-node_modules/
-__pycache__/
-*.pyc
-.venv/
-venv/
-dist/
-build/
-
-# ── Secrets: never in the repo. They live in ~/.harold/env ──
-.env
-.env.*
-*.env
-.mcp.json
-.cursor/mcp.json
-.codex/config.toml
+# Credentials: never committed
 *.key
 *.pem
 **/credentials.json
 **/service-account*.json
-# Agent sign-in files (scheduled jobs keep them in repository secrets, never here)
 **/auth.json
 **/oauth_creds.json
-# The env templates are meant to be committed: they hold no values.
-!.env.example
-# Harold's non-secret, committed settings (HAROLD_TZ, HAROLD_BRIEF_TIME, ...): read only for HAROLD_* names.
-!harold/settings.env
 
-# ── Harold runtime state (rebuilt or per-machine) ────────
-harold/search.db*
-harold/active-sessions/*.json
-harold/active-sessions/.state/
-*.lock/
-harold/crm-queue.jsonl.replaying/
-harold/*.tmp-*
-harold/.brief-job.json
-harold/.brief-context.md
-harold/.housekeeping-job.json
-harold/.housekeeping-context.md
-harold/.last-boot
+# Large media: store elsewhere, link from notes
+*.mp4
+*.mov
+*.webm
+*.zip
+*.dmg
+
+# Local-only harness state
 .claude/settings.local.json
-.claude/scheduled_tasks.lock
+.claude/worktrees/
 **/.claude/worktrees/
 
-# ── Obsidian app state (optional viewer; may hold API keys) ──
-vault/.obsidian/
+# Run state and generated files (bin/harold writes these)
+office/logs/.sessions/
+office/logs/.brief-job.json
+office/logs/.brief-context.md
+office/logs/.housekeeping-job.json
+office/logs/.housekeeping-context.md
+office/logs/.last-boot
+office/logs/*.tmp-*
+tools/index/search.db*
 
-# ── The CRM web app (tools/harold-crm, Next.js) ──────────
-# node_modules/ and .env.local are covered above.
-tools/harold-crm/.next/
-tools/harold-crm/out/
-tools/harold-crm/coverage/
-tools/harold-crm/.vercel/
-tools/harold-crm/next-env.d.ts
-tools/harold-crm/supabase/.temp/
-*.tsbuildinfo
-.pnpm-debug.log*
-npm-debug.log*
+# Nested repositories with their own remotes (a product's code lives in its own repository)

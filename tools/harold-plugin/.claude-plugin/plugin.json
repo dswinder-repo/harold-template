@@ -1,6 +1,8 @@
 {
   "name": "harold",
-  "version": "2.0.0",
-  "description": "Boots Harold (a chief-of-staff operating system) in Cowork: loads the constitution, playbooks, learnings, project map and due work from the connected Harold workspace, and enforces filing at session end. Say 'boot Harold' if it has not booted itself.",
-  "author": { "name": "[YOUR NAME]" }
+  "version": "2.1.2",
+  "description": "Harold, the operator's chief-of-staff operating system: the Harold skills (analyst, compile, debrief, done, intake, morning-brief, push, status), each routing to its playbook in the Harold workspace, plus boot-harold and the boot and close hooks for Cowork.",
+  "author": {
+    "name": "Harold"
+  }
 }

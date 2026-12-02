@@ -22,7 +22,7 @@ body:
     id: version
     attributes:
       label: Starter version
-      description: The commit in harold/upstream.json, or the date you copied the starter.
+      description: The commit in tools/upstream.json, or the date you copied the starter.
   - type: textarea
     id: check
     attributes:

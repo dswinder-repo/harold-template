@@ -4,6 +4,7 @@
 //   each turn agent.end runs `bin/harold close`; when filing is incomplete it answers {action: 'continue'} with the
 //             reason, so Amp starts another turn (bin/harold stops asking after four attempts)
 //   end       when Amp stops the plugin (quitting, reloading) `bin/harold close --final` runs, detached
+// Amp supports plugins only (no shell hooks). After adding or changing this file, run `plugins: reload` in Amp.
 // Written without type annotations so it is also plain JavaScript.
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'

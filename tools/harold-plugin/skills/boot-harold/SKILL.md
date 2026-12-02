@@ -16,14 +16,14 @@ Harold's rules live in prose. This skill guarantees the prose is actually loaded
 If that path does not exist in this harness, resolve the workspace root yourself and run the CLI directly:
 
 ```bash
-ROOT="${HAROLD_ROOT:-${CLAUDE_PROJECT_DIR:-$HOME/Documents/Harold}}"; [ -x "$ROOT/bin/harold" ] || ROOT="$(dirname "$(find /sessions /mnt /workspace "$HOME" -maxdepth 4 -name AGENTS.md -path '*Harold*' 2>/dev/null | head -1)")"; node "$ROOT/bin/harold" boot
+ROOT="${HAROLD_ROOT:-${CLAUDE_PROJECT_DIR:-$HOME/Harold}}"; [ -x "$ROOT/bin/harold" ] || ROOT="$(dirname "$(find /sessions /mnt /workspace "$HOME" -maxdepth 4 -name AGENTS.md -path '*Harold*' 2>/dev/null | head -1)")"; node "$ROOT/bin/harold" boot
 ```
 
 ## Read what it prints. Then follow it.
 
-The output is the session's loaded context: today's real date, the absolute workspace root, the session file to update, every playbook confirmed readable, the critical learnings (binding), the project map, active blockers, current alerts, and the scheduled work that is due or overdue. After boot, read `memory/working-memory.md`, `dashboard/index.md`, `dashboard/status.md` by absolute path under the printed root, exactly as `AGENTS.md` says.
+The output is the session's loaded context: today's real date, the absolute workspace root, every playbook confirmed readable, the project map, open blockers, the alerts worked out from the cards, and the scheduled work that is due or overdue. After boot, read `playbooks/README.md` by absolute path under the printed root, exactly as `AGENTS.md` says.
 
-**Always use absolute paths under the printed root.** Relative reads like `playbook/core/x.md` silently return nothing in a sandbox. That silence is the failure this plugin exists to remove.
+**Always use absolute paths under the printed root.** Relative reads like `playbooks/core/x.md` silently return nothing in a sandbox. That silence is the failure this plugin exists to remove.
 
 ## If boot refuses
 
@@ -37,4 +37,4 @@ Before the session ends, run:
 "${CLAUDE_PLUGIN_ROOT:-${CLAUDE_SKILL_DIR}/../..}/scripts/close.sh" --final
 ```
 
-It verifies today's `vault/daily/` note exists when knowledge changed, that every touched contact was filed, that due scheduled work was recorded, sets the session file to sleeping, and commits and pushes the repo. If it reports problems, fix them and run it again. The operator never sees these commands; they just talk.
+It verifies today's `daily/` note exists when knowledge changed, that every touched contact was filed, that due scheduled work was recorded, and commits and pushes the repo. If it reports problems, fix them and run it again. The operator never sees these commands; they just talks.

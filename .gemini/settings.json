@@ -44,19 +44,6 @@
           }
         ]
       }
-    ],
-    "BeforeTool": [
-      {
-        "hooks": [
-          {
-            "name": "harold-gate",
-            "type": "command",
-            "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/bin/harold\" gate --via=gemini",
-            "timeout": 10000,
-            "description": "Harold: hold tools until a boot too large for the hook output has been read (bin/harold context); fails open"
-          }
-        ]
-      }
     ]
   }
 }
