@@ -34,7 +34,7 @@ function workspace({ cloud = true } = {}) {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\/harold\/briefs\/housekeeping-notes\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\/office\/briefs\/housekeeping-notes\.md$/.test(s) });
   const cfg = path.join(ws, 'tools/jobs/housekeeping.json');
   fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), cloud }, null, 2));
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
@@ -173,7 +173,6 @@ test('finish --anyway saves an unfinished job, notes it for the brief, and does 
   const notes = fs.readFileSync(path.join(x.ws, 'office/briefs/housekeeping-notes.md'), 'utf8');
   assert.match(notes, /## New\n\n- 2026-11-01 full-audit: the unattended job ended unfinished/);
   assert.match(x.git('show', '--name-only', 'HEAD').stdout, /research\/half-done\.md/);
-  fs.rmSync(path.join(x.ws, 'office/logs/.housekeeping-job.json'));
   assert.match(harold(x, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-11-01T06:00:00' }).out, /^NOT DUE: .*full-audit: already done today/);
   // boot points at the waiting note
   assert.match(harold(x, ['boot'], { ...env, HAROLD_SESSION_ID: 'notes-check' }).out, /Housekeeping notes: 1 new/);
@@ -224,13 +223,13 @@ test('a scheduled job on a machine that is not a cloud runner: close runs in job
   // A not-due gate run did no work: there, a session's close stays a session's close, unless the scheduler says
   // it runs only jobs (HAROLD_JOB=1, as GitHub Actions and routines are taken to).
   const y = workspace();
-  assert.match(harold(y, ['brief', 'start'], { ...env, HAROLD_NOW: '2026-10-05T06:10:00' }).out, /^NOT DUE/);
-  const session = harold(y, ['close'], { ...env, HAROLD_NOW: '2026-10-05T06:12:00' });
+  assert.match(harold(y, ['brief', 'start'], { ...env, HAROLD_NOW: '2026-10-04T06:10:00' }).out, /^NOT DUE/);   // a Sunday: no brief is due
+  const session = harold(y, ['close'], { ...env, HAROLD_NOW: '2026-10-04T06:12:00' });
   assert.strictEqual(session.code, 0);
   assert.match(session.out, /harold close/, 'session filing applies');
-  const job = harold(y, ['close'], { ...env, HAROLD_NOW: '2026-10-05T06:12:00', HAROLD_JOB: '1' });
+  const job = harold(y, ['close'], { ...env, HAROLD_NOW: '2026-10-04T06:12:00', HAROLD_JOB: '1' });
   assert.strictEqual(job.code, 0, job.out + job.err);
-  assert.match(job.out, /brief job 2026-10-05 not due/);
+  assert.match(job.out, /brief job 2026-10-04 not due/);
 });
 
 test('size budgets: a startup file over budget is a warning; housekeeping.json can override a budget', () => {

@@ -40,14 +40,14 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/heartbeats(\.jsonl|\/)/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/heartbeats(\.jsonl|\/)/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
   const w = { dir, ws, home, g };
   // Every project's heartbeats live in office/logs/heartbeats/<slug of its name>.jsonl, wherever its files are.
-  w.live = path.join(ws, 'harold', 'heartbeats', 'harold-this-system.jsonl');
-  w.archive = m => path.join(ws, 'harold', 'heartbeats', 'harold-this-system', `${m}.jsonl`);
+  w.live = path.join(ws, 'office', 'logs', 'heartbeats', 'harold-this-system.jsonl');
+  w.archive = m => path.join(ws, 'office', 'logs', 'heartbeats', 'harold-this-system', `${m}.jsonl`);
   fs.mkdirSync(path.dirname(w.live), { recursive: true });
   return w;
 }
@@ -126,7 +126,7 @@ test('close rolls the heartbeats and commits them, without asking for a daily no
   run(w, ['boot']);
   const r = run(w, ['close']);
   assert.doesNotMatch(r.out + r.err, /no daily note/, r.out + r.err);
-  assert.match(r.out + r.err, /heartbeats rolled: harold\/heartbeats\/harold-this-system\.jsonl, 5 moved to 2026-10, 10 kept/);
+  assert.match(r.out + r.err, /heartbeats rolled: office\/logs\/heartbeats\/harold-this-system\.jsonl, 5 moved to 2026-10, 10 kept/);
   assert.deepStrictEqual(lines(w.live), all.slice(5));
   assert.strictEqual(w.g('status', '--porcelain', '--', path.dirname(w.live)).stdout.split('\n').filter(l => /heartbeats/.test(l)).length, 0, 'the roll was committed');
 });
@@ -145,7 +145,7 @@ test('heartbeat files changed earlier in the session (a manual roll) do not coun
 
 test('pulse reads heartbeat sections on the project page too, and the newer of page and file wins', () => {
   const w = workspace();
-  const card = path.join(w.ws, 'vault', 'projects', 'harold.md');
+  const card = path.join(w.ws, 'projects', 'harold', 'harold.md');
   fs.writeFileSync(w.live, hb('2026-11-10', 1) + '\n');
   fs.appendFileSync(card, '\n### Heartbeat 2026-11-18 14:00 UTC\n\n- **Finished:** from the page\n');
   const pick = () => JSON.parse(run(w, ['pulse', '--all', '--json']).out).projects.find(p => p.name === 'Harold (this system)').last;

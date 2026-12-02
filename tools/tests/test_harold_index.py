@@ -33,7 +33,7 @@ NOTES = {
         ---
         # Acme Corp
 
-        Run by [[jane doe]]. Building [[projects/rocket]].
+        Run by [[jane doe]]. Building [[projects/rocket/rocket]].
         Still to write up: [[Missing Note]].
         Advisor: [Bob](../people/Bob%20Smith.md)
         ''',
@@ -78,7 +78,7 @@ NOTES = {
 
         Once worked with [[Acme Corp]] on the zeppelin.
         ''',
-    'memory/CLAUDE-archive.md': '''
+    'office/CLAUDE-archive.md': '''
         # Working memory archive
 
         The 2025 zeppelin plan, moved out of working memory.
@@ -93,6 +93,9 @@ NOTES = {
 
         ## Side
         - folder: projects/side
+
+        ## Rocket
+        - folder: projects/rocket
         ''',
     'people/Lonely.md': '''
         ---
@@ -263,7 +266,7 @@ class IndexTest(unittest.TestCase):
         hi.refresh()
         g = self.graph()
         self.assertNotIn('projects/rocket/rocket.md', g.nodes)
-        self.assertIn('projects/rocket', [t for t, _, _ in g.broken['companies/Acme Corp.md']])
+        self.assertIn('projects/rocket/rocket', [t for t, _, _ in g.broken['companies/Acme Corp.md']])
 
     def test_incremental_matches_full(self):
         write(self.root, 'people/Carol.md', '# Carol\n\nWorks with [[Bob Smith]] at [[Acme Inc]].\n')
@@ -276,10 +279,10 @@ class IndexTest(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out): hi.search('zeppelin')
         self.assertIn('archive/Old Partner.md', out.getvalue())
-        self.assertIn('memory/CLAUDE-archive.md', out.getvalue())
+        self.assertIn('office/CLAUDE-archive.md', out.getvalue())
         g = self.graph()
         self.assertEqual(g.node('archive/Old Partner.md')['type'], 'archive')
-        self.assertEqual(g.node('memory/CLAUDE-archive.md')['type'], 'archive')
+        self.assertEqual(g.node('office/CLAUDE-archive.md')['type'], 'archive')
         self.assertFalse(hi.is_stale(g.node('archive/Old Partner.md')))  # two years old, archived
         self.assertIn('archive/Old Partner.md', g.inn['companies/Acme Corp.md'])
 
@@ -315,7 +318,7 @@ class IndexTest(unittest.TestCase):
 
 
 # ───────────────────────── project pulse ─────────────────────────
-# tests/pulse-fixture.json is shared with the connector (dswinder-repo/harold-connector): its copy,
+# tools/tests/pulse-fixture.json holds the expected pulse output: its copy,
 # test/unit/pulse-fixture.json, must stay BYTE-IDENTICAL to this one, so the same files and commits give bin/harold
 # pulse and harold_pulse the same graph.json and the same text. Change both together.
 FIXTURE = os.path.join(HERE, 'pulse-fixture.json')
@@ -400,7 +403,7 @@ class PulseTest(unittest.TestCase):
         self.assertEqual(d['Pilot Program']['next_step_source'], 'projects/pilot/pilot.md (frontmatter)')
         self.assertEqual((d['Beta Launch']['last']['kind'], d['Beta Launch']['last']['date']), ('commit', '2026-10-03'))
         self.assertEqual(d['Beta Launch']['next_step_source'], 'projects/beta/README.md')  # the card's next_step is a placeholder comment
-        self.assertEqual((d['Gamma Research']['card'], d['Gamma Research']['last']['via']), ('vault/projects/gamma-research.md', 'mention'))
+        self.assertEqual((d['Gamma Research']['card'], d['Gamma Research']['last']['via']), ('projects/gamma/gamma-research.md', 'mention'))
         self.assertEqual(d['Gamma Research']['next_step_source'], 'office/projects.md')
         self.assertEqual((d['Echo']['last']['via'], d['Echo']['next_step']), ('heartbeat', 'call Bob'))
         self.assertIsNone(d['Delta']['last'])
@@ -446,7 +449,7 @@ class PulseTest(unittest.TestCase):
 
     # ── derived status: a manager named on the project page, or activity within HAROLD_PULSE_DAYS ──
     PAGES = {'Pilot Program': 'projects/pilot/pilot.md', 'Beta Launch': 'projects/beta/beta.md', 'Echo': 'projects/echo/echo.md',
-             'Gamma Research': 'vault/projects/gamma-research.md', 'Old Thing': 'projects/old/old.md', 'Delta': 'projects/delta/delta.md',
+             'Gamma Research': 'projects/gamma/gamma-research.md', 'Old Thing': 'projects/old/old.md', 'Delta': 'projects/delta/delta.md',
              'Foxtrot': 'projects/old/old.md', 'Sentinel': 'projects/old/old.md'}
 
     def set_manager(self, name, session):

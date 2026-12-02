@@ -47,7 +47,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   fs.writeFileSync(path.join(ws, 'office/projects.md'), PROJECTS);
   fs.rmSync(path.join(ws, 'tasks'), { recursive: true, force: true });
   fs.mkdirSync(path.join(ws, 'tasks'));
@@ -166,22 +166,22 @@ test('`harold where` answers only on a clear match: a name or alias as a whole p
   const w = workspace();
   const proj = n => `\n## ${n[0]}\n- folder: vault\n- type: workstream\n- aliases: ${n[1]}\n- keywords: ${n[2]}\n`;
   fs.writeFileSync(path.join(w.ws, 'office/projects.md'), '# Harold Project Map\n\n---\n' + [
-    ['Harold App', 'the hosted app', 'product'], ['Harold CRM (web app)', 'crm', 'web app, app'],
-    ['Nestpoint Partnership', 'nestpoint', 'investment, memo, partnership'], ['Gun Chair', 'the chair game', 'gunship, game'],
-    ['Friendly City Company', 'Friendly City, FCC', 'athens'],
+    ['Mobile App', 'the hosted app', 'product'], ['Web Dashboard', 'dash', 'web app, app'],
+    ['Harbor Partnership', 'harbor', 'investment, memo, partnership'], ['Puzzle Game', 'the puzzle game', 'riddle, game'],
+    ['Garden Studio', 'Garden, GS', 'athens'],
   ].map(proj).join(''));
-  for (const q of ['app', 'investment memo', 'Gunship']) {
+  for (const q of ['app', 'investment memo', 'Riddle']) {
     const r = run(w, ['where', q]);
     assert.strictEqual(r.code, 3, `${q}: ${r.out}`);
     assert.match(r.out, new RegExp(`no clear match for "${q.toLowerCase()}"; closest: `));
     const j = JSON.parse(run(w, ['where', q, '--json']).out);
     assert.strictEqual(j.confident, false); assert.strictEqual(j.project, null); assert.ok(j.candidates.length >= 1);
   }
-  const ok = run(w, ['where', 'Friendly City']);
+  const ok = run(w, ['where', 'Garden']);
   assert.strictEqual(ok.code, 0, ok.out);
-  assert.match(ok.out, /^Friendly City Company/);
-  const j = JSON.parse(run(w, ['where', 'friendly city', '--json']).out);
-  assert.strictEqual(j.confident, true); assert.strictEqual(j.project, 'Friendly City Company'); assert.ok(j.candidates.includes('Friendly City Company'));
+  assert.match(ok.out, /^Garden Studio/);
+  const j = JSON.parse(run(w, ['where', 'garden', '--json']).out);
+  assert.strictEqual(j.confident, true); assert.strictEqual(j.project, 'Garden Studio'); assert.ok(j.candidates.includes('Garden Studio'));
   assert.strictEqual(run(w, ['where', 'zzzz qqqq']).code, 1);
 });
 
@@ -223,11 +223,11 @@ test('close warns about open task cards with no project, or a project missing fr
   const c = run(w, ['close']);
   assert.match(c.all, /Tasks with no project \([^)]*\): H-9\b/);
   assert.doesNotMatch(c.all, /H-9[^\n]*H-7/);
-  assert.match(c.all, /not in harold\/projects\.md[^\n]*H-8 \(Nonexistent Venture\)/);
+  assert.match(c.all, /not in office\/projects\.md[^\n]*H-8 \(Nonexistent Venture\)/);
   assert.doesNotMatch(c.all, /H-10/);
   fs.rmSync(path.join(w.ws, 'tasks/a.md')); fs.rmSync(path.join(w.ws, 'tasks/c.md'));
   const ok = run(w, ['close']);
-  assert.doesNotMatch(ok.all, /Tasks with no project|not in harold\/projects/);
+  assert.doesNotMatch(ok.all, /Tasks with no project|not in office\/projects/);
 });
 
 test('there is no replay or queue command, and the help does not mention them', () => {

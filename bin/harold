@@ -397,7 +397,7 @@ function loadPlaybooks(root) {
   return { items, notIndexed: files.filter(f => !indexed.has(f)), indexedMissing: [...indexed].filter(f => !files.includes(f)) };
 }
 
-// The Harold OS fix list (harold/fixes.md): checks that the operator's corrections call for and that are not built yet.
+// The fix list (office/fixes.md): checks that the operator's corrections call for and that are not built yet.
 // A line "- [ ] <what to enforce> — where — added YYYY-MM-DD" is open; "- [x]" is done. Boot says so when open items
 // have waited more than 7 days, so the list cannot be forgotten.
 const FIXES_STALE_DAYS = 7;
@@ -415,7 +415,7 @@ function loadFixes(root, today) {
   return { ok: true, open, stale: open.filter(o => age(o) > FIXES_STALE_DAYS), oldest: dated.length ? dated[0].added : null };
 }
 function fixesLine(f) {
-  return f.stale.length ? `Harold OS fix list: ${f.open.length} items waiting, oldest ${f.oldest} (${L('fixes')})` : null;
+  return f.stale.length ? `Fix list: ${f.open.length} items waiting, oldest ${f.oldest} (${L('fixes')})` : null;
 }
 
 function loadProjects(root) {
@@ -1765,7 +1765,7 @@ function stalePageLines(root) {
   return out.length ? [`Project page(s) behind their manager's newest daily note by more than a day; update Current Status and last_updated: ${out.join('; ')}`] : [];
 }
 // "Waiting on the operator" items on a project page each have an open task card (by H-ref, or sharing key words with a card of that project).
-const WAIT_STOP = new Set(['dustyn', 'waiting', 'decision', 'needs', 'about', 'which', 'their', 'there', 'would', 'before', 'after', 'whether', 'until', 'other', 'these', 'those', 'while', 'being', 'going']);
+const WAIT_STOP = new Set(['waiting', 'decision', 'needs', 'about', 'which', 'their', 'there', 'would', 'before', 'after', 'whether', 'until', 'other', 'these', 'those', 'while', 'being', 'going']);
 const keyWords = t => [...new Set(String(t).toLowerCase().match(/[a-z]{5,}/g) || [])].filter(w => !WAIT_STOP.has(w));
 function waitingWithoutTaskLines(root, changed) {
   // Only pages changed in this close are checked, so a session is told about the page it just wrote, not every page every time.
@@ -2355,7 +2355,7 @@ function inHousekeepingJob(root, today) {
 // laptop, a server), the marker counts only while the job is running (started, not finished, fired in the last
 // 6 hours) or in the 10 minutes after it finished (the job agent's own last close), so a leftover marker never
 // stands in for a session's filing.
-// A brief or housekeeping job is running here (any machine): its agent never writes to the CRM.
+// A brief or housekeeping job is running here (any machine): its agent never writes contact cards.
 function inScheduledJob(root) {
   if (process.env.HAROLD_JOB === '1' || process.env.HAROLD_HOUSEKEEPING_JOB) return true;
   if (/^(brief-job|housekeeping)-/.test(process.env.HAROLD_SESSION_ID || '')) return true;

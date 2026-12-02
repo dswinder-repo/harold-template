@@ -45,6 +45,7 @@ function exampleCopy() {
   process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} });
   const skip = new Set(['.git', 'node_modules', 'search.db', '.sessions', '.last-boot']);
   fs.cpSync(REPO, dir, { recursive: true, filter: s => !skip.has(path.basename(s)) });
+  fs.rmSync(path.join(dir, 'projects', 'Example Project'), { recursive: true, force: true });   // the test example replaces the starter's
   const ex = path.join(__dirname, 'example-content');
   if (fs.existsSync(ex)) fs.cpSync(ex, dir, { recursive: true });
   fs.rmSync(path.join(dir, 'tools', 'tests', 'example-content'), { recursive: true, force: true });

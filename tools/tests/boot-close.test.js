@@ -36,7 +36,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -60,7 +60,7 @@ test('boot fits under the 9,000-character hook budget on the example workspace, 
   const hook = run(w, ['boot', '--via=claude'], claude('SessionStart', 'sz-1', { source: 'startup' }));
   assert.strictEqual(hook.code, 0, hook.err);
   assert.ok(hook.out.length < 9000, `hook boot is ${hook.out.length} characters`);
-  for (const must of [/# HAROLD BOOTED/, /Core files: all \d+ verified readable/, /Playbooks: all \d+ verified readable/, /Always on, every operator message/, /## Scheduled work/, /harold close warns until every due item is recorded/, /## Exit condition: filing/])
+  for (const must of [/# HAROLD BOOTED/, /Core files: all \d+ verified readable/, /Playbooks: all \d+ verified readable/, /Always on, every operator message/, /## Exit condition: filing/])
     assert.match(hook.out, must);
   assert.doesNotMatch(hook.out, /CONTEXT GATE|Session file/);
   assert.ok(!fs.readdirSync(path.join(w.ws, 'office/logs/.sessions')).some(f => /\.context-\d+\.md$/.test(f)), 'no context parts are written');
@@ -69,7 +69,7 @@ test('boot fits under the 9,000-character hook budget on the example workspace, 
   assert.doesNotMatch(term.out, /CONTEXT GATE/);
 });
 
-test('over budget, boot cuts its lowest-priority sections to a pointer line, never the header, scheduled work or exit condition', () => {
+test('over budget, boot cuts its lowest-priority sections to a pointer line, never the header or exit condition', () => {
   const w = workspace();
   for (let i = 1; i <= 7; i++) assert.strictEqual(run(w, ['task', 'create', `Overdue alert task ${i} ${'y'.repeat(60)}`, '--project', 'global', '--due', '2020-01-0' + i]).code, 0);
   const roomy = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'cut-1', HAROLD_HOOK_BUDGET: '100000000' });
@@ -82,7 +82,6 @@ test('over budget, boot cuts its lowest-priority sections to a pointer line, nev
   assert.strictEqual(b.code, 0, b.err);
   assert.doesNotMatch(b.out, /CONTEXT GATE/);
   assert.match(b.out, /# HAROLD BOOTED/);
-  assert.match(b.out, /## Scheduled work/);
   assert.match(b.out, /## Exit condition: filing/);
   assert.match(b.out, /^Alerts: .*bin\/harold alerts$/m, 'the alerts section became its pointer');
   assert.doesNotMatch(b.out, /## Alerts — worked out/, 'the full alerts section is gone, only its pointer remains');
@@ -95,9 +94,9 @@ test('maintenance warnings fold into one line in boot; check lists them; safety 
   const b = run(w, ['boot']);
   assert.match(b.out, /\d+ maintenance warnings?, listed in full by: .*bin\/harold check/);
   assert.doesNotMatch(b.out, /over its \d+k budget/, 'the size budget is in check, not boot');
-  assert.match(b.out, /## Warnings[\s\S]*settings\.env looks like it holds a credential/);
+  assert.match(b.out, /## Warnings[\s\S]*office\/settings looks like it holds a credential/);
   const chk = run(w, ['check']);
-  assert.match(chk.out, /WARN  dashboard\/processes\.md is \d+k chars, over its/);
+  assert.match(chk.out, /WARN  playbooks\/README\.md is \d+k chars, over its/);
 });
 
 test('boot still refuses on a playbook missing from the index, exactly as before', () => {
@@ -105,7 +104,7 @@ test('boot still refuses on a playbook missing from the index, exactly as before
   const readme = fs.readFileSync(path.join(w.ws, 'playbooks/README.md'), 'utf8');
   const listed = (readme.match(/^\|\s*`([a-z0-9\/-]+\.md)`/m) || [])[1];
   assert.ok(listed, 'the index lists a playbook');
-  fs.rmSync(path.join(w.ws, 'playbook', listed));
+  fs.rmSync(path.join(w.ws, 'playbooks', listed));
   const b = run(w, ['boot']);
   assert.strictEqual(b.code, 2, b.out);
   assert.match(b.out, /HAROLD BOOT REFUSED[\s\S]*missing on disk/);

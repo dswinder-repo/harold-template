@@ -39,7 +39,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -49,7 +49,7 @@ function workspace() {
 }
 
 test('unit tests: tests/test_harold_index.py', () => {
-  const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', path.join(SRC, 'tests'), '-p', 'test_harold_index.py'], { cwd: SRC, encoding: 'utf8', timeout: 120000 });
+  const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', path.join(SRC, 'tools', 'tests'), '-p', 'test_harold_index.py'], { cwd: SRC, encoding: 'utf8', timeout: 120000 });
   assert.strictEqual(r.status, 0, r.stderr.slice(-3000));
   assert.match(r.stderr, /\nOK/);
 });
@@ -90,7 +90,7 @@ test('close writes tools/index/graph.json into its commit, and only rewrites it 
   const c1 = run(w, ['close']);
   assert.strictEqual(c1.code, 0, c1.out + c1.err);
   assert.match(c1.out, /graph\.json written/);
-  assert.match(w.git('ls-files', 'tools/index/graph.json'), /harold\/graph\.json/);
+  assert.match(w.git('ls-files', 'tools/index/graph.json'), /tools\/index\/graph\.json/);
   const g = JSON.parse(fs.readFileSync(path.join(w.ws, 'tools/index/graph.json'), 'utf8'));
   assert.deepStrictEqual(g.node_fields, ['path', 'title', 'type', 'last_updated']);
   assert.ok(g.edges.some(([s, d]) => s === 'people/Jane Doe.md' && d === 'companies/Acme Corp.md'));

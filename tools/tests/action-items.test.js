@@ -28,7 +28,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -53,7 +53,7 @@ const json = r => { try { return JSON.parse(r.out); } catch (e) { throw new Erro
 const claude = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: event, permission_mode: 'default', ...extra });
 
 function daily(w) { fs.writeFileSync(path.join(w.ws, `daily/${w.today}-actions-test.md`), `# ${w.today} actions test\n\nFiled a meeting note.\n`); }
-const meeting = (items, heading = '## Action Items') => `---\ntags: [meeting]\ndate: 2026-10-06\n---\n# Pilot scoping call\n\n## Summary\n- Good call.\n\n${heading}\n${items}\n\n## Notes\n- Not an action item, no ID needed.\n`;
+const meeting = (items, heading = '## Action Items') => `---\ntags: [meeting]\ndate: 2026-10-06\nattendees: []\ntype: call\nproject: global\nsource: notes\nlast_updated: 2026-10-06\n---\n# Pilot scoping call\n\n## Summary\n- Good call.\n\n${heading}\n${items}\n\n## Key Points\n- Not an action item, no ID needed.\n\n## Related\n- none\n`;
 
 test('close blocks on a meeting note changed this session whose action items carry no task reference, and passes once they do', () => {
   const w = workspace();
@@ -70,8 +70,8 @@ test('close blocks on a meeting note changed this session whose action items car
   const blocked = json(run(w, ['close', '--via=claude'], claude('Stop', 'ai-1', { stop_hook_active: false })));
   assert.ok(blocked.systemMessage, 'close warns');
   assert.match(blocked.systemMessage, /action items without a task in research\/meetings\/[\d-]+-pilot-scoping\.md/);
-  assert.match(blocked.systemMessage, /pilot-scoping\.md:11: - \[ \] Send the revised deck to Jane Doe by Friday/);
-  assert.match(blocked.systemMessage, /pilot-scoping\.md:14: 1\. Book the venue/);
+  assert.match(blocked.systemMessage, /pilot-scoping\.md:16: - \[ \] Send the revised deck to Jane Doe by Friday/);
+  assert.match(blocked.systemMessage, /pilot-scoping\.md:19: 1\. Book the venue/);
   assert.match(blocked.systemMessage, /as a task card \(\S*bin\/harold task create "<title>" --project <name> --due YYYY-MM-DD, or a card in tasks\/ in the task format\)/);
   assert.match(blocked.systemMessage, /\(H-12\)/);
   assert.match(blocked.systemMessage, /\(no task: <reason>\)/);

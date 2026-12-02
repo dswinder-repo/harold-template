@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Tests for the CRM pieces of the starter that need no database.
+ * Tests for filing contacts on person and company cards (`bin/harold file crm`).
  *
  *   node --test tests/crm.test.js
  *
@@ -40,7 +40,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -52,7 +52,7 @@ function workspace() {
 const stop = id => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: 'Stop', permission_mode: 'default', stop_hook_active: false });
 const start = id => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: 'SessionStart', permission_mode: 'default', source: 'startup' });
 function teamCard(w, name) {
-  fs.writeFileSync(path.join(w.ws, 'people', `${name}.md`), `---\ntags: [person]\ntype: team\nlabels: []\ncompany: Example Co\nrole: Engineer\nwarmth:\nstatus: active\ncrm: yes\nlast_updated: ${w.today}\n---\n\n# ${name}\n\nColleague. Talked through the release plan.\n`);
+  fs.writeFileSync(path.join(w.ws, 'people', `${name}.md`), `---\ntags: [person]\ntype: team\nlabels: []\ncompany: Example Co\nrole: Engineer\nwarmth:\nstatus: active\nlast_updated: ${w.today}\n---\n# ${name}\n\n**Engineer** at Example Co · Remote · Met through work\n\n## Who They Are\n\nColleague.\n\n## Where Things Stand\n\nTalked through the release plan.\n\n## Timeline\n\n## Related\n\n- none\n`);
   fs.writeFileSync(path.join(w.ws, `daily/${w.today}-crm-test.md`), `# ${w.today} crm test\n\nTalked with ${name}.\n`);
 }
 
@@ -153,23 +153,4 @@ test('cold lists active or pending people past their warmth limit; boot prints t
   assert.match(boot.out, /## Gone cold — 3 /);
   const tuned = JSON.parse(run(w, ['cold', '--json'], undefined, { HAROLD_COLD_DAYS_HOT: '20', HAROLD_COLD_DAYS: '100' }).out);
   assert.deepStrictEqual(tuned.people.map(p => p.name).sort(), ['Lukewarm Late', 'Warm Late']);
-});
-
-// Focus Area is retired. Nothing in the starter reads, writes or mentions it, except the migration that
-// drops the column from databases created before it was retired, and that migration's test.
-test('Focus Area is gone: only migration 007 (and its test) names it, to drop it', () => {
-  const files = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: SRC, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
-  const self = `tests/${path.basename(__filename)}`;
-  const hits = files.filter(f => f !== self && f !== 'tools/harold-crm/supabase/migrations/007_drop_focus_area.sql' && f !== 'tools/harold-crm/scripts/test-migrations.mjs' && fs.existsSync(path.join(SRC, f)) && fs.statSync(path.join(SRC, f)).isFile())
-    .filter(f => /focus[ _]?area/i.test(fs.readFileSync(path.join(SRC, f), 'utf8').replace(/007_drop_focus_area\.sql/g, '')));  // the migration's file name may be listed
-  assert.deepStrictEqual(hits, []);
-  assert.match(fs.readFileSync(path.join(SRC, 'tools/harold-crm/supabase/migrations/007_drop_focus_area.sql'), 'utf8'), /drop column if exists focus_area/);
-});
-
-// The app's migrations, applied to an in-memory Postgres (PGlite), including the upgrade of a database that
-// predates 007. Needs the app's dev dependencies (cd tools/harold-crm && pnpm install); skipped without them.
-test('CRM migrations apply, re-run, and upgrade an older database', { skip: !fs.existsSync(path.join(SRC, 'tools/harold-crm/node_modules/@electric-sql/pglite')) && 'run pnpm install in tools/harold-crm first' }, () => {
-  const r = spawnSync(process.execPath, [path.join(SRC, 'tools/harold-crm/scripts/test-migrations.mjs')], { cwd: path.join(SRC, 'tools/harold-crm'), encoding: 'utf8', timeout: 180000 });
-  assert.strictEqual(r.status, 0, (r.stdout || '').split('\n').filter(l => /FAIL/.test(l)).join('\n') + (r.stderr || '').slice(-2000));
-  assert.match(r.stdout, /All checks passed/);
 });

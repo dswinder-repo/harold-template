@@ -20,7 +20,7 @@ const { spawnSync } = require('child_process');
 const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
 if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', 'harold-connector', 'harold-crm', '__pycache__']);
-const copyFilter = s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\.upstream$/.test(s);
+const copyFilter = s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\.upstream$/.test(s);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
 
@@ -59,35 +59,35 @@ test('update: unedited machinery is updated, new files added, removed ones remov
   const s = setup();
   const P = r => path.join(s.ws, r), U = r => path.join(s.up, r);
   // The starter moves on.
-  write(U('bin/harold-linear'), read(U('bin/harold-linear')) + '\n// v2\n');
+  write(U('bin/harold-format-check'), read(U('bin/harold-format-check')) + '\n// v2\n');
   write(U('tools/harnesses/new-harness.json'), '{"v":2}\n');
   fs.rmSync(U('tools/harnesses/openclaw'), { recursive: true });
   const pb = 'playbooks/core/' + fs.readdirSync(U('playbooks/core')).filter(f => f.endsWith('.md') && f !== 'README.md')[0];
   write(U(pb), read(U(pb)) + '\nStarter v2 step.\n');
   write(U('AGENTS.md'), read(U('AGENTS.md')) + '\nStarter v2 rule.\n');
-  // The working-memory file: memory/working-memory.md, or memory/CLAUDE.md in a starter made before the rename.
-  const MEM = fs.existsSync(U('memory/working-memory.md')) ? 'memory/working-memory.md' : 'memory/CLAUDE.md';
+  // The operator's own content: the project map.
+  const MEM = 'office/projects.md';
   write(U(MEM), 'starter content that must never reach a workspace\n');
   write(U('office/fixes.md'), '');
   write(U('bin/harold-index'), read(U('bin/harold-index')));
   const v2 = s.commitUp('v2');
   // The operator's own edits and content.
   write(P(pb), read(P(pb)) + '\nMy own step.\n');
-  write(P('AGENTS.md'), read(P('AGENTS.md')).replace('[YOUR NAME]', 'Pat Doe'));
+  write(P('AGENTS.md'), read(P('AGENTS.md')) + '\nThe operator is Pat Doe.\n');
   const memBefore = read(P(MEM)), learnBefore = read(P('office/fixes.md'));
   s.g('commit', '-qam', 'my edits');
 
   const dry = harold(s.ws, s.home, ['update', '--dry-run', '--from', s.bare]);
   assert.strictEqual(dry.code, 0, dry.err);
   assert.match(dry.out, /--dry-run \(nothing changed\)/);
-  assert.match(dry.out, /would be updated \(\d+\):[\s\S]*bin\/harold-linear/);
+  assert.match(dry.out, /would be updated \(\d+\):[\s\S]*bin\/harold-format-check/);
   assert.match(dry.out, /NEEDS MERGE[\s\S]*would be written to/);
   assert.strictEqual(s.g('status', '--porcelain').out, '', 'a dry run changes nothing');
 
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 0, r.err);
-  assert.strictEqual(read(P('bin/harold-linear')), read(U('bin/harold-linear')), 'unedited machinery is updated');
-  assert.ok(fs.statSync(P('bin/harold-linear')).mode & 0o100, 'executable bit kept');
+  assert.strictEqual(read(P('bin/harold-format-check')), read(U('bin/harold-format-check')), 'unedited machinery is updated');
+  assert.ok(fs.statSync(P('bin/harold-format-check')).mode & 0o100, 'executable bit kept');
   assert.strictEqual(read(P('tools/harnesses/new-harness.json')), '{"v":2}\n', 'new machinery is added');
   assert.ok(!fs.existsSync(P('tools/harnesses/openclaw')) || !fs.readdirSync(P('tools/harnesses/openclaw')).length, 'machinery the starter removed is removed');
   assert.match(r.out, /removed \(the starter removed them; unedited here\)/);
@@ -123,16 +123,16 @@ test('update with a recorded base: local edits to files the starter did not chan
   assert.strictEqual(JSON.parse(read(P('tools/upstream.json'))).commit, s.u('rev-parse', 'HEAD').out);
   s.g('add', '-A'); s.g('commit', '-qm', 'recorded');
   // Edited here; the starter changes something else.
-  write(P('bin/harold-setup-crm'), read(P('bin/harold-setup-crm')) + '\n# mine\n');
-  write(U('bin/harold-mcp'), read(U('bin/harold-mcp')) + '\n# v3\n');
+  write(P('bin/harold-format-check'), read(P('bin/harold-format-check')) + '\n# mine\n');
+  write(U('bin/harold-agent-auth'), read(U('bin/harold-agent-auth')) + '\n# v3\n');
   write(U('playbooks/record-formats/daily.md'), read(U('playbooks/record-formats/daily.md')) + '\nv3 line\n');
   const v3 = s.commitUp('v3');
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 0, r.err);
-  assert.match(r.out, /kept: your edits, unchanged in the starter \(1\):\n  bin\/harold-setup-crm/);
-  assert.match(read(P('bin/harold-setup-crm')), /# mine/);
-  assert.ok(!fs.existsSync(P('bin/harold-setup-crm.upstream')));
-  assert.match(read(P('bin/harold-mcp')), /# v3/);
+  assert.match(r.out, /kept: your edits, unchanged in the starter \(1\):\n  bin\/harold-format-check/);
+  assert.match(read(P('bin/harold-format-check')), /# mine/);
+  assert.ok(!fs.existsSync(P('bin/harold-format-check.upstream')));
+  assert.match(read(P('bin/harold-agent-auth')), /# v3/);
   assert.match(read(P('playbooks/record-formats/daily.md')), /v3 line/);
   assert.ok(!fs.existsSync(P('AGENTS.md.upstream')), 'AGENTS.md unchanged in the starter: no copy');
   assert.strictEqual(JSON.parse(read(P('tools/upstream.json'))).commit, v3);
@@ -141,21 +141,21 @@ test('update with a recorded base: local edits to files the starter did not chan
   const back = harold(s.ws, s.home, ['update', '--from', s.bare, '--ref', 'old']);
   assert.strictEqual(back.code, 0, back.err);
   assert.match(back.out, /already has it: its last update .* is newer and contains old\. Nothing to update\./);
-  assert.match(read(P('bin/harold-mcp')), /# v3/);
+  assert.match(read(P('bin/harold-agent-auth')), /# v3/);
   assert.strictEqual(JSON.parse(read(P('tools/upstream.json'))).commit, v3);
   // An edited file the starter then changes gets a .upstream copy; once merged to match, the next update removes it.
-  write(U('bin/harold-setup-crm'), read(U('bin/harold-setup-crm')) + '\n# v4\n');
+  write(U('bin/harold-format-check'), read(U('bin/harold-format-check')) + '\n# v4\n');
   s.commitUp('v4');
   harold(s.ws, s.home, ['update', '--from', s.bare]);
-  assert.ok(fs.existsSync(P('bin/harold-setup-crm.upstream')));
-  fs.copyFileSync(P('bin/harold-setup-crm.upstream'), P('bin/harold-setup-crm'));
+  assert.ok(fs.existsSync(P('bin/harold-format-check.upstream')));
+  fs.copyFileSync(P('bin/harold-format-check.upstream'), P('bin/harold-format-check'));
   const again = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.match(again.out, /stale \.upstream copies/);
-  assert.ok(!fs.existsSync(P('bin/harold-setup-crm.upstream')));
+  assert.ok(!fs.existsSync(P('bin/harold-format-check.upstream')));
   assert.match(again.out, /Everything Harold owns already matches the starter|deleted/);
 });
 
-test('update: seeds are created only when missing; "skip" in upstream.json keeps a path out; settings.env is never overwritten', () => {
+test('update: seeds are created only when missing; "skip" in upstream.json keeps a path out; office/settings is never overwritten', () => {
   const s = setup();
   const P = r => path.join(s.ws, r), U = r => path.join(s.up, r);
   fs.rmSync(P('tools/jobs/housekeeping.json'));
@@ -168,7 +168,7 @@ test('update: seeds are created only when missing; "skip" in upstream.json keeps
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 0, r.err);
   assert.ok(fs.existsSync(P('tools/jobs/housekeeping.json')), 'a missing seed is created');
-  assert.match(r.out, /added \(seed: yours from now on\) \(1\):\n  harold\/housekeeping\.json/);
+  assert.match(r.out, /added \(seed: yours from now on\) \(1\):\n  tools\/jobs\/housekeeping\.json/);
   assert.strictEqual(read(P('office/settings')), 'HAROLD_TZ="Europe/Lisbon"\n');
   assert.ok(!fs.existsSync(P('tools/harnesses/added.json')), 'skipped path untouched');
   assert.deepStrictEqual(JSON.parse(read(P('tools/upstream.json'))).skip, ['tools/harnesses/'], 'skip survives the record');
@@ -182,7 +182,7 @@ test('update fails cleanly when the starter cannot be fetched or has no manifest
   fs.rmSync(path.join(s.up, 'tools/update-manifest.txt')); s.commitUp('no manifest');
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 2);
-  assert.match(r.err, /has no harold\/update-manifest\.txt/);
+  assert.match(r.err, /has no tools\/update-manifest\.txt/);
   assert.strictEqual(s.g('status', '--porcelain').out, '');
 });
 
@@ -194,7 +194,7 @@ test('boot says, in one line, when the starter has moved past the recorded updat
   const start = id => JSON.stringify({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: 'SessionStart', source: 'startup' });
   let b = harold(s.ws, s.home, ['boot', '--via=claude'], {}, start('u1'));
   assert.ok(!/Harold update available/.test(b.out), 'current: no line');
-  write(path.join(s.up, 'bin/harold-mcp'), read(path.join(s.up, 'bin/harold-mcp')) + '\n# v2\n');
+  write(path.join(s.up, 'bin/harold-agent-auth'), read(path.join(s.up, 'bin/harold-agent-auth')) + '\n# v2\n');
   const v2 = s.commitUp('v2');
   fs.rmSync(P('office/logs/.sessions/upstream-check.json'), { force: true });
   b = harold(s.ws, s.home, ['boot', '--via=claude'], {}, start('u2'));
@@ -225,34 +225,34 @@ function plainWorkspace() {
   return { dir, ws, home, g };
 }
 
-test('settings.env: committed, and read for HAROLD_* settings; the environment and ~/.harold/env override it', () => {
+test('office/settings: committed, and read for HAROLD_* settings; the environment and ~/.harold/env override it', () => {
   const w = plainWorkspace();
   assert.notStrictEqual(w.g('check-ignore', '-q', 'office/settings').code, 0, 'office/settings must not be gitignored (it is a *.env file)');
   write(path.join(w.ws, 'office/settings'), '# mine\nexport HAROLD_TZ="Asia/Tokyo"\n');
-  assert.match(harold(w.ws, w.home, ['check']).out, /^harold check — .* Asia\/Tokyo$/m, 'settings.env is read with nothing set on the machine');
+  assert.match(harold(w.ws, w.home, ['check']).out, /^harold check — .* Asia\/Tokyo$/m, 'office/settings is read with nothing set on the machine');
   assert.match(harold(w.ws, w.home, ['check'], { HAROLD_TZ: 'Europe/London' }).out, /Europe\/London$/m, 'the environment wins');
   write(path.join(w.home, 'env'), 'export HAROLD_TZ="America/Denver"\n');
   assert.match(harold(w.ws, w.home, ['check'], { HAROLD_ENV_FILE: path.join(w.home, 'env') }).out, /America\/Denver$/m, '~/.harold/env overrides');
 });
 
-test('settings.env: credential-like names are never read, and a key there is refused at commit', () => {
+test('office/settings: credential-like names are never read, and a key there is refused at commit', () => {
   const w = plainWorkspace();
   write(path.join(w.ws, 'office/settings'), 'HAROLD_TZ="UTC"\nSUPABASE_URL="https://x.supabase.co"\nHAROLD_API_KEY="x"\n');
   const c = harold(w.ws, w.home, ['check']);
-  assert.match(c.out, /settings\.env is committed, so only non-secret HAROLD_\* settings are read from it; ignored: SUPABASE_URL, HAROLD_API_KEY/);
+  assert.match(c.out, /office\/settings is committed, so only non-secret HAROLD_\* settings are read from it; ignored: SUPABASE_URL, HAROLD_API_KEY/);
   // Built at run time, so this file never trips a secret scan itself.
   write(path.join(w.ws, 'office/settings'), `HAROLD_TZ="UTC"\nSUPABASE_SERVICE_ROLE_KEY="${'sb_' + 'secret_'}abcdefghijklmnopqrstuvwxyz"\n`);
   assert.match(harold(w.ws, w.home, ['check']).out, /looks like it holds a credential/);
   const close = harold(w.ws, w.home, ['close', '--final']);
-  assert.match(close.out + close.err, /refusing to commit: possible secrets in harold\/settings\.env/);
-  assert.match(w.g('status', '--porcelain').out, /settings\.env/, 'not committed');
+  assert.match(close.out + close.err, /refusing to commit: possible secrets in office\/settings/);
+  assert.match(w.g('status', '--porcelain').out, /office\/settings/, 'not committed');
 });
 
 test('the manifest never claims the operator\'s content, and every path it names exists in the starter', () => {
   const man = read(path.join(SRC, 'tools/update-manifest.txt')).split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(Boolean);
   const own = man.filter(l => !l.startsWith('!') && !l.startsWith('seed '));
   for (const p of own) {
-    assert.ok(!/^(vault\/(?!templates\/)|memory\/|dashboard\/|raw\/|AGENTS\.md$|harold\/(fixes|blockers|alerts|events|facts|projects|crm-queue|trigger-log|settings|upstream)\b)/.test(p), `manifest claims content: ${p}`);
+    assert.ok(!/^(people\/|companies\/|projects\/|tasks\/|daily\/|research\/|archive\/|office\/|AGENTS\.md$|tools\/upstream\.json$)/.test(p), `manifest claims content: ${p}`);
     assert.ok(fs.existsSync(path.join(SRC, p.replace(/\*.*$/, ''))), `manifest names a path the starter does not have: ${p}`);
   }
   const rec = JSON.parse(read(path.join(SRC, 'tools/upstream.json')));

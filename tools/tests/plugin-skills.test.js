@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Tests for the Harold plugin's skills (tools/harold-plugin/skills/). The plugin is the one copy of the skills: each
- * SKILL.md is a thin trigger that routes to a playbook that exists, with the connector as the fallback when no
+ * SKILL.md is a thin trigger that routes to a playbook that exists, and says what to do when no
  * workspace is checked out. No second copy lives in .claude/skills or tools/cowork-skills.
  *
  *   node --test tests/plugin-skills.test.js
@@ -33,13 +33,12 @@ test('the plugin ships every Harold skill, each with a name matching its folder 
   }
 });
 
-test('each skill routes to playbooks that exist, by workspace path and through the connector', () => {
+test('each skill routes to playbooks that exist, by workspace path', () => {
   for (const name of EXPECTED) {
     const t = read(path.join(SKILLS, name, 'SKILL.md'));
     const targets = [...new Set([...t.matchAll(/`((?:playbooks?\/core\/[\w-]+\.md)|AGENTS\.md)`/g)].map(m => m[1]))];
     assert.ok(targets.length, `${name}: names no playbook`);
     for (const p of targets) assert.ok(fs.existsSync(path.join(REPO, p)), `${name}: points at ${p}, which does not exist`);
-    assert.match(t, /harold_read/, `${name}: no connector fallback`);
     assert.match(t, /bin\/harold boot/, `${name}: does not boot first in a workspace`);
   }
 });

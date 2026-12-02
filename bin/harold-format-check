@@ -79,7 +79,7 @@ def numbers(t):
     t = re.sub(r'https?://\S+', ' ', t)
     return {n.replace(',', '') for n in re.findall(r'\$?\d[\d,]*(?:\.\d+)?\s?(?:%|[KMB]\b|x\b)?', t) if len(re.sub(r'\D', '', n)) >= 2}
 
-FOLD_OVERRIDES = {'d-21-ustda-as-target-federal-program': 'equinox', 'decision-log-2026': 'equinox'}
+FOLD_OVERRIDES = {}
 
 def folded_into(target, pool):
     """A link to a retired decision note counts as kept when the record links the card the note was folded into."""

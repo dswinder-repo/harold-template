@@ -25,7 +25,7 @@ function workspace() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-brief-gate-'));
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   spawnSync('git', ['init', '-q'], { cwd: ws });
   return { dir, ws, home };
 }
@@ -91,7 +91,7 @@ test("today's draft already exists: not due", () => {
   try {
     const r = harold(w, ['brief', 'start'], { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-10-05T07:00:00' });
     assert.strictEqual(r.code, 0);
-    assert.match(r.out, /^NOT DUE: today's brief \(harold\/briefs\/2026-10-05\.md\) already exists/);
+    assert.match(r.out, /^NOT DUE: today's brief \(office\/briefs\/2026-10-05\.md\) already exists/);
     // the draft is keyed on the LOCAL date: the next local day in Tokyo is still due
     assert.ok(isDue(status(w, { HAROLD_TZ: 'Asia/Tokyo', HAROLD_NOW: '2026-10-05T20:30:00Z' })));
   } finally { fs.rmSync(p); }
