@@ -170,3 +170,33 @@ test('a changed record whose headings do not match its format is warned', () => 
   const r = run(w, ['close']);
   assert.match(r.out, /Record format \(playbooks\/record-formats\/\): people\/Pat Example\.md: sections missing: /);
 });
+
+test('a rule rewritten after the session booted is listed once, so a long-running session re-reads it', () => {
+  const w = workspace();
+  // another session rewrites a playbook on origin after this session booted
+  const other = path.join(w.dir, 'other');
+  spawnSync('git', ['clone', '-q', w.bare, other]);
+  const og = (...a) => spawnSync('git', a, { cwd: other, encoding: 'utf8' });
+  og('config', 'user.email', 'o@example.com'); og('config', 'user.name', 'Other');
+  fs.appendFileSync(path.join(other, 'playbooks/README.md'), '\nA new rule.\n'); og('add', '-A'); og('commit', '-qm', 'rule change'); og('push', '-q', 'origin', 'main');
+  dailyToday(w);
+  const r = run(w, ['close']);
+  assert.match(r.out, /rules changed since you last read them: re-read playbooks\/README\.md/);
+  dailyToday(w); fs.appendFileSync(path.join(w.ws, `daily/${w.today}-checks.md`), '\nMore.\n');
+  assert.doesNotMatch(run(w, ['close']).out, /rules changed since you last read them/, 'listed once, not on every close');
+});
+
+test('close commits but never pushes while origin looks like the public starter, and says so', () => {
+  const w = workspace();
+  const starter = path.join(w.dir, 'harold-template.git');
+  spawnSync('git', ['init', '-q', '--bare', '-b', 'main', starter]);
+  w.g('remote', 'set-url', 'origin', starter); w.g('push', '-q', '-u', 'origin', 'main');
+  const before = spawnSync('git', ['rev-parse', 'main'], { cwd: starter, encoding: 'utf8' }).stdout.trim();
+  dailyToday(w);
+  const r = run(w, ['close']);
+  assert.strictEqual(r.code, 0, 'saved locally is not a failure');
+  assert.match(r.out, /NOT PUSHED: origin is the public Harold starter/);
+  assert.match(r.out, /remote set-url origin <your private repo URL>/);
+  assert.strictEqual(spawnSync('git', ['rev-parse', 'main'], { cwd: starter, encoding: 'utf8' }).stdout.trim(), before, 'nothing was pushed to the starter');
+  assert.notStrictEqual(w.g('rev-parse', 'HEAD').stdout.trim(), before, 'the work was committed locally');
+});

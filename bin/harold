@@ -551,6 +551,9 @@ const LAST_BOOT = `${L('run_state')}/.last-boot`;
 function readLastBoot(root) {
   try { const j = JSON.parse(readFull(path.join(root, LAST_BOOT))); return j && j.id && j.bootedAtMs && (!j.root || j.root === root) ? j : null; } catch (_) { return null; }
 }
+// An origin that looks like the public starter (or a fork of it): close commits locally and never pushes there.
+const STARTER_ORIGIN = /[/:][^/:]+\/harold-template(?:\.git)?\/?$/i;
+function originIsStarter(root) { const o = git(root, ['remote', 'get-url', 'origin']); return o.code === 0 && STARTER_ORIGIN.test(o.out); }
 function gitHead(root) { const h = git(root, ['rev-parse', '--verify', '-q', 'HEAD']); return h.code === 0 && h.out ? h.out : null; }
 // close's session: the hook's (or the environment's) id; with none, the session of the latest boot in this workspace.
 function closeSession(root, hook) {
@@ -631,7 +634,7 @@ function runCheck(root, today, opts = {}) {
   // A clone of the public starter still pushes to it: every close would end in PUSH FAILED (or worse, if it is
   // your own public fork). The workspace belongs in a private repository of your own.
   const origin = git(root, ['remote', 'get-url', 'origin']);
-  if (origin.code === 0 && /[/:][^/:]+\/harold-template(?:\.git)?\/?$/i.test(origin.out)) shown(`origin is ${origin.out.replace(/\/\/[^@/]*@/, '//')}, which looks like the public Harold starter (or a fork of it): close would push your knowledge base there. Create your own PRIVATE repository and point origin at it: git -C "${root}" remote set-url origin <your private repo URL>, then git push -u origin HEAD. (If this already is your own private repository, rename it to silence this.)`);
+  if (origin.code === 0 && STARTER_ORIGIN.test(origin.out)) shown(`origin is ${origin.out.replace(/\/\/[^@/]*@/, '//')}, which looks like the public Harold starter (or a fork of it): close commits locally and never pushes there. Create your own PRIVATE repository and point origin at it: git -C "${root}" remote set-url origin <your private repo URL>, then git push -u origin HEAD. (If this already is your own private repository, rename it to silence this.)`);
   const cm = tryRead(path.join(root, 'CLAUDE.md'));
   if (!cm.ok || !/@AGENTS\.md/.test(cm.text)) warnings.push('CLAUDE.md should be the one-line include "@AGENTS.md"');
   if (TZ_INFO.warning) warnings.push(TZ_INFO.warning);
@@ -1841,6 +1844,20 @@ function pullBeforeChecks(root) {
   return `pulled ${theirs.length} file(s) from ${remote}/${ref} before checking`;
 }
 
+// Rule files (AGENTS.md and playbooks/) changed since the session last saw them: since its boot commit, or since the
+// commit at which this check last listed them. Records the new commit on st so the same change is listed once.
+function rulesChangedLine(root, st) {
+  if (!st) return '';
+  const from = st.rulesSeenHead || st.head; const now = gitHead(root);
+  if (!from || !now || from === now) return '';
+  const r = git(root, ['diff', '--name-only', from, now, '--', 'AGENTS.md', L('playbooks')]);
+  if (r.code !== 0) return '';
+  st.rulesSeenHead = now;
+  const files = r.out.split('\n').map(x => x.trim()).filter(Boolean).filter(f => fs.existsSync(path.join(root, f)));
+  if (!files.length) return '';
+  return `Harold's rules changed since you last read them: re-read ${files.slice(0, 10).join(', ')}${files.length > 10 ? ` (+${files.length - 10})` : ''} now and follow the new text from this turn on.`;
+}
+
 function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   // A scheduled job, not a session, on any machine: the job is the unit of work (see currentJob).
   const job = currentJob(root, today);
@@ -1874,6 +1891,10 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
 
   // 0. pull first, so files the connector wrote to origin during the turn are seen by the checks below.
   { const p = pullBeforeChecks(root); if (p) notes.push(p); }
+
+  // 0b. rules changed since this session last saw them: a long-running session keeps the rules it read at boot, so a
+  //     rule rewritten mid-session (by the operator or another session) never reaches it. Listed once per change.
+  try { const r = rulesChangedLine(root, st); if (r) problems.push(r); } catch (e) { notes.push(`the rules-changed check could not run: ${String(e.message).slice(0, 100)}`); }
 
   // 1b. task cards: every open task belongs to a project in the project map (or `global`). A warning, never a block.
   { const open = openTasks(taskCards(root)), untied = untiedTaskRefs(open), stray = strayProjectTasks(root, open);
@@ -1973,6 +1994,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
           if (cm.code !== 0) gitNote = `SAVE FAILED: commit failed: ${(cm.err || cm.out).trim().split('\n')[0].slice(0, 200)}`;
         }
       }
+      if (!gitNote && !refused && originIsStarter(root)) gitNote = `local only, NOT PUSHED: origin is the public Harold starter, and close never pushes there. Your work is committed here. Create your own PRIVATE repository, then: git -C "${root}" remote set-url origin <your private repo URL> && git -C "${root}" push -u origin HEAD`;
       if (!gitNote && !refused && isCloudRunner() && git(root, ['remote', 'get-url', 'origin']).code === 0) {
         // Cloud checkouts (routines, Actions) are often detached with no upstream, so a plain push does
         // nothing. Push to the knowledge-base branch explicitly, replaying onto whatever landed meanwhile.
