@@ -52,6 +52,6 @@ office/logs/.housekeeping-job.json
 office/logs/.housekeeping-context.md
 office/logs/.last-boot
 office/logs/*.tmp-*
-tools/index/search.db*
+tools/index/
 
 # Nested repositories with their own remotes (a product's code lives in its own repository)
