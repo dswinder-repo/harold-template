@@ -2,7 +2,7 @@ name: Harold agent
 description: >-
   Runs a scheduled job's prompt with the agent that repository variable HAROLD_AGENT names, on your
   subscription when you have one and an API key only when you don't. Used by morning-brief.yml and
-  housekeeping.yml; README.md, "Scheduled jobs in the cloud", lists each agent and its one-time setup.
+  housekeeping.yml; the top of morning-brief.yml lists each agent and the secrets it needs.
 
 # Every agent gets the same prompt, runs at the repository root, and may run only the shell commands in
 # `commands` (bin/harold and a few read-only helpers). Where a CLI cannot restrict its shell to a list, the
@@ -96,7 +96,7 @@ runs:
                    how="Add repository secret KIMI_API_KEY: a Kimi Code key (subscription), or a Moonshot platform key with HAROLD_AGENT_BASE_URL set to its endpoint." ;;
           qwen)    sub="$QWEN_SUB"; key=""
                    how="With an Alibaba Cloud Coding Plan: add its key (sk-sp-...) as repository secret QWEN_CODING_PLAN_KEY. Without one: use HAROLD_AGENT=custom with your provider's key." ;;
-          custom)  if [ -z "$CUSTOM_CMD" ]; then echo "::error::HAROLD_AGENT is custom but repository variable HAROLD_AGENT_CMD is empty. Set it to the command that reads the prompt on stdin (README.md, Any other agent CLI)."; exit 1; fi
+          custom)  if [ -z "$CUSTOM_CMD" ]; then echo "::error::HAROLD_AGENT is custom but repository variable HAROLD_AGENT_CMD is empty. Set it to the command that reads the prompt on stdin (see the header of morning-brief.yml)."; exit 1; fi
                    echo "auth=custom" >> "$GITHUB_OUTPUT"; echo "Agent: custom ($CUSTOM_CMD)"; exit 0 ;;
           *) echo "::error::Repository variable HAROLD_AGENT is '$AGENT'. Use claude, codex, cursor, gemini, copilot, grok, kimi, qwen or custom (or delete it for claude)."; exit 1 ;;
         esac

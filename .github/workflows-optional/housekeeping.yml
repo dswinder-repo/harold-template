@@ -37,7 +37,7 @@ name: Harold housekeeping
 #   kimi     KIMI_API_KEY (a Kimi Code key)        qwen  QWEN_CODING_PLAN_KEY (Alibaba Cloud Coding Plan)
 #   custom   HAROLD_AGENT_CMD, optional HAROLD_AGENT_INSTALL and HAROLD_AGENT_SECRETS (variables)
 # Optional variables: HAROLD_AGENT_MODEL (a model name, any agent), HAROLD_AGENT_BASE_URL (kimi, qwen).
-# README.md → "Scheduled jobs in the cloud" has the one-time commands and what is not yet tested.
+# The one-time steps are under "To enable" below.
 # .github/actions/harold-agent runs whichever you pick; the gate, the prompt
 # (tools/jobs/housekeeping-prompt.md) and the finish step are the same for all.
 #
@@ -132,7 +132,7 @@ jobs:
           log-file: /tmp/housekeeping-run.log
           max-turns: 200
           commands: "bin/harold,cat,date,ls,wc,mkdir,git log,git status,git diff"
-          # Subscription first; the API key is for when you have none (README.md, Scheduled jobs in the cloud).
+          # Subscription first; the API key is for when you have none (the secrets are listed at the top of this file).
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           anthropic-base-url: ${{ secrets.ANTHROPIC_BASE_URL }}
