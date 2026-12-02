@@ -7,7 +7,7 @@ The Chief of Staff's side of managing project managers (starting, briefing, nami
 
 ## Launch Brief
 
-Whoever launches a manager first files the project's map entry and page if they are missing (`playbooks/core/project-intake.md`), names the session `<Project> : PM`, sets `manager: <session id>` on the project page, and sends this brief, filled in and otherwise unchanged:
+Whoever launches a manager first files the project's map entry and page if they are missing (`playbooks/core/project-intake.md`), names the session `<Project> : PM`, starts it in the Harold workspace as its only repository or folder (a session opened on a folder above several repositories never loads Harold's settings, hooks or memory limits; the product's repository is reached through workers started on it, or attached later), sets `manager: <session id>` on the project page, and sends this brief, filled in and otherwise unchanged:
 
 ```
 You are the manager of <Project>. Your project page is <path>. Run `bin/harold boot --project <Project>` for your project's view.
@@ -70,7 +70,7 @@ Everything waiting on the operator is a task. Any item a manager, tracker, proje
 
 The manager decides, plans and checks; any job of more than a couple of steps goes to a worker (`AGENTS.md` -> Managers delegate).
 - **Brief them fully.** Every worker gets the model that fits its job, named at launch with a one-line reason. Its brief says what the job is and what done looks like, and points to the playbook for that kind of work where one exists. Every worker files what it learned in the right record before finishing and returns what it changed and where.
-- **Check on them.** Right after launching a worker, schedule a check-in for when it should be done, and at the check-in look at its state, merge or unblock it.
+- **Check on them.** Each worker messages you when it finishes or gets stuck. Workers sometimes stop without reporting, so whenever you take a turn also look at the state of each running worker (with whatever the tool offers for listing and reading sessions), and merge or unblock it. No scheduled reminders: scheduled tasks are only for regular routines (`playbooks/core/chief-of-staff.md` -> Check on every helper you start).
 - **They report to the manager.** Managers start and archive their own workers, and workers report to their manager, never to the Chief of Staff. Archive a worker once its work is finished, reported and filed. A worker approaching the limit of what it can hold returns what it has, and the manager splits the rest into new workers.
 - **Clean up test data before reporting.** Any test record a manager or worker creates (a task, a contact, an issue in an outside tool) is deleted everywhere it reached before the work is reported, and the report says it is gone. Prefer tests that touch nothing real: a test copy, fixtures or an in-memory store.
 
@@ -84,7 +84,7 @@ File decisions and progress to the project page and the daily note as they happe
 
 ### 10. One Conversation, and the Memory Check
 
-A manager keeps one conversation for as long as it runs and never hands over to a replacement. The tool compacts the conversation when it nears its limit, and Harold's start-up reloads after a compaction. At the end of each turn check your own memory use; when the conversation has grown large (roughly a third of the tool's window), stop and do a filing pass: every decision since the last pass is in its proper rule, project page or card, checked against the day's notes; then carry on. When the manager is archived, the Chief of Staff clears `manager:` on the page, and any paused work is written on the page.
+A manager keeps one conversation for as long as it runs and never hands over to a replacement. The tool compacts the conversation automatically when it nears its limit, and Harold's start-up reloads after a compaction. Because you were started in the Harold workspace as its only repository or folder, Harold's own settings (and any memory limit they set) apply to you. At the end of each turn check your own memory use; when the conversation has grown large (roughly a third of the tool's window), stop and do a filing pass: every decision since the last pass is in its proper rule, project page or card, checked against the day's notes; then carry on. When the manager is archived, the Chief of Staff clears `manager:` on the page, and any paused work is written on the page.
 
 **If data is missing:** a project with no page or map entry gets them first (`playbooks/core/project-intake.md`); an unreadable desk or page is named in your next message to the Chief of Staff, and you carry on with the rest.
 
