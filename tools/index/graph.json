@@ -1,0 +1,53 @@
+{"version":1,"generated_by":"bin/harold-index graph-json","stale_days":30,"pulse_days":14,
+"node_fields":["path","title","type","last_updated"],
+"nodes":[
+["AGENTS.md","Harold","root",""],
+["CLAUDE.md","CLAUDE","root",""],
+["CONTRIBUTING.md","Contributing to Harold","root",""],
+["README.md","Harold: starter workspace","root",""],
+["office/briefs/README.md","Morning Brief Drafts","office",""],
+["office/fixes.md","Harold Fix List","office",""],
+["office/projects.md","Harold Project Map","office",""],
+["playbooks/README.md","Playbooks","playbooks",""],
+["playbooks/core/analyst.md","Playbook: Analyst","playbooks",""],
+["playbooks/core/chief-of-staff.md","Playbook: Chief of Staff","playbooks",""],
+["playbooks/core/compile.md","Playbook: Compile / Recompile Knowledge Base","playbooks",""],
+["playbooks/core/contacts.md","Playbook: Contacts","playbooks",""],
+["playbooks/core/design.md","Playbook: Design","playbooks",""],
+["playbooks/core/desks.md","Playbook: Desks","playbooks",""],
+["playbooks/core/document-qc.md","Playbook: Document QC","playbooks",""],
+["playbooks/core/email-triage.md","Playbook: Email Triage — Selective Filing of Consequential Email","playbooks",""],
+["playbooks/core/event-prep.md","Playbook: Event Prep & Debrief","playbooks",""],
+["playbooks/core/harness-wiring.md","Playbook: Harness Wiring","playbooks",""],
+["playbooks/core/knowledge-base-health.md","Playbook: Knowledge Base Health Check","playbooks",""],
+["playbooks/core/meeting-debrief.md","Playbook: Meeting Debrief","playbooks",""],
+["playbooks/core/morning-brief.md","Playbook: Morning Brief","playbooks",""],
+["playbooks/core/narrative-presentations.md","Playbook: Narrative Presentations","playbooks",""],
+["playbooks/core/pre-flight-verification.md","Playbook: Pre-Flight Verification","playbooks",""],
+["playbooks/core/project-intake.md","Playbook: Project Intake (Automatic)","playbooks",""],
+["playbooks/core/project-manager.md","Playbook: Project Manager","playbooks",""],
+["playbooks/core/setup.md","Playbook: Setup","playbooks",""],
+["playbooks/core/ship-to-github.md","Playbook: Ship to GitHub","playbooks",""],
+["playbooks/core/status.md","Playbook: Status","playbooks",""],
+["playbooks/record-formats/README.md","Record formats","template",""],
+["playbooks/record-formats/company.md","{{Name}}","template",""],
+["playbooks/record-formats/daily.md","{{date}} — {{slug}}","template",""],
+["playbooks/record-formats/intel.md","{{Title: the topic}}","template",""],
+["playbooks/record-formats/meeting.md","{{Title: who and what}}","template",""],
+["playbooks/record-formats/person.md","{{Full Name}}","template",""],
+["playbooks/record-formats/project.md","{{name}}","template",""],
+["playbooks/record-formats/task.md","{{Title}}","template",""],
+["projects/Example Project/Example Project.md","Example Project","project","2026-01-01"]
+],
+"edge_fields":["src","dst","kind"],
+"edges":[
+
+],
+"broken_fields":["src","target","kind"],
+"broken":[
+
+],
+"mention_fields":["src","project"],
+"mentions":[
+
+]}
