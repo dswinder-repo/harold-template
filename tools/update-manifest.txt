@@ -35,7 +35,7 @@ tools/harnesses/
 .opencode/
 .amp/
 .agents/plugins/
-.github/copilot/
+.github/hooks/
 .github/actions/
 .github/workflows-optional/
 

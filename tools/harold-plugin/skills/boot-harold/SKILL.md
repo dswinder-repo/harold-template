@@ -1,6 +1,6 @@
 ---
 name: boot-harold
-description: "Boot Harold, the operator's chief-of-staff operating system. MANDATORY at the start of every Cowork session connected to the Harold folder, before any other work: run it when the session starts, when the operator says 'boot Harold', 'boot', 'start Harold', 'morning', 'gm', 'good morning', 'let's go', or when any Harold playbook, vault, alert, blocker, or project is about to be touched and boot has not run yet. Also run it whenever a read of a playbook or knowledge file returns nothing: that means the workspace was not resolved."
+description: "Boot Harold, the operator's chief-of-staff operating system. MANDATORY at the start of every Cowork session connected to the Harold folder, before any other work: run it when the session starts, when the operator says 'boot Harold', 'boot', 'start Harold', 'morning', 'gm', 'good morning', 'let's go', or when any Harold playbook, record, alert, blocker, or project is about to be touched and boot has not run yet. Also run it whenever a read of a playbook or knowledge file returns nothing: that means the workspace was not resolved."
 ---
 
 # Boot Harold

@@ -13,7 +13,7 @@
  *   harold check   the contract test alone (read-only, any harness, any cwd)
  *   harold close   pull from origin first; warn about anything unfiled; clear session state;
  *                  commit + push the knowledge base. Warns about missing filing; blocks only on a secret or a conflict.
- *   harold file    deposit knowledge (daily | crm: contact cards)
+ *   harold file    deposit knowledge (daily | crm: log an interaction on, or upsert, a person or company card)
  *   harold task    Harold's task list: one card per task in tasks/ (list | create | start | done | cancel | reopen | update)
  *   harold alerts  what needs attention, worked out from the cards each time and never saved [--json]
  *   harold cold    people gone cold, from each person card's last_contact [--json]
@@ -124,7 +124,7 @@ function envFileSetting(name) {
 }
 const CREDENTIAL_NAME = /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH/i;
 // Non-secret names outside HAROLD_* that the committed file may also carry (read by their own tools).
-const COMMITTED_EXTRA = new Set(['LINEAR_TEAM_KEY']);
+const COMMITTED_EXTRA = new Set();
 // HAROLD_PATH_* (layout overrides) are always allowed: HAROLD_PATH_KEY_FILES names a home, not a key.
 function committedSettingAllowed(name) { return /^HAROLD_PATH_[A-Z0-9_]+$/.test(name) || (/^HAROLD_[A-Z0-9_]+$/.test(name) && !CREDENTIAL_NAME.test(name)) || COMMITTED_EXTRA.has(name); }
 let committedCache = null;
@@ -279,7 +279,7 @@ function readStdinJson() {
 //   cursor   Cursor        .cursor/hooks.json      {"additional_context"} | {"followup_message"}, only after a normal finish
 //   gemini   Gemini CLI    .gemini/settings.json   {"hookSpecificOutput":{"additionalContext"}} | AfterAgent {"decision":"block"}
 //   qwen     Qwen Code     .qwen/settings.json     plain stdout | as Claude Code
-//   copilot  Copilot CLI   .github/copilot/settings.json  {"additionalContext"} | agentStop {"decision":"block"}
+//   copilot  Copilot CLI   .github/hooks/harold.json  {"additionalContext"} | agentStop {"decision":"block"}
 //   grok     Grok Build    .grok/hooks/harold.json SessionStart output is ignored (see below) | Stop as Claude Code
 //   kimi     Kimi Code     ~/.kimi-code/config.toml    SessionStart output is ignored | Stop: exit 2, reason on stderr
 //   goose    goose         .agents/plugins/harold  SessionStart output is a banner for the person | Stop {"decision":"block"}
@@ -300,7 +300,7 @@ const HARNESSES = {
 };
 // A harness that also loads another harness's hook file steps aside there when its own Harold wiring exists:
 // Cursor and Grok Build load .claude/settings.json, Grok Build also .cursor/hooks.json, Copilot CLI .claude/settings.json.
-const OWN_WIRING = { cursor: '.cursor/hooks.json', grok: '.grok/hooks/harold.json', copilot: '.github/copilot/settings.json' };
+const OWN_WIRING = { cursor: '.cursor/hooks.json', grok: '.grok/hooks/harold.json', copilot: '.github/hooks/harold.json' };
 const CURSOR_EVENTS = new Set(['sessionStart', 'stop', 'sessionEnd']);
 function isCursorInput(h) { return !!(h && (typeof h.cursor_version === 'string' || Array.isArray(h.workspace_roots) || CURSOR_EVENTS.has(h.hook_event_name))); }
 // Grok Build's envelope is camelCase (hookEventName, sessionId, workspaceRoot, stopHookActive) with snake_case aliases.
@@ -520,12 +520,6 @@ function briefDraftLines(root, today, opts = {}) {
   return buf;
 }
 
-function rawUncompiled(root) {
-  return walk(path.join(root, L('inbox')), p => path.basename(p) !== 'README.md' && !/\.DS_Store$/.test(p))
-    .filter(p => !p.endsWith('.md') || !/^true$/i.test(frontmatter(readFull(p)).compiled || ''))
-    .map(p => path.relative(root, p));
-}
-
 // harold/housekeeping.json: {"cloud": true|false, "size_budgets": {"<file>": <chars>}}. Missing or
 // unreadable means cloud off and the default budgets.
 const HK_FILE = L('housekeeping');
@@ -581,8 +575,7 @@ function saveState(root, id, st) { const p = statePath(root, id); fs.mkdirSync(p
 // ───────────────────────── layout check ─────────────────────────
 // Homes a workspace may lack: created on first use, generated, or only some workspaces have them. Every other home in
 // the table must exist; check warns and `harold layout` exits 1 when one does not.
-// vault and project_cards are optional: a workspace whose notes and project pages left vault/ has neither.
-const LAYOUT_OPTIONAL = new Set(['facts', 'events', 'site_facts', 'vault', 'project_cards', 'learnings', 'inbox', 'tests', 'decisions', 'priorities', 'archive', 'connector_rules', 'harness_wiring', 'calendar', 'linear_snapshot', 'tasks', 'briefs',
+const LAYOUT_OPTIONAL = new Set(['facts', 'events', 'tests', 'archive', 'harness_wiring', 'calendar', 'tasks', 'briefs',
   'housekeeping_notes', 'heartbeats', 'session_history', 'search_db', 'graph',
   'housekeeping', 'brief_prompt', 'housekeeping_prompt', 'upstream', 'update_manifest']);
 function layoutFindings(root) {
@@ -632,7 +625,7 @@ function runCheck(root, today, opts = {}) {
   if (!pj.ok) failures.push(`project map unreadable: ${L('projects_map')} (${pj.err})`);
   else { const noFolder = pj.projects.filter(p => p.folder && !projectRepo(p, pj.projects) && !fs.existsSync(path.join(root, p.folder))); if (noFolder.length) warnings.push(`project map folders missing on disk: ${noFolder.map(p => p.name + ' → ' + p.folder).join('; ')}`); }
   for (const w of blockedByConsistency(root)) warnings.push(w);
-  const ctx = { blockers: loadBlockers(root, today), events: loadEvents(root, today), daily: latestDaily(root), raw: rawUncompiled(root) };
+  const ctx = { blockers: loadBlockers(root, today), events: loadEvents(root, today), daily: latestDaily(root) };
   // Boot rebuilds a stale index itself, so only check and close report it.
   if (!opts.boot) { const idx = indexStale(root); if (idx) warnings.push(`search index ${idx} (boot rebuilds it)`); }
   // A clone of the public starter still pushes to it: every close would end in PUSH FAILED (or worse, if it is
@@ -1513,7 +1506,7 @@ function contactsTouched(notes) {
   const take = raw => {
     const links = raw.match(/\[\[[^\]]+\]\]/g);
     const names = links ? links.map(stripLinks) : raw.replace(/\([^)]*\)/g, '').split(/;|,|\band\b/).map(x => x.replace(/\s+[—–-]\s+.*$/, '').replace(/[*_`.]/g, '').trim());
-    names.forEach(n => { if (n && n.length <= 60 && !/^(none|n\/a|nobody|no one)\.?$/i.test(n) && !/^(crm|vault)\b/i.test(n)) out.add(n); });
+    names.forEach(n => { if (n && n.length <= 60 && !/^(none|n\/a|nobody|no one)\.?$/i.test(n)) out.add(n); });
   };
   for (const text of notes) {
     const lines = text.split(/\r?\n/); let inSec = false;
@@ -1577,7 +1570,7 @@ function coldLines(root, r, max) {
 // Where knowledge lives: Harold's homes (from the layout table) plus every project folder in office/projects.md.
 // Derived from the table and the project map, never hard-coded, so a moved home or a new project is covered at once.
 function knowledgeDirs(root) {
-  const std = [...new Set(['vault', 'state', 'memory', 'dashboard', 'playbooks', 'inbox'].map(L))];
+  const std = [...new Set(['state', 'memory', 'dashboard', 'playbooks'].map(L))];
   // A home moved outside those (e.g. alerts into office/) brings its own folder; tests/ is code, never knowledge.
   for (const [k, v] of Object.entries(layout())) {
     if (k === 'tests') continue;
@@ -2134,7 +2127,7 @@ function cmdWhere(root, args, json) {
   const ranked = rankProjects(projects, q);
   if (!ranked.length) {
     if (json) console.log(JSON.stringify({ query: q, confident: false, project: null, candidates: [] }));
-    else console.log(`no project matches "${q}" — if this is a new project, run ${L('playbooks')}/core/project-intake.md: create the folder, add the ${L('projects_map')} entry, create the vault card, cross-link.`);
+    else console.log(`no project matches "${q}" — if this is a new project, run ${L('playbooks')}/core/project-intake.md: create the folder, add the ${L('projects_map')} entry, create the project page, cross-link.`);
     return 1;
   }
   const clear = whereClear(ranked, q);

@@ -116,13 +116,13 @@ test('Copilot CLI: sessionStart answers {additionalContext}; agentStop blocks wi
   assert.deepStrictEqual(json(run(w, ['close', '--final', '--via=copilot', '--detach'], copilot('cp-1', { reason: 'user_exit' }))), {});
 });
 
-test('Copilot CLI running .claude/settings.json steps aside while .github/copilot/settings.json wires Harold, else answers as Copilot', () => {
+test('Copilot CLI running .claude/settings.json steps aside while .github/hooks/harold.json wires Harold, else answers as Copilot', () => {
   const w = workspace();
   assert.deepStrictEqual(json(run(w, ['boot', '--via=claude'], copilotVsc('SessionStart', 'cpc-1', { source: 'startup' }))), {});
   assert.ok(!fs.existsSync(path.join(w.ws, 'office/logs/.sessions/cpc-1.json')), 'no session registered by the borrowed hook');
   dirty(w);
   assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], copilotVsc('Stop', 'cpc-1', { transcript_path: '/tmp/t', stop_reason: 'end_turn', stop_hook_active: false }))), {});
-  fs.rmSync(path.join(w.ws, '.github/copilot/settings.json'));
+  fs.rmSync(path.join(w.ws, '.github/hooks/harold.json'));
   const b = json(run(w, ['boot', '--via=claude'], copilotVsc('SessionStart', 'cpc-2', { source: 'startup' })));
   assert.match(b.additionalContext, /Harness: copilot-hook/);
   // Claude Code's own input has no timestamp: still Claude Code, plain text.
@@ -339,7 +339,7 @@ test('Every shipped hook file parses and points each event at bin/harold with th
   const g = read('.gemini/settings.json');
   assert.deepStrictEqual(g.context.fileName, ['AGENTS.md', 'GEMINI.md'], 'Gemini still reads AGENTS.md');
   const q = read('.qwen/settings.json').hooks, gk = read('.grok/hooks/harold.json').hooks, gs = read('.agents/plugins/harold/hooks/hooks.json').hooks;
-  const cp = read('.github/copilot/settings.json').hooks;
+  const cp = read('.github/hooks/harold.json').hooks;
   const cmd = (h, ev) => h[ev][0].hooks[0].command;
   const cases = [
     [g.hooks, 'SessionStart', 'boot --via=gemini'], [g.hooks, 'AfterAgent', 'close --via=gemini'], [g.hooks, 'SessionEnd', 'close --final --via=gemini --detach'],
@@ -365,7 +365,7 @@ test('The hook commands resolve the workspace from a subfolder', () => {
   const cmds = [
     ['gemini', read('.gemini/settings.json').hooks.SessionStart[0].hooks[0].command, gemini('SessionStart', 'sh-ge'), {}],
     ['qwen', read('.qwen/settings.json').hooks.SessionStart[0].hooks[0].command, qwen('SessionStart', 'sh-qw'), {}],
-    ['copilot', read('.github/copilot/settings.json').hooks.sessionStart[0].bash, copilot('sh-cp'), {}],
+    ['copilot', read('.github/hooks/harold.json').hooks.sessionStart[0].bash, copilot('sh-cp'), {}],
     ['grok', read('.grok/hooks/harold.json').hooks.SessionStart[0].hooks[0].command, grok('SessionStart', 'sh-gk'), {}],
     ['grok+root', read('.grok/hooks/harold.json').hooks.SessionStart[0].hooks[0].command, grok('SessionStart', 'sh-gk2'), { GROK_WORKSPACE_ROOT: w.ws }],
     ['goose', read('.agents/plugins/harold/hooks/hooks.json').hooks.SessionStart[0].hooks[0].command.replace('${PLUGIN_ROOT}', path.join(w.ws, '.agents/plugins/harold')), goose('SessionStart', 'sh-gs'), {}],

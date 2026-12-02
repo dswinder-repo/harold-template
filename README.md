@@ -20,7 +20,27 @@ It asks where Harold should live, makes your private copy of this starter, sets 
 
 ## Any AI Tool
 
-Harold needs a tool that can read `AGENTS.md` and run a shell command. Tools with lifecycle hooks or plugins are wired by files in this repository (Claude Code, Codex, Cursor and Grok Build, Gemini CLI, Qwen Code, Copilot CLI, Kimi Code, goose, Hermes Agent, Cline, opencode, Amp, OpenClaw); any other tool follows `AGENTS.md`, whose first instruction runs `bin/harold boot`. Which file wires each tool, and its one-time steps (trusting hooks, approving them, reloading a plugin), are in `playbooks/core/harness-wiring.md` and `tools/harnesses/README.md`. Hooks that do not show their output to the model fall back on that first instruction.
+Harold needs a tool that can read `AGENTS.md` and run a shell command. Tools with hooks or plugins are wired by files in this repository, so Harold starts and closes by itself; any other tool follows `AGENTS.md`, whose first instruction runs `bin/harold boot`.
+
+| Tool | Wiring file | One-time step |
+|---|---|---|
+| Claude Code | `.claude/settings.json` | none |
+| Claude desktop app | plugin `tools/harold-plugin/` | install the plugin |
+| Codex | `.codex/hooks.json` | `/hooks`, trust once |
+| Cursor and Grok Build desktop | `.cursor/hooks.json` | none |
+| Gemini CLI | `.gemini/settings.json` | `/hooks enable-all` |
+| Qwen Code | `.qwen/settings.json` | approve or trust the folder |
+| GitHub Copilot CLI | `.github/hooks/harold.json` | none |
+| Grok Build terminal | `.grok/hooks/harold.json` | `/hooks-trust` |
+| Kimi Code CLI | `tools/harnesses/kimi-config.toml` | copy into `~/.kimi-code/config.toml` |
+| goose | `.agents/plugins/harold/` | none |
+| Hermes Agent | `tools/harnesses/hermes-config.yaml` | merge into `~/.hermes/config.yaml`, approve hooks |
+| Cline | `.clinerules/hooks/` | `chmod +x` the hook files |
+| opencode | `.opencode/plugins/harold.js` | none |
+| Amp | `.amp/plugins/harold.ts` | `plugins: reload` |
+| OpenClaw | `tools/harnesses/openclaw/` | install the plugin, allow conversation hooks |
+
+Where a tool cannot run a hook at some point, or does not show a hook's output to the model, the agent runs `bin/harold boot` itself as `AGENTS.md` says (Cursor, Grok Build, Kimi, goose and opencode at the start of a session; Cline has no confirmed end-of-session hook). The full table, with what runs at the start of a session, the end of every turn and the end of a session, is in `playbooks/core/harness-wiring.md`.
 
 ## Updating
 

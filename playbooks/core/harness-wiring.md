@@ -41,39 +41,27 @@ Run the same three commands from the workspace root with no `--via` flag (add `<
 
 ## Which File Wires Each Harness
 
-Each tool is wired by its own files, side by side; none is required for another. The tool-specific facts below were checked against each tool's own documentation. Harold's own rule never depends on a tool: where a hook's output does not reach the model, `AGENTS.md`'s first instruction (run `bin/harold boot`) is the backstop.
+Each tool is wired by its own files, side by side; none is required for another. The tool-specific facts in this table were checked against each tool's own documentation. Harold's own rule never depends on a tool: where a hook's output does not reach the model, `AGENTS.md`'s first instruction (run `bin/harold boot`) is the backstop.
 
-| Harness | Wiring | Session start -> boot | End of every turn -> close | Session end -> close --final |
-|------|-----------|---------------|-------------------|-------------|
-| Claude Code | `.claude/settings.json` | `SessionStart` | `Stop` | `SessionEnd` |
-| Claude desktop app (Cowork) | plugin `tools/harold-plugin/` | `boot-harold` skill + `SessionStart` | `Stop` | `SessionEnd` |
-| Codex | `.codex/hooks.json` | `SessionStart` | `Stop` | `SessionEnd` |
-| Cursor and the Grok Build desktop app | `.cursor/hooks.json` | `sessionStart` (fire-and-forget: its output is not shown to the model) | `stop` | `sessionEnd` |
-| Gemini CLI | `.gemini/settings.json` | `SessionStart` | `AfterAgent` | `SessionEnd` |
-| Qwen Code | `.qwen/settings.json` | `SessionStart` | `Stop` | `SessionEnd` |
-| GitHub Copilot CLI | `.github/copilot/settings.json` (`"version": 1`) | `sessionStart` | `agentStop` | `sessionEnd` |
-| Grok Build terminal app | `.grok/hooks/harold.json` | `SessionStart` (registers only *) | `Stop` | `SessionEnd` |
-| Kimi Code CLI | `tools/harnesses/kimi-config.toml`, copied into `~/.kimi-code/config.toml` | `SessionStart` (registers only *) | `Stop` | `SessionEnd` |
-| goose | `.agents/plugins/harold/` | `SessionStart` (registers only *) | `Stop` | `SessionEnd` |
-| Hermes Agent | `tools/harnesses/hermes-config.yaml`, merged into `~/.hermes/config.yaml` | first `pre_llm_call` | `pre_verify` + `on_session_end` | `on_session_finalize` |
-| Cline | `.clinerules/hooks/` | `TaskStart` | `TaskComplete` (close never blocks anyway: the next `TaskStart` lists what is unfiled) | `SessionShutdown` (unconfirmed in Cline's documentation) |
-| opencode | plugin `.opencode/plugins/harold.js` | first request of a session (context injection unconfirmed) | `session.idle` | session deleted or opencode quits |
-| Amp | plugin `.amp/plugins/harold.ts` | first `agent.start` of a thread | `agent.end` | plugin stops |
-| OpenClaw | plugin `tools/harnesses/openclaw/` | first `before_prompt_build` | `before_agent_finalize` + `agent_end` | `session_end` |
-| Any other tool | `AGENTS.md` alone | the agent runs `bin/harold boot` first | the agent runs `bin/harold close` last | `bin/harold close --final` |
-
-**One-time steps per tool**
-
-- **Codex:** type `/hooks`, review and trust the hooks once, and again after any edit to `.codex/hooks.json`.
-- **Gemini CLI:** project hooks warn and need enabling when new or changed (`/hooks enable-all`).
-- **Qwen Code:** project hooks run only after you approve the exact configuration or trust the folder. `.qwen/settings.json` also sets `context.fileName` so `AGENTS.md` is read.
-- **Grok Build terminal app:** project hooks run only after `/hooks-trust` or `--trust`.
-- **Hermes Agent:** approve each hook once, or start with `--accept-hooks`, set `HERMES_ACCEPT_HOOKS=1`, or set `hooks_auto_accept: true` in `~/.hermes/config.yaml`.
-- **Cline:** hook files must be executable (`chmod +x`); on Windows each needs a `.ps1` equivalent. Only `TaskStart`, `TaskComplete` and `TaskCancel` are confirmed in Cline's documentation.
-- **Amp:** plugins only, no shell hooks. After adding or changing the plugin, run `plugins: reload`.
-- **OpenClaw:** set `plugins.entries.harold.hooks.allowConversationAccess: true` (the plugin has no manifest contract for it); see `tools/harnesses/openclaw/README.md`.
-- **opencode:** the boot context injection uses an experimental hook that its documentation no longer clearly supports; rely on `AGENTS.md` to run boot, and trust the `session.idle` close.
+| Tool | Wiring file | Start of session | End of every turn | End of session | One-time step | Where a hook cannot run, or its output is not shown to the model |
+|------|-------------|------------------|-------------------|----------------|---------------|-------------------------------------------------------------------|
+| Claude Code | `.claude/settings.json` | `SessionStart` runs `boot` | `Stop` runs `close` | `SessionEnd` runs `close --final` | none | none |
+| Claude desktop app (Cowork) | plugin `tools/harold-plugin/` | `boot-harold` skill, and `SessionStart` | `Stop` | `SessionEnd` | install the plugin from the repository's marketplace | Where no Harold folder is connected the plugin's boot refuses, by design |
+| Codex | `.codex/hooks.json` | `SessionStart` | `Stop` | `SessionEnd` (detached) | type `/hooks`, review and trust once, and again after any edit to the file | none |
+| Cursor and Grok Build desktop app | `.cursor/hooks.json` | `sessionStart` | `stop` | `sessionEnd` | none | `sessionStart` is fire-and-forget: its output is not shown to the model, so the agent relies on `AGENTS.md`'s first instruction to run `boot` |
+| Gemini CLI | `.gemini/settings.json` | `SessionStart` | `AfterAgent` | `SessionEnd` (detached: Gemini does not wait for it) | project hooks warn and need enabling when new or changed: `/hooks enable-all` | none |
+| Qwen Code | `.qwen/settings.json` | `SessionStart` | `Stop` | `SessionEnd` | approve the exact configuration, or trust the folder (the file also makes Qwen read `AGENTS.md`) | none |
+| GitHub Copilot CLI | `.github/hooks/harold.json` (`"version": 1`) | `sessionStart` | `agentStop` | `sessionEnd` (detached) | none | none |
+| Grok Build terminal app | `.grok/hooks/harold.json` | `SessionStart` | `Stop` | `SessionEnd` (detached) | `/hooks-trust`, or start with `--trust` | `SessionStart` output is not shown to the model: it relies on `AGENTS.md`'s first instruction to run `boot` |
+| Kimi Code CLI | `tools/harnesses/kimi-config.toml` | `SessionStart` | `Stop` | `SessionEnd` (detached) | copy the three `[[hooks]]` blocks into `~/.kimi-code/config.toml` | `SessionStart` output is not shown to the model: it relies on `AGENTS.md`'s first instruction to run `boot` |
+| goose | `.agents/plugins/harold/` | `SessionStart` | `Stop` | `SessionEnd` | none | `SessionStart` output is not shown to the model: it relies on `AGENTS.md`'s first instruction to run `boot` |
+| Hermes Agent | `tools/harnesses/hermes-config.yaml` | first `pre_llm_call` | `pre_verify` and `on_session_end` | `on_session_finalize` (detached) | merge the `hooks:` block into `~/.hermes/config.yaml`, then approve each hook once, or start with `--accept-hooks`, set `HERMES_ACCEPT_HOOKS=1`, or set `hooks_auto_accept: true` | none |
+| Cline | `.clinerules/hooks/` | `TaskStart` | `TaskComplete` (and `TaskCancel`, `TaskError`) | none confirmed | hook files must be executable (`chmod +x`); on Windows each needs a `.ps1` equivalent | Cline's documentation confirms only `TaskStart`, `TaskComplete` and `TaskCancel`; the `SessionShutdown` file is unconfirmed, so end-of-session close relies on the next turn's close or on the agent running `bin/harold close --final` |
+| opencode | `.opencode/plugins/harold.js` | none reliable | `session.idle` | session deleted, or opencode quits | none | Its boot context injection uses an experimental hook that opencode's documentation no longer clearly supports, so it relies on `AGENTS.md`'s first instruction to run `boot` |
+| Amp | `.amp/plugins/harold.ts` | first `agent.start` of a thread | `agent.end` | the plugin stops | run `plugins: reload` after adding or changing it | Amp has plugins only, no shell hooks |
+| OpenClaw | `tools/harnesses/openclaw/` | first `before_prompt_build` | `before_agent_finalize` and `agent_end` | `session_end` (detached) | install the plugin, and set `plugins.entries.harold.hooks.allowConversationAccess: true` (see `tools/harnesses/openclaw/README.md`) | none |
+| Any other tool | `AGENTS.md` alone | the agent runs `bin/harold boot` first | the agent runs `bin/harold close` last | `bin/harold close --final` | none | No hooks at all: nothing forces it, the agent follows `AGENTS.md` |
 
 **Assistant apps without hooks** (chat apps and bots that cannot run lifecycle hooks) have nothing that starts or closes Harold for them. They follow `AGENTS.md` by instruction only: they are asked to run `bin/harold boot` first and `bin/harold close` last, and nothing forces it.
 
-\* The Cursor and Grok Build desktop sessionStart hook, the Grok Build terminal app, Kimi Code and goose do not show session-start hook output to the model. There the hook only registers the session: the agent runs `bin/harold boot` itself as its first action, as `AGENTS.md` instructs. That run prints the context for the same session, and until it has run, close warns that the context is not loaded. Grok Build also reads `.cursor/hooks.json` and `.claude/settings.json` hooks as well as `.grok/hooks/*.json`; Harold's step-aside check keeps borrowed hooks from running twice.
+Where a hook's output is not shown to the model, the hook only registers the session: the agent runs `bin/harold boot` itself as its first action, as `AGENTS.md` instructs. That run prints the context for the same session, and until it has run, close warns that the context is not loaded. Grok Build also reads `.cursor/hooks.json` and `.claude/settings.json` hooks as well as `.grok/hooks/*.json`; Harold's step-aside check keeps borrowed hooks from running twice. The project-level files fire only inside this repository; the hooks that live in a tool's own configuration (Kimi, Hermes), and the OpenClaw, opencode and Amp plugins, each do nothing unless they run in a Harold workspace (or `HAROLD_ROOT` names one).

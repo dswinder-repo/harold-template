@@ -1,6 +1,6 @@
 ---
 name: compile
-description: "Process raw sources in Harold's raw/ inbox into structured vault knowledge, or recompile a topic area. Use on '/compile', 'compile', 'recompile', 'process raw sources', 'compile [topic]', or when the morning brief or boot flags uncompiled items in raw/. Boot and the brief only flag them; compiling happens when asked."
+description: "Process raw sources (articles, transcripts, files the operator dropped) into structured knowledge in Harold's records, or recompile a topic area. Use on '/compile', 'compile', 'recompile', 'process raw sources', 'compile [topic]'. Compiling happens when asked."
 ---
 
 # Harold: compile
