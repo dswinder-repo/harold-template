@@ -19,12 +19,12 @@ const { spawnSync } = require('child_process');
 
 const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
 if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
-const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', 'harold-connector', 'harold-crm', '__pycache__']);
+const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', '__pycache__']);
 const copyFilter = s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\.upstream$/.test(s);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
 
-const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'HAROLD_TZ', 'HAROLD_JOB', 'HAROLD_BRIEF_TIME', 'HAROLD_UPDATE_CHECK', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
+const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'HAROLD_TZ', 'HAROLD_JOB', 'HAROLD_BRIEF_TIME', 'HAROLD_UPDATE_CHECK'];
 function gitIn(cwd) { return (...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8' }); return { code: r.status, out: (r.stdout || '').trim(), err: r.stderr || '' }; }; }
 function harold(ws, home, args, env = {}, input = '') {
   const clean = { ...process.env };
@@ -237,11 +237,11 @@ test('office/settings: committed, and read for HAROLD_* settings; the environmen
 
 test('office/settings: credential-like names are never read, and a key there is refused at commit', () => {
   const w = plainWorkspace();
-  write(path.join(w.ws, 'office/settings'), 'HAROLD_TZ="UTC"\nSUPABASE_URL="https://x.supabase.co"\nHAROLD_API_KEY="x"\n');
+  write(path.join(w.ws, 'office/settings'), 'HAROLD_TZ="UTC"\nEXAMPLE_URL="https://x.example.com"\nHAROLD_API_KEY="x"\n');
   const c = harold(w.ws, w.home, ['check']);
-  assert.match(c.out, /office\/settings is committed, so only non-secret HAROLD_\* settings are read from it; ignored: SUPABASE_URL, HAROLD_API_KEY/);
+  assert.match(c.out, /office\/settings is committed, so only non-secret HAROLD_\* settings are read from it; ignored: EXAMPLE_URL, HAROLD_API_KEY/);
   // Built at run time, so this file never trips a secret scan itself.
-  write(path.join(w.ws, 'office/settings'), `HAROLD_TZ="UTC"\nSUPABASE_SERVICE_ROLE_KEY="${'sb_' + 'secret_'}abcdefghijklmnopqrstuvwxyz"\n`);
+  write(path.join(w.ws, 'office/settings'), `HAROLD_TZ="UTC"\nEXAMPLE_SERVICE_KEY="${'sb_' + 'secret_'}abcdefghijklmnopqrstuvwxyz"\n`);
   assert.match(harold(w.ws, w.home, ['check']).out, /looks like it holds a credential/);
   const close = harold(w.ws, w.home, ['close', '--final']);
   assert.match(close.out + close.err, /refusing to commit: possible secrets in office\/settings/);

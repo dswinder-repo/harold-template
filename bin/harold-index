@@ -2,9 +2,9 @@
 """
 harold-index — SQLite FTS5 search and a link graph over Harold's markdown. Replaces the Obsidian
 Local REST API (localhost-only, tied to one desktop app on one computer). No app, no server, no machine
-dependency: one file, harold/search.db, gitignored and rebuilt from the markdown in seconds.
+dependency: one file, tools/index/search.db, gitignored and rebuilt from the markdown in seconds.
 
-  harold-index build [--full]          rebuild harold/search.db (reuses rows for unchanged files).
+  harold-index build [--full]          rebuild tools/index/search.db (reuses rows for unchanged files).
                                        --full reads every file.
   harold-index build --if-stale        rebuild only when a file was added, changed or deleted
   harold-index stale                   print why the index is out of date (nothing when current)
@@ -13,7 +13,7 @@ dependency: one file, harold/search.db, gitignored and rebuilt from the markdown
   harold-index related <note|title|topic> [--depth 1|2] [--limit N] [--all] [--json]
                                        follow the links: neighbours, how they link, gaps
   harold-index backlinks <note> [--json]   every note that links to <note>
-  harold-index graph-json              write harold/graph.json (compact graph, no bodies) if it changed
+  harold-index graph-json              write tools/index/graph.json (compact graph, no bodies) if it changed
   harold-index pulse [--json] [--all] [--boot]
                                        which projects are active (a manager named in the project page's `manager:` field,
                                        or activity within HAROLD_PULSE_DAYS) and which are quiet; --all adds the
@@ -22,8 +22,8 @@ dependency: one file, harold/search.db, gitignored and rebuilt from the markdown
 
 Indexed unit: one row per markdown section (split at headings), with path, title (file H1 or
 filename), heading, tags/category from frontmatter, and body text. Every markdown file at the root
-(AGENTS.md, README.md, AGENTS-archive.md, ...) and under the knowledge dirs (vault, harold, memory,
-dashboard, playbook, raw, plus every `folder:` in harold/projects.md) is indexed, archive/ folders
+(AGENTS.md, README.md, AGENTS-archive.md, ...) and under the knowledge dirs (office, playbooks, people,
+companies, research, daily, plus every `folder:` in office/projects.md) is indexed, archive/ folders
 included; node_modules, .git, .claude, .obsidian and build output are skipped.
 
 Link graph (same database, same incremental pass):
@@ -33,7 +33,7 @@ Link graph (same database, same incremental pass):
   links(src, target, kind, line)    raw links per file, reused for unchanged files
   edges(src, dst, kind, line)       links resolved to notes: kind is wikilink | mdlink | frontmatter:<field>
   broken(src, target, kind, line)   links that resolve to nothing
-  mentions(src, project)            daily and meeting notes that name a project of harold/projects.md
+  mentions(src, project)            daily and meeting notes that name a project of office/projects.md
                                     (its name or an alias, whole words; in the title or a heading, or in
                                     the text of a note naming at most 3 projects), recomputed on every build
 [[targets]] resolve by filename, then title, then frontmatter aliases (exact case first, then any case);
@@ -64,13 +64,13 @@ def set_root(root):
     LAYOUT = harold_layout.load(ROOT)
     DB = os.path.join(ROOT, home("search_db"))
     GRAPH_JSON = os.path.join(ROOT, home("graph"))
-    STANDARD_DIRS = [home(k) for k in ('vault', 'state', 'memory', 'dashboard', 'playbooks', 'inbox', 'people', 'companies', 'project_cards',
-                                        'meetings', 'intel', 'daily', 'decisions', 'priorities', 'templates', 'archive')]
+    STANDARD_DIRS = [home(k) for k in ('state', 'memory', 'dashboard', 'playbooks', 'people', 'companies',
+                                        'meetings', 'intel', 'daily', 'templates', 'archive')]
     CALENDAR_PATH = home("calendar")
 
 # Typed homes: a note under one of these is that type (archive is checked first, by any `archive` folder in its path).
-TYPE_BY_KEY = {'people': 'person', 'companies': 'company', 'project_cards': 'project', 'decisions': 'decision',
-               'meetings': 'meeting', 'intel': 'intel', 'daily': 'daily', 'priorities': 'priority',
+TYPE_BY_KEY = {'people': 'person', 'companies': 'company',
+               'meetings': 'meeting', 'intel': 'intel', 'daily': 'daily',
                'templates': 'template', 'archive': 'archive'}
 def type_by_home(rel):
     best = None
@@ -87,7 +87,7 @@ SKIP_FILES = {'search.db'}
 GRAPH_VERSION = '3'  # 3: event notes dated by when they happened (filename or date:), not last_updated; 2: the mentions table
 
 def project_dirs():
-    """Every `- folder:` in harold/projects.md, so a newly mapped project is searchable without editing this file."""
+    """Every `- folder:` in office/projects.md, so a newly mapped project is searchable without editing this file."""
     out = []
     try:
         with open(os.path.join(ROOT, home("projects_map")), encoding='utf-8', errors='replace') as fh:
@@ -305,7 +305,6 @@ class Resolver:
         def key(p):
             return (0 if hint and self.nodes[p][1] == hint else 1,
                     1 if self.nodes[p][1] == 'archive' else 0,  # a live note beats its archived namesake
-                    0 if p.startswith(home("vault") + '/') else 1,
                     0 if src and p.split('/')[0] == src.split('/')[0] else 1,
                     len(p), p)
         return sorted(set(cands), key=key)[0]
@@ -316,7 +315,7 @@ class Resolver:
         if '/' in t:
             k = t.lower().lstrip('./')
             if k.endswith('.md'): k = k[:-3]
-            for cand in (k, home("vault").lower() + '/' + k):
+            for cand in (k,):
                 if cand in self.pathkeys: return self.pathkeys[cand]
             suf = [p for pk, p in self.pathkeys.items() if pk.endswith('/' + k)]
             if suf: return self.pick(suf, src, hint)
@@ -361,7 +360,7 @@ def resolve_all(con):
 
 # ───────────────────────── project map + mentions ─────────────────────────
 def load_projects():
-    """harold/projects.md, read as bin/harold loadProjects reads it: one `## ` heading per project, `- key: value` fields."""
+    """office/projects.md, read as bin/harold loadProjects reads it: one `## ` heading per project, `- key: value` fields."""
     try:
         with open(os.path.join(ROOT, home("projects_map")), encoding='utf-8', errors='replace') as fh: text = fh.read()
     except OSError:
@@ -397,7 +396,7 @@ def mention_matcher(names):
 MENTION_ROLLUP = 3  # a note naming more projects than this in its text is a roll-up (a review, an audit, a release note)
 
 def compute_mentions(con):
-    """mentions(src, project): daily and meeting notes that name a project of harold/projects.md (its name or an
+    """mentions(src, project): daily and meeting notes that name a project of office/projects.md (its name or an
     alias, whole words), as activity for that project. A name in the note's title or a heading always counts; a name
     only in the text counts when the note names at most MENTION_ROLLUP projects, so a month-end review that walks
     through every project is not activity for all of them. Rebuilt from the stored sections on every build, so a
@@ -436,7 +435,7 @@ def previous_index():
         return {}
 
 def stale_reason():
-    """'' when harold/search.db matches the files on disk; otherwise why not. Costs one stat per file."""
+    """'' when tools/index/search.db matches the files on disk; otherwise why not. Costs one stat per file."""
     if not os.path.exists(DB): return 'missing'
     old = previous_index()
     if not old: return 'stale (built before the link graph)'
@@ -837,7 +836,7 @@ def repo_paths():
         return None
 
 def graph_rows():
-    """What harold/graph.json holds, from the current index: nodes [path, title, type, last_updated], edges
+    """What tools/index/graph.json holds, from the current index: nodes [path, title, type, last_updated], edges
     [src, dst, kind], broken [src, target, kind] and mentions [src, project], sorted. bin/harold pulse reads the
     same rows, so the workspace and the connector (which reads graph.json) give the same answer for the same repo."""
     refresh()
@@ -857,9 +856,9 @@ def graph_rows():
     return {'nodes': nodes, 'edges': edges, 'broken': broken, 'mentions': mentions}
 
 def graph_json(quiet=False):
-    """harold/graph.json: nodes [path, title, type, last_updated], edges [src, dst, kind], broken
+    """tools/index/graph.json: nodes [path, title, type, last_updated], edges [src, dst, kind], broken
     [src, target, kind] and mentions [src, project] (daily and meeting notes that name a project in
-    harold/projects.md), one per line and sorted, so a new note or link is a one-line diff. No text, no
+    office/projects.md), one per line and sorted, so a new note or link is a one-line diff. No text, no
     context lines. Files git ignores (nested repos) are left out. last_updated is '' when the note carries
     no date of its own. Written only when it changed, so the same repo gives the same file on any machine."""
     rows = graph_rows()
@@ -883,7 +882,7 @@ def graph_json(quiet=False):
     return True
 
 # ───────────────────────── project pulse ─────────────────────────
-# Which projects are active, derived rather than hand-set. status: in harold/projects.md holds only the terminal
+# Which projects are active, derived rather than hand-set. status: in office/projects.md holds only the terminal
 # values archived and autonomous, which are never judged. Any other project is active when it has a manager (its
 # project page's frontmatter `manager:` names a session; blank = none) or activity within
 # HAROLD_PULSE_DAYS days, and quiet otherwise; quiet projects are listed plainly, never nagged. A legacy active or
@@ -1061,7 +1060,7 @@ def last_commit(folder, folders=None, cutoff=''):
     return None
 
 def heartbeat_rel(p):
-    """Every project's heartbeats live in harold/heartbeats/<slug of its name>.jsonl, wherever its files are."""
+    """Every project's heartbeats live in office/logs/heartbeats/<slug of its name>.jsonl, wherever its files are."""
     import unicodedata
     slug = re.sub(r'[^a-z0-9]+', '-', ''.join(c for c in unicodedata.normalize('NFKD', p['name']) if not unicodedata.combining(c)).lower()).strip('-')[:60].rstrip('-') or 'note'
     return home('heartbeats') + f'/{slug}.jsonl'
@@ -1170,8 +1169,8 @@ def add_days(iso, n):
     return (datetime.date.fromisoformat(iso) + datetime.timedelta(days=n)).isoformat()
 
 def read_plans(today_iso, win):
-    """Forward-looking work, read from the committed snapshots: open tasks of harold/tasks-snapshot.md due within
-    win days of today (overdue ones included) and the events of harold/calendar-7d.md. → ([(date, title, project)],
+    """Forward-looking work, read from the committed snapshots: open task cards in tasks/ due within
+    win days of today (overdue ones included) and the events of office/calendar-7d.md. → ([(date, title, project)],
     [(date, event name)])."""
     lo, hi_ = add_days(today_iso, -win), add_days(today_iso, win)
     tasks, events = [], []
@@ -1199,7 +1198,7 @@ def pulse_activity(p, g, mentions, card, folder, today_iso, commit, plans=None, 
     calendar event (within win days either side of today). Past activity within the window wins; failing that the
     nearest thing coming up (a task due, a calendar event, a meeting note dated up to win days ahead). None when nothing."""
     nodes, out, inn = g['nodes'], g['out'], g['inn']
-    # A project that posts heartbeats (harold/heartbeats/<project>.jsonl) is judged by them alone.
+    # A project that posts heartbeats (office/logs/heartbeats/<project>.jsonl) is judged by them alone.
     hb = latest_heartbeat(p, today_iso, card)
     if hb: return {'kind': 'heartbeat', 'date': hb['date'], 'path': hb.get('path') or heartbeat_rel(p), 'title': (hb['done'].strip().split('\n')[0])[:72], 'via': 'heartbeat', 'label': 'heartbeat'}
     horizon = add_days(today_iso, win)

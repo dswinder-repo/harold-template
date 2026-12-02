@@ -25,7 +25,7 @@ const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
 
-const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'CURSOR_PROJECT_DIR', 'CURSOR_VERSION', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
+const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'CURSOR_PROJECT_DIR', 'CURSOR_VERSION'];
 function run(w, args, input, env = {}) {
   const clean = { ...process.env };
   STRIP.forEach(k => delete clean[k]);
@@ -36,7 +36,7 @@ function run(w, args, input, env = {}) {
   return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
 }
 function workspace() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-crm-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-cards-'));
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
@@ -120,9 +120,9 @@ test('close warns about a contact touched in today\'s daily note whose card does
   assert.doesNotMatch(scenario('## Contacts touched\n\n- Sam Lee: release plan call\n', w => log(w, 'Sam Lee', { subject: 'Release plan call', type: 'call' })), /Sam Lee/);
   // inline form; a Timeline line dated today counts even when last_contact is older
   const keepTimeline = w => { log(w, 'Sam Lee', { subject: 'Call' }); fs.writeFileSync(path.join(w.ws, 'people/Sam Lee.md'), read(w, 'people/Sam Lee.md').replace(/^last_contact: .*$/m, 'last_contact: 2026-01-01')); };
-  assert.doesNotMatch(scenario('- Contacts touched: Sam Lee (vault card only). CRM: none.\n', keepTimeline), /Sam Lee/);
-  assert.match(scenario('- Contacts touched: Sam Lee (vault card only). CRM: none.\n'), /contact touched but not filed: Sam Lee/);
-  assert.doesNotMatch(scenario('- Contacts touched: none. CRM: none.\n'), /contact touched/);
+  assert.doesNotMatch(scenario('- Contacts touched: Sam Lee (card only).\n', keepTimeline), /Sam Lee/);
+  assert.match(scenario('- Contacts touched: Sam Lee (card only).\n'), /contact touched but not filed: Sam Lee/);
+  assert.doesNotMatch(scenario('- Contacts touched: none.\n'), /contact touched/);
 });
 
 test('cold lists active or pending people past their warmth limit; boot prints the list; thresholds come from settings', () => {

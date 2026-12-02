@@ -28,14 +28,14 @@ const PROJECTS = `# Harold Project Map
 ---
 
 ## Alpha Launch
-- folder: vault
+- folder: projects
 - status: active
 - type: workstream
 - aliases: alpha, the launch
 - keywords: rollout
 
 ## Beta Studio
-- folder: vault
+- folder: projects
 - status: active
 - type: workstream
 - aliases: beta
@@ -57,7 +57,7 @@ function workspace() {
   g('add', '-A'); g('commit', '-qm', 'init');
   return { dir, ws, home, g };
 }
-const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'CURSOR_PROJECT_DIR', 'CURSOR_VERSION', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'LINEAR_API_KEY'];
+const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'CURSOR_PROJECT_DIR', 'CURSOR_VERSION'];
 function run(w, args, env = {}) {
   const clean = { ...process.env };
   STRIP.forEach(k => delete clean[k]);
@@ -164,7 +164,7 @@ test('boot prints a Tasks section from the cards (counts, overdue and due-today 
 
 test('`harold where` answers only on a clear match: a name or alias as a whole phrase; otherwise it lists candidates and exits 3', () => {
   const w = workspace();
-  const proj = n => `\n## ${n[0]}\n- folder: vault\n- type: workstream\n- aliases: ${n[1]}\n- keywords: ${n[2]}\n`;
+  const proj = n => `\n## ${n[0]}\n- folder: projects\n- type: workstream\n- aliases: ${n[1]}\n- keywords: ${n[2]}\n`;
   fs.writeFileSync(path.join(w.ws, 'office/projects.md'), '# Harold Project Map\n\n---\n' + [
     ['Mobile App', 'the hosted app', 'product'], ['Web Dashboard', 'dash', 'web app, app'],
     ['Harbor Partnership', 'harbor', 'investment, memo, partnership'], ['Puzzle Game', 'the puzzle game', 'riddle, game'],
@@ -190,7 +190,7 @@ test('the project is resolved as `harold where` does; a tie is refused and both 
   assert.match(run(w, ['where', 'the launch']).out, /^Alpha Launch/);
   assert.match(run(w, ['task', 'create', 'Launch task', '--project', 'the launch']).out, /created H-1/);
   assert.match(card(w, 'H-1').text, /^project: Alpha Launch$/m, 'the canonical name is stored');
-  fs.appendFileSync(path.join(w.ws, 'office/projects.md'), '\n## Alpha Labs\n- folder: vault\n- status: active\n- type: workstream\n- aliases: alpha\n- keywords: lab\n');
+  fs.appendFileSync(path.join(w.ws, 'office/projects.md'), '\n## Alpha Labs\n- folder: projects\n- status: active\n- type: workstream\n- aliases: alpha\n- keywords: lab\n');
   const amb = run(w, ['task', 'create', 'Ambiguous', '--project', 'alpha']);
   assert.strictEqual(amb.code, 2, amb.all);
   assert.match(amb.err, /more than one fits equally.*Alpha (Launch|Labs); Alpha (Launch|Labs)/);

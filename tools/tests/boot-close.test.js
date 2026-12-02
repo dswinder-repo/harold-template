@@ -90,7 +90,7 @@ test('over budget, boot cuts its lowest-priority sections to a pointer line, nev
 test('maintenance warnings fold into one line in boot; check lists them; safety warnings stay in full', () => {
   const w = workspace();
   fs.appendFileSync(path.join(w.ws, 'playbooks/README.md'), 'z'.repeat(16000));
-  fs.appendFileSync(path.join(w.ws, 'office/settings'), '\nSUPABASE_SERVICE_ROLE_KEY="sb_secret_abcdefghijklmnop"\n');
+  fs.appendFileSync(path.join(w.ws, 'office/settings'), '\nEXAMPLE_SERVICE_KEY="sb_secret_abcdefghijklmnop"\n');
   const b = run(w, ['boot']);
   assert.match(b.out, /\d+ maintenance warnings?, listed in full by: .*bin\/harold check/);
   assert.doesNotMatch(b.out, /over its \d+k budget/, 'the size budget is in check, not boot');

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-harold-format-check — check vault records rewritten into the record formats (playbooks/record-formats/) against their
+harold-format-check — check records rewritten into the record formats (playbooks/record-formats/) against their
 originals, so no fact is lost.
 
   bin/harold-format-check [--base <git-rev>] <file>...
@@ -32,7 +32,7 @@ LAYOUT = harold_layout.load(ROOT)
 def home(key): return LAYOUT[key]
 BASE_DEFAULT = None  # None: the repository's first commit
 TYPES = {  # folder -> (template, line budget)
-    home('project_cards') + '/': ('project', 120), home('people') + '/': ('person', 50), home('companies') + '/': ('company', 60),
+    home('people') + '/': ('person', 50), home('companies') + '/': ('company', 60),
     home('intel') + '/': ('intel', 150), home('meetings') + '/': ('meeting', 80),
 }
 OPTIONAL = {}

@@ -5,7 +5,7 @@
  *   node --test tests/brief-gate.test.js
  *
  * Each test runs bin/harold against a throwaway copy of this workspace, with HOME pointed at an empty
- * directory (so no real ~/.harold/env, CRM or Linear credentials are read) and HAROLD_NOW fixing the
+ * directory (so no real ~/.harold/env credentials are read) and HAROLD_NOW fixing the
  * clock. HAROLD_NOW without Z/offset is wall-clock time in HAROLD_TZ; with Z it is an absolute instant,
  * which is how the same moment is checked against different zones.
  */
