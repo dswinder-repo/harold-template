@@ -628,6 +628,9 @@ function runCheck(root, today, opts = {}) {
   if (!pj.ok) failures.push(`project map unreadable: ${L('projects_map')} (${pj.err})`);
   else { const noFolder = pj.projects.filter(p => p.folder && !projectRepo(p, pj.projects) && !fs.existsSync(path.join(root, p.folder))); if (noFolder.length) warnings.push(`project map folders missing on disk: ${noFolder.map(p => p.name + ' → ' + p.folder).join('; ')}`); }
   for (const w of blockedByConsistency(root)) warnings.push(w);
+  // A duplicate task id breaks every blocked_by and "done H-n" that names it. check fails; boot (which must still run so the
+  // session can fix it) shows it at once.
+  for (const w of duplicateTaskLines(root)) { if (opts.boot) shown(w); else failures.push(w); }
   const ctx = { blockers: loadBlockers(root, today), events: loadEvents(root, today), daily: latestDaily(root) };
   // Boot rebuilds a stale index itself, so only check and close report it.
   if (!opts.boot) { const idx = indexStale(root); if (idx) warnings.push(`search index ${idx} (boot rebuilds it)`); }
@@ -1027,10 +1030,60 @@ function taskCards(root) {
   return fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => readTaskCard(root, `${TASKS_DIR()}/${f}`)).filter(Boolean);
 }
 const openTasks = cards => cards.filter(t => TASK_OPEN.includes(t.status));
+// Cards that finished work moved out of tasks/ (archive/tasks/) still hold their id: it is never reused.
+function archivedTaskCards(root) {
+  const rel = `${L('archive')}/tasks`, dir = path.join(root, rel);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => readTaskCard(root, `${rel}/${f}`)).filter(Boolean);
+}
 function nextTaskRef(root) {
   let max = 0;
-  for (const t of taskCards(root)) max = Math.max(max, Number(t.ref.slice(2)));
+  for (const t of [...taskCards(root), ...archivedTaskCards(root)]) max = Math.max(max, Number(t.ref.slice(2)));
   return `H-${max + 1}`;
+}
+// Two cards with one id: { 'H-12': [card, card] }. Another clone picked the same next id from its own stale copy.
+function duplicateTaskIds(root) {
+  const by = {};
+  for (const t of [...taskCards(root), ...archivedTaskCards(root)]) (by[t.ref] = by[t.ref] || []).push(t);
+  return Object.fromEntries(Object.entries(by).filter(([, v]) => v.length > 1));
+}
+const duplicateTaskLines = root => Object.entries(duplicateTaskIds(root)).map(([ref, v]) => `duplicate task id ${ref}: ${v.map(t => t.file).join(' and ')} (two sessions picked the same id; renumber one of them in its frontmatter, and any blocked_by naming it)`);
+// Bring in what other clones pushed before choosing an id, so two sessions rarely pick the same one. Quiet: no remote,
+// no upstream, offline, a stopped merge, or a failed rebase all just mean "use the local copy" (close catches the rest).
+function pullQuietly(root) {
+  try {
+    if (git(root, ['remote', 'get-url', 'origin']).code !== 0) return false;
+    if (git(root, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']).code !== 0) return false;
+    if (conflictScan(root).length) return false;
+    const r = git(root, ['-c', 'core.hooksPath=/dev/null', 'pull', '-q', '--rebase', '--autostash'], { timeout: 20000 });
+    if (r.code !== 0) { git(root, ['rebase', '--abort']); return false; }
+    return true;
+  } catch (_) { return false; }
+}
+// Close: after the pull, a card this session added whose id another card already holds (on the upstream) gets the next
+// free id. Only cards absent from `upstream` are renumbered, never one that exists there; blocked_by lines in other
+// cards added this session that named the old id follow it. If it cannot tell which is newer it only reports.
+function renumberLocalDuplicateTasks(root, upstream) {
+  const lines = [], report = [], touched = [];
+  const inUpstream = file => !!upstream && git(root, ['cat-file', '-e', `${upstream}:${file}`]).code === 0;
+  const dups = duplicateTaskIds(root);
+  for (const [ref, cards] of Object.entries(dups)) {
+    const local = cards.filter(t => !inUpstream(t.file)), kept = cards.filter(t => inUpstream(t.file));
+    if (!kept.length || !local.length || local.some(t => !t.file.startsWith(`${TASKS_DIR()}/`))) {
+      report.push(`duplicate task id ${ref}: ${cards.map(t => t.file).join(' and ')}; could not tell which one is newer, so nothing was renumbered. Give the newer one the next free id by hand`);
+      continue;
+    }
+    for (const t of local) {
+      const next = nextTaskRef(root), p = path.join(root, t.file);
+      fs.writeFileSync(p, fmSet(fs.readFileSync(p, 'utf8'), 'id', next));
+      touched.push(t.file);
+      for (const o of taskCards(root).filter(x => x.blockedBy === ref && x.file !== t.file && !inUpstream(x.file))) {
+        const op = path.join(root, o.file); fs.writeFileSync(op, fmSet(fs.readFileSync(op, 'utf8'), 'blocked_by', next)); touched.push(o.file);
+      }
+      lines.push(`task id ${ref} was already taken on ${upstream.replace(/^refs\/remotes\//, '')} by "${kept[0].title}": renumbered this session's "${t.title}" (${t.file}) to ${next}`);
+    }
+  }
+  return { lines, report, touched };
 }
 function normRef(ref) { const m = String(ref || '').trim().match(/^(?:H-?)?(\d+)$/i); return m ? `H-${Number(m[1])}` : null; }
 function findTask(root, ref0) {
@@ -1126,6 +1179,7 @@ function setBody(text, title, desc) {
 function createTaskCard(root, today, rec) {
   const dup = openTasks(taskCards(root)).find(t => t.title.toLowerCase() === rec.title.toLowerCase() && (t.project || '').toLowerCase() === (rec.project || '').toLowerCase());
   if (dup) return { existed: true, task: dup };
+  pullQuietly(root);
   const ref = nextTaskRef(root);
   const dir = path.join(root, TASKS_DIR()); fs.mkdirSync(dir, { recursive: true });
   let name = slugTitle(rec.title), file = path.join(dir, `${name}.md`);
@@ -1184,7 +1238,11 @@ Tasks are cards in ${TASKS_DIR()}/ (one file each, ref in the frontmatter).`;
   const { f, pos } = parsed;
   try {
     if (sub === 'list') return taskListCmd(root, today, f);
-    if (sub === 'conflicts') { console.log('No sync conflicts: tasks are cards in ' + TASKS_DIR() + '/, with no outside copy to disagree with.'); return 0; }
+    if (sub === 'conflicts') {
+      const d = duplicateTaskLines(root);
+      if (d.length) { d.forEach(l => console.log(l)); return 1; }
+      console.log('No conflicts: no two task cards share an id (tasks are cards in ' + TASKS_DIR() + '/, with no outside copy to disagree with).'); return 0;
+    }
     if (sub === 'create') return taskCreateCmd(root, today, pos, f);
     if (TASK_OPS[sub] || sub === 'update') return taskChangeCmd(root, today, sub, pos, f);
   } catch (e) {
@@ -1712,6 +1770,11 @@ function cmdClose(root, today, opts, hook) {
 // history (30 Nov: a merged catch-up branch left the checkout detached), so when the local commits not yet on
 // `upstream` include a merge, bring origin in by merging instead. Aborts itself on failure.
 function localHasMerge(root, upstream) { const r = git(root, ['rev-list', '--merges', '--count', `${upstream}..HEAD`]); return r.code === 0 && Number(r.out) > 0; }
+function saveRenumbered(root, files) {
+  git(root, ['add', '--', ...new Set(files)]);
+  const ident = git(root, ['config', 'user.email']).out ? [] : ['-c', 'user.name=Harold (close)', '-c', 'user.email=harold-close@users.noreply.github.com'];
+  git(root, [...ident, '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'chore(tasks): renumber a duplicate task id\n\nRecorded by harold close.']);
+}
 function pullIntegrate(root, upstream, remoteArgs) {
   const merge = localHasMerge(root, upstream);
   const r = git(root, ['-c', 'core.hooksPath=/dev/null', 'pull', '-q', ...(merge ? ['--no-rebase', '--no-edit'] : ['--rebase']), '--autostash', ...remoteArgs], { timeout: 180000 });
@@ -1810,6 +1873,19 @@ function formatWarningLines(root, changed, base) {
   return bad.length ? [`Record format (${L('templates')}/): ${bad.slice(0, 6).map(x => `${x.file}: ${x.bits.join('; ')}`).join(' | ')}${bad.length > 6 ? ` (+${bad.length - 6} more)` : ''}`] : [];
 }
 
+// The ref a close compares against: the branch's upstream, else (cloud checkouts) origin's default branch.
+function closeUpstreamRef(root) {
+  const up = git(root, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
+  if (up.code === 0 && up.out) return `refs/remotes/${up.out}`;
+  const b = defaultBranch(root), t = `refs/remotes/origin/${b}`;
+  return git(root, ['rev-parse', '--verify', '--quiet', t]).code === 0 ? t : null;
+}
+function renumberDuplicateTasksForClose(root, upstream = closeUpstreamRef(root)) {
+  try {
+    if (!Object.keys(duplicateTaskIds(root)).length) return { lines: [], report: [], touched: [] };
+    return renumberLocalDuplicateTasks(root, upstream);
+  } catch (e) { return { lines: [], report: [`duplicate task ids could not be checked: ${String(e.message).slice(0, 100)}`], touched: [] }; }
+}
 function pullBeforeChecks(root) {
   if (git(root, ['remote', 'get-url', 'origin']).code !== 0) return '';
   // A merge or rebase already under way is the operator's: never start (or abort) one on top of it.
@@ -1892,6 +1968,8 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
 
   // 0. pull first, so files the connector wrote to origin during the turn are seen by the checks below.
   { const p = pullBeforeChecks(root); if (p) notes.push(p); }
+  // 0a. two sessions picked the same task id: the card this session added gets the next free one (see renumberLocalDuplicateTasks).
+  { const r = renumberDuplicateTasksForClose(root); notes.push(...r.lines); problems.push(...r.report); }
 
   // 0b. rules changed since this session last saw them: a long-running session keeps the rules it read at boot, so a
   //     rule rewritten mid-session (by the operator or another session) never reaches it. Listed once per change.
@@ -2025,6 +2103,9 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
             for (let i = 0; i < 3 && ps.code !== 0; i++) {
               const rb = pullIntegrate(root, `origin/${branch}`, ['origin', branch]);
               if (rb.code !== 0) { ps = { code: 1, err: `pull (${rb.how}) failed: ${(rb.err || rb.out).split('\n')[0]}` }; break; }
+              const dr = renumberDuplicateTasksForClose(root, `refs/remotes/origin/${branch}`);
+              if (dr.lines.length) { dr.lines.forEach(l => notes.push(l)); saveRenumbered(root, dr.touched); }
+              dr.report.forEach(l => { if (!problems.includes(l)) problems.push(l); });
               ps = git(root, ['push', '-q', 'origin', `HEAD:refs/heads/${branch}`], { timeout: 180000 });
             }
             gitNote = ps.code === 0 ? `pushed ${ahead} commit(s) to ${branch}` : `PUSH FAILED (${ahead} commit(s) unpushed): ${(ps.err || '').split('\n')[0].slice(0, 160)}`;
@@ -2040,7 +2121,12 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
           // means "behind": replay local commits on top and retry once.
           if (ps.code !== 0 && /rejected|non-fast-forward|fetch first/.test(ps.err)) {
             const rb = pullIntegrate(root, '@{u}', []);
-            if (rb.code === 0) ps = git(root, ['push', '-q'], { timeout: 180000 });
+            if (rb.code === 0) {
+              const dr = renumberDuplicateTasksForClose(root);
+              if (dr.lines.length) { dr.lines.forEach(l => notes.push(l)); saveRenumbered(root, dr.touched); }
+              dr.report.forEach(l => { if (!problems.includes(l)) problems.push(l); });
+              ps = git(root, ['push', '-q'], { timeout: 180000 });
+            }
             else { ps = { code: 1, err: `behind origin and pull (${rb.how}) failed: ${(rb.err || rb.out).split('\n')[0]}` }; }
           }
           gitNote = ps.code === 0 ? `pushed ${ahead} commit(s)` : `PUSH FAILED (${ahead} commit(s) unpushed): ${ps.err.split('\n')[0].slice(0, 160)} — invisible until pushed; retry: git -C "${root}" push`;

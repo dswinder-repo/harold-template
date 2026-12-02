@@ -107,7 +107,7 @@ test('create, list, start, update, done, cancel and reopen edit the card; the pr
   assert.match(card(w, 'H-2').text, /^status: cancelled$/m);
   assert.strictEqual(run(w, ['task', 'done', 'H-99']).code, 2);
   assert.strictEqual(run(w, ['task', 'update', 'H-1']).code, 2, 'nothing to update');
-  assert.match(run(w, ['task', 'conflicts']).out, /No sync conflicts/);
+  assert.match(run(w, ['task', 'conflicts']).out, /No conflicts/);
 });
 
 test('create refuses an unknown project (with close matches), a secret, a bad date, a bad priority and an unknown contact; a duplicate returns the existing task', () => {
@@ -237,4 +237,93 @@ test('there is no replay or queue command, and the help does not mention them', 
   const help = run(w, ['help']).out;
   assert.doesNotMatch(help, /replay|queue|database/i);
   assert.match(help, /cold \[--json\]/);
+});
+
+// ── duplicate task ids: two sessions picked the same next id from their own stale copies ──
+// A bare origin and two clones of the workspace (A and B), each with its own HOME. No network.
+function twoClones() {
+  const w = workspace();
+  const bare = path.join(w.dir, 'origin.git');
+  spawnSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
+  fs.writeFileSync(path.join(w.ws, 'tasks/.gitkeep'), ''); w.g('add', '-A'); w.g('commit', '-qm', 'tasks dir');
+  w.g('branch', '-M', 'main'); w.g('remote', 'add', 'origin', bare); w.g('push', '-q', '-u', 'origin', 'main');
+  const mk = name => {
+    const ws = path.join(w.dir, name), home = path.join(w.dir, `home-${name}`);
+    fs.mkdirSync(home);
+    spawnSync('git', ['clone', '-q', bare, ws]);
+    const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
+    g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
+    return { dir: w.dir, ws, home, g };
+  };
+  return { a: mk('a'), b: mk('b'), bare };
+}
+const saveAndPush = (c, msg) => { c.g('add', '-A'); c.g('commit', '-qm', msg); return c.g('push', '-q', 'origin', 'main'); };
+
+test('check fails on two cards with one task id and names both files; boot still runs and shows it', () => {
+  const w = workspace();
+  put(w, 'First card', T('H-5', 'First card'));
+  put(w, 'Second card', T('H-5', 'Second card'));
+  const c = run(w, ['check']);
+  assert.strictEqual(c.code, 1, c.all);
+  assert.match(c.out, /FAIL\s+duplicate task id H-5: /);
+  assert.ok(c.out.includes('First card.md') && c.out.includes('Second card.md'));
+  const b = run(w, ['boot']);
+  assert.doesNotMatch(b.all, /BOOT REFUSED/);
+  assert.match(b.all, /duplicate task id H-5/);
+  fs.rmSync(path.join(w.ws, 'tasks/Second card.md'));
+  assert.strictEqual(run(w, ['check']).code, 0);
+});
+
+test('task create pulls first, so a clone with a stale copy takes the id after the latest one', () => {
+  const { a, b } = twoClones();
+  const ca = run(a, ['task', 'create', 'From clone A', '--project', 'global']);
+  assert.match(ca.out, /created H-1 /, ca.all);
+  assert.strictEqual(saveAndPush(a, 'A adds H-1').status, 0);
+  assert.ok(!card(b, 'H-1'), "B has not seen A's card yet");
+  const cb = run(b, ['task', 'create', 'From clone B', '--project', 'global']);
+  assert.match(cb.out, /created H-2 /, cb.all);
+  assert.ok(card(b, 'H-1') && card(b, 'H-2'));
+});
+
+test('task create without a remote or upstream still works (the pull is skipped quietly)', () => {
+  const w = workspace();
+  put(w, 'x', T('H-3', 'Existing'));
+  assert.match(run(w, ['task', 'create', 'Next', '--project', 'global']).out, /created H-4 /);
+});
+
+test('a task id kept in archive/tasks is never reused', () => {
+  const w = workspace();
+  const arch = JSON.parse(run(w, ['layout', '--json']).out).rows.find(r => r.key === 'archive').path;
+  fs.mkdirSync(path.join(w.ws, arch, 'tasks'), { recursive: true });
+  fs.writeFileSync(path.join(w.ws, arch, 'tasks/Old.md'), `---\ntags: [task]\nid: H-9\ntitle: Old\nstatus: done\n---\n# Old\n`);
+  assert.match(run(w, ['task', 'create', 'New', '--project', 'global']).out, /created H-10 /);
+});
+
+test('close renumbers the card this session added when another clone already pushed the same id, and says so', () => {
+  const { a, b, bare } = twoClones();
+  put(a, 'From clone A', T('H-1', 'From clone A', { project: 'global' }));
+  assert.strictEqual(saveAndPush(a, 'A adds H-1').status, 0);
+  // B was stale: it wrote its own H-1 (and a card blocked by it) without seeing A's.
+  run(b, ['boot']);
+  put(b, 'From clone B', T('H-1', 'From clone B', { project: 'global' }));
+  put(b, 'Held up', T('H-2', 'Held up', { project: 'global', blocked_by: 'H-1' }));
+  const c = run(b, ['close']);
+  assert.match(c.all, /task id H-1 was already taken on origin\/main by "From clone A": renumbered this session's "From clone B" \(tasks\/From clone B\.md\) to H-3/, c.all);
+  assert.match(fs.readFileSync(path.join(b.ws, 'tasks/From clone A.md'), 'utf8'), /^id: H-1$/m, 'the card that exists upstream is never renamed');
+  assert.match(fs.readFileSync(path.join(b.ws, 'tasks/From clone B.md'), 'utf8'), /^id: H-3$/m);
+  assert.match(fs.readFileSync(path.join(b.ws, 'tasks/Held up.md'), 'utf8'), /^blocked_by: H-3$/m, 'a new card that named the old id follows it');
+  { const ck = run(b, ['check']); assert.doesNotMatch(ck.out, /duplicate task id/, ck.out); }
+  const fresh = path.join(b.dir, 'fresh'); spawnSync('git', ['clone', '-q', bare, fresh]);
+  const ids = fs.readdirSync(path.join(fresh, 'tasks')).filter(f => f.endsWith('.md')).map(f => (fs.readFileSync(path.join(fresh, 'tasks', f), 'utf8').match(/^id: (H-\d+)$/m) || [])[1]).sort();
+  assert.deepStrictEqual(ids, ['H-1', 'H-2', 'H-3'], 'it was pushed');
+});
+
+test('close reports a duplicate it cannot attribute instead of renaming anything', () => {
+  const w = workspace();
+  put(w, 'One', T('H-4', 'One'));
+  put(w, 'Two', T('H-4', 'Two'));
+  const c = run(w, ['close']);
+  assert.match(c.all, /duplicate task id H-4: tasks\/(One|Two)\.md and tasks\/(One|Two)\.md; could not tell which one is newer/, c.all);
+  assert.match(fs.readFileSync(path.join(w.ws, 'tasks/One.md'), 'utf8'), /^id: H-4$/m);
+  assert.match(fs.readFileSync(path.join(w.ws, 'tasks/Two.md'), 'utf8'), /^id: H-4$/m);
 });
