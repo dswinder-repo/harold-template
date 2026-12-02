@@ -60,8 +60,8 @@ const codex = (event, id, extra = {}) => ({ session_id: id, transcript_path: nul
 const cursorBase = (event, id) => ({ conversation_id: id, generation_id: 'g1', model: 'm', hook_event_name: event, cursor_version: '2.1.0', workspace_roots: ['/tmp'], user_email: null, transcript_path: null });
 const cursor = (event, id, extra = {}) => ({ ...cursorBase(event, id), ...(event === 'stop' ? { status: 'completed', loop_count: 0 } : { session_id: id, is_background_agent: false }), ...extra });
 
-function dirty(w) { fs.appendFileSync(path.join(w.ws, 'harold/facts.md'), `\n- test fact ${Date.now()}\n`); }
-function daily(w) { fs.writeFileSync(path.join(w.ws, `vault/daily/${w.today}-hook-test.md`), `# ${w.today} hook test\n\nWhat changed: a test fact.\n`); }
+function dirty(w) { fs.appendFileSync(path.join(w.ws, 'office/facts.md'), `\n- test fact ${Date.now()}\n`); }
+function daily(w) { fs.writeFileSync(path.join(w.ws, `daily/${w.today}-hook-test.md`), `# ${w.today} hook test\n\nWhat changed: a test fact.\n`); }
 
 test('Claude Code: boot prints plain context; close answers {} when filed, a warning (systemMessage) when not', () => {
   const w = workspace();
@@ -77,7 +77,7 @@ test('Claude Code: boot prints plain context; close answers {} when filed, a war
   const blocked = json(run(w, ['close', '--via=claude'], claude('Stop', 'cc-1', { stop_hook_active: false })));
   assert.ok(blocked.systemMessage, 'close warns');
   assert.match(blocked.systemMessage, /HAROLD CLOSE: filing not complete/);
-  assert.match(blocked.systemMessage, /no vault\/daily note/);
+  assert.match(blocked.systemMessage, /no daily note/);
   daily(w);
   assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], claude('Stop', 'cc-1', { stop_hook_active: true }))), {});
   const log = spawnSync('git', ['log', '-1', '--format=%s'], { cwd: w.ws, encoding: 'utf8' }).stdout;
@@ -110,7 +110,7 @@ test('Codex: same formats as Claude Code; Stop input with turn_id is recognised 
 test('Codex SessionEnd: close --final --detach returns {} at once and finishes in a detached process', async () => {
   const w = workspace();
   run(w, ['boot', '--via=codex'], codex('SessionStart', 'cx-end', { source: 'startup' }));
-  const sessions = path.join(w.ws, 'harold/.sessions');
+  const sessions = path.join(w.ws, 'office/logs/.sessions');
   const t0 = Date.now();
   const r = run(w, ['close', '--final', '--via=codex', '--detach'], codex('SessionEnd', 'cx-end', { reason: 'other' }));
   assert.ok(Date.now() - t0 < 3000, 'inside the 3-second SessionEnd limit');
@@ -152,14 +152,14 @@ test('Cursor input is recognised without --via (stop carries conversation_id, no
   assert.match(json(b).additional_context, /Harness: cursor-hook/);
   dirty(w);
   assert.match(run(w, ['close'], cursor('stop', 'cu-2')).err, /filing not complete/);
-  assert.ok(fs.existsSync(path.join(w.ws, 'harold/.sessions/cu-2.json')), 'stop found the session booted under the same id');
+  assert.ok(fs.existsSync(path.join(w.ws, 'office/logs/.sessions/cu-2.json')), 'stop found the session booted under the same id');
 });
 
 test('Cursor running the Claude Code hook file steps aside when .cursor/hooks.json exists', () => {
   const w = workspace();
   const b = run(w, ['boot', '--via=claude'], cursor('sessionStart', 'cu-3'));
   assert.deepStrictEqual(json(b), {});
-  assert.ok(!fs.existsSync(path.join(w.ws, 'harold/.sessions/cu-3.json')), 'no session registered by the imported hook');
+  assert.ok(!fs.existsSync(path.join(w.ws, 'office/logs/.sessions/cu-3.json')), 'no session registered by the imported hook');
   dirty(w);
   assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], cursor('stop', 'cu-3'))), {}, 'the imported Stop does nothing');
   // Without Cursor's own file, the imported hook does the work, in Cursor's format.
@@ -173,7 +173,7 @@ test('A second close for the same session while one is running steps aside', () 
   const w = workspace();
   run(w, ['boot', '--via=claude'], claude('SessionStart', 'lock-1'));
   dirty(w);
-  const lock = path.join(w.ws, 'harold/.sessions/lock-1.closing');
+  const lock = path.join(w.ws, 'office/logs/.sessions/lock-1.closing');
   fs.mkdirSync(lock, { recursive: true });
   assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], claude('Stop', 'lock-1'))), {}, 'Claude/Codex: {}');
   assert.deepStrictEqual(json(run(w, ['close', '--via=cursor'], cursor('stop', 'lock-1'))), {}, 'Cursor: {}');
@@ -196,7 +196,7 @@ test('Close never loops: every attempt warns and returns, however many times the
 
 test('Boot refusal reaches the model as a hook (exit 0 with the refusal), and exits 2 in a terminal', () => {
   const w = workspace();
-  fs.rmSync(path.join(w.ws, 'harold/sync-map.md'));
+  fs.rmSync(path.join(w.ws, 'tools/jobs/sync-map.md'));
   const cc = run(w, ['boot', '--via=claude'], claude('SessionStart', 'ref-1'));
   assert.strictEqual(cc.code, 0);
   assert.match(cc.out, /HAROLD BOOT REFUSED/);
@@ -224,7 +224,7 @@ test('The shipped hook files parse and point every event at bin/harold with the 
 
 test('The hook commands resolve the workspace from a subfolder, with and without the tool’s project variable', () => {
   const w = workspace();
-  const sub = path.join(w.ws, 'vault/people');
+  const sub = path.join(w.ws, 'people');
   const cmds = [
     JSON.parse(fs.readFileSync(path.join(w.ws, '.claude/settings.json'), 'utf8')).hooks.SessionStart[0].hooks[0].command,
     JSON.parse(fs.readFileSync(path.join(w.ws, '.codex/hooks.json'), 'utf8')).hooks.SessionStart[0].hooks[0].command,

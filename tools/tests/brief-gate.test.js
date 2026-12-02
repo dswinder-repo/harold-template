@@ -62,12 +62,12 @@ test('due: brief start writes the context and reports due=true', () => {
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out, /^START 2026-10-05/);
   assert.match(r.gh, /due=true/);
-  assert.ok(fs.statSync(path.join(w.ws, 'harold/.brief-context.md')).size > 1000);
+  assert.ok(fs.statSync(path.join(w.ws, 'office/logs/.brief-context.md')).size > 1000);
   // a second start in the same run (workflow step, then the prompt) keeps the first
   const again = harold(w, ['brief', 'start'], { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-10-05T06:50:00' });
   assert.match(again.out, /^START \(already started/);
-  fs.rmSync(path.join(w.ws, 'harold/.brief-job.json'));
-  fs.rmSync(path.join(w.ws, 'harold/.brief-context.md'));
+  fs.rmSync(path.join(w.ws, 'office/logs/.brief-job.json'));
+  fs.rmSync(path.join(w.ws, 'office/logs/.brief-context.md'));
 });
 
 test('weekend: not due, even after the brief time', () => {
@@ -81,12 +81,12 @@ test('--force overrides the weekend and the clock', () => {
   assert.ok(isDue(harold(w, ['brief', 'status'], { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-10-03T03:00:00' })) === false);
   const r = harold(w, ['brief', 'start', '--force'], { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-10-03T03:00:00' });
   assert.match(r.out, /^START 2026-10-03/);
-  fs.rmSync(path.join(w.ws, 'harold/.brief-job.json'));
-  fs.rmSync(path.join(w.ws, 'harold/.brief-context.md'));
+  fs.rmSync(path.join(w.ws, 'office/logs/.brief-job.json'));
+  fs.rmSync(path.join(w.ws, 'office/logs/.brief-context.md'));
 });
 
 test("today's draft already exists: not due", () => {
-  const p = path.join(w.ws, 'harold/briefs/2026-10-05.md');
+  const p = path.join(w.ws, 'office/briefs/2026-10-05.md');
   fs.writeFileSync(p, '---\ndate: 2026-10-05\n---\n\nbrief\n');
   try {
     const r = harold(w, ['brief', 'start'], { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-10-05T07:00:00' });

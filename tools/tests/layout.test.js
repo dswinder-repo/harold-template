@@ -33,13 +33,13 @@ const g = (w, ...a) => spawnSync('git', a, { cwd: w.ws, encoding: 'utf8' });
 
 // The homes moved in these tests, and where to.
 const MOVES = {
-  facts: ['harold/facts.md', 'office/facts.md'],
-  projects_map: ['harold/projects.md', 'office/projects.md'],
-  fixes: ['harold/fixes.md', 'office/fixes.md'],
+  facts: ['office/facts.md', 'office/facts.md'],
+  projects_map: ['office/projects.md', 'office/projects.md'],
+  fixes: ['office/fixes.md', 'office/fixes.md'],
   playbooks: ['playbook', 'playbooks'],
-  daily: ['vault/daily', 'daily'],
-  people: ['vault/people', 'people'],
-  templates: ['vault/templates', 'playbooks/record-formats'],
+  daily: ['daily', 'daily'],
+  people: ['people', 'people'],
+  templates: ['playbooks/record-formats', 'playbooks/record-formats'],
 };
 
 function workspace({ move = false } = {}) {
@@ -52,7 +52,7 @@ function workspace({ move = false } = {}) {
   g(w, 'init', '-q'); g(w, 'config', 'user.email', 'test@example.com'); g(w, 'config', 'user.name', 'Test');
   g(w, 'add', '-A'); g(w, 'commit', '-qm', 'init');
   if (move) {
-    const settings = path.join(ws, 'harold/settings.env');
+    const settings = path.join(ws, 'office/settings');
     let extra = '\n# moved by tests/layout.test.js\n';
     for (const [key, [from, to]] of Object.entries(MOVES)) {
       if (!fs.existsSync(path.join(ws, from))) continue;
@@ -104,7 +104,7 @@ test('moved homes: a filed daily note lands in the moved daily home and close ac
   assert.strictEqual(r.code, 0, r.out);
   const files = fs.readdirSync(path.join(w.ws, 'daily')).filter(f => f.startsWith(w.today));
   assert.ok(files.length >= 1, `no daily note for ${w.today} in daily/: ${r.out}`);
-  assert.ok(!fs.existsSync(path.join(w.ws, 'vault/daily')) || fs.readdirSync(path.join(w.ws, 'vault/daily')).every(f => !f.startsWith(w.today)), 'daily note written to the old home');
+  assert.ok(!fs.existsSync(path.join(w.ws, 'daily')) || fs.readdirSync(path.join(w.ws, 'daily')).every(f => !f.startsWith(w.today)), 'daily note written to the old home');
 });
 
 test('moved homes: search finds notes in the moved people home and the format check reads the moved templates', () => {
@@ -127,7 +127,7 @@ test('a missing layout table refuses loudly; a wrong path refuses check with the
   assert.notStrictEqual(r.code, 0);
   assert.match(r.out, /layout table unreadable/);
   fs.renameSync(path.join(w.ws, 'bin/harold-layout.json.off'), path.join(w.ws, 'bin/harold-layout.json'));
-  fs.appendFileSync(path.join(w.ws, 'harold/settings.env'), '\nHAROLD_PATH_PROJECTS_MAP="nowhere/projects.md"\n');
+  fs.appendFileSync(path.join(w.ws, 'office/settings'), '\nHAROLD_PATH_PROJECTS_MAP="nowhere/projects.md"\n');
   const lay = run(w, ['layout']);
   assert.notStrictEqual(lay.code, 0);
   assert.match(lay.out, /projects_map/);

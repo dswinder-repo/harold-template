@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
  * Tests for heartbeat rollover: `bin/harold heartbeats roll` and the roll inside `bin/harold close`.
- * Status is the latest heartbeat, so a project's live harold/heartbeats/<project>.jsonl keeps the last 14 days and never fewer than
+ * Status is the latest heartbeat, so a project's live office/logs/heartbeats/<project>.jsonl keeps the last 14 days and never fewer than
  * 10 entries (and stays under 40,000 bytes); older entries move, unchanged and in order, to
- * harold/heartbeats/<project>/YYYY-MM.jsonl. Nothing is deleted.
+ * office/logs/heartbeats/<project>/YYYY-MM.jsonl. Nothing is deleted.
  *
  *   node --test tests/heartbeats.test.js
  *
@@ -45,7 +45,7 @@ function workspace() {
   g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
   const w = { dir, ws, home, g };
-  // Every project's heartbeats live in harold/heartbeats/<slug of its name>.jsonl, wherever its files are.
+  // Every project's heartbeats live in office/logs/heartbeats/<slug of its name>.jsonl, wherever its files are.
   w.live = path.join(ws, 'harold', 'heartbeats', 'harold-this-system.jsonl');
   w.archive = m => path.join(ws, 'harold', 'heartbeats', 'harold-this-system', `${m}.jsonl`);
   fs.mkdirSync(path.dirname(w.live), { recursive: true });
@@ -125,7 +125,7 @@ test('close rolls the heartbeats and commits them, without asking for a daily no
   w.g('add', '-A'); w.g('commit', '-qm', 'triggers');
   run(w, ['boot']);
   const r = run(w, ['close']);
-  assert.doesNotMatch(r.out + r.err, /no vault\/daily note/, r.out + r.err);
+  assert.doesNotMatch(r.out + r.err, /no daily note/, r.out + r.err);
   assert.match(r.out + r.err, /heartbeats rolled: harold\/heartbeats\/harold-this-system\.jsonl, 5 moved to 2026-10, 10 kept/);
   assert.deepStrictEqual(lines(w.live), all.slice(5));
   assert.strictEqual(w.g('status', '--porcelain', '--', path.dirname(w.live)).stdout.split('\n').filter(l => /heartbeats/.test(l)).length, 0, 'the roll was committed');
@@ -140,7 +140,7 @@ test('heartbeat files changed earlier in the session (a manual roll) do not coun
   run(w, ['boot']);
   assert.strictEqual(run(w, ['heartbeats', 'roll']).code, 0);
   const r = run(w, ['close']);
-  assert.doesNotMatch(r.out + r.err, /no vault\/daily note/, r.out + r.err);
+  assert.doesNotMatch(r.out + r.err, /no daily note/, r.out + r.err);
 });
 
 test('pulse reads heartbeat sections on the project page too, and the newer of page and file wins', () => {
@@ -149,7 +149,7 @@ test('pulse reads heartbeat sections on the project page too, and the newer of p
   fs.writeFileSync(w.live, hb('2026-11-10', 1) + '\n');
   fs.appendFileSync(card, '\n### Heartbeat 2026-11-18 14:00 UTC\n\n- **Finished:** from the page\n');
   const pick = () => JSON.parse(run(w, ['pulse', '--all', '--json']).out).projects.find(p => p.name === 'Harold (this system)').last;
-  assert.deepStrictEqual([pick().title, pick().path], ['from the page', 'vault/projects/harold.md']);
+  assert.deepStrictEqual([pick().title, pick().path], ['from the page', 'projects/harold/harold.md']);
   fs.appendFileSync(w.live, hb('2026-11-19', 2) + '\n');
-  assert.deepStrictEqual([pick().title, pick().path], ['entry 2', 'harold/heartbeats/harold-this-system.jsonl']);
+  assert.deepStrictEqual([pick().title, pick().path], ['entry 2', 'office/logs/heartbeats/harold-this-system.jsonl']);
 });

@@ -8,7 +8,7 @@
  *    broken flags, archives, incremental rebuilds, graph.json), run with python3.
  * 2. The commands end to end in a throwaway copy of this repository (its own git repo, no remote,
  *    HOME pointed at an empty directory): search lists linked notes, related ends with a gaps line,
- *    backlinks, and close writing harold/graph.json into its commit.
+ *    backlinks, and close writing tools/index/graph.json into its commit.
  */
 'use strict';
 const test = require('node:test');
@@ -63,12 +63,12 @@ test('search lists each hit\'s linked notes; related ends with a gaps line; back
   assert.match(s.out, /bin\/harold related/);
   const r = run(w, ['related', 'Jane Doe']);
   assert.strictEqual(r.code, 0, r.err);
-  assert.match(r.out, /^Jane Doe {2}· {2}vault\/people\/Jane Doe\.md {2}· {2}person/);
+  assert.match(r.out, /^Jane Doe {2}· {2}people\/Jane Doe\.md {2}· {2}person/);
   assert.match(r.out, /↔ Acme Corp/);
   assert.match(r.out.trim().split('\n').pop(), /^gaps: Jane Doe: /);
   const j = JSON.parse(run(w, ['related', 'Acme Corp', '--json']).out);
-  assert.strictEqual(j.starts[0].path, 'vault/companies/Acme Corp.md');
-  assert.ok(j.related.some(x => x.path === 'vault/people/Jane Doe.md'));
+  assert.strictEqual(j.starts[0].path, 'companies/Acme Corp.md');
+  assert.ok(j.related.some(x => x.path === 'people/Jane Doe.md'));
   const b = run(w, ['backlinks', 'Acme Corp']);
   assert.strictEqual(b.code, 0, b.err);
   assert.match(b.out, /← Jane Doe/);
@@ -76,29 +76,29 @@ test('search lists each hit\'s linked notes; related ends with a gaps line; back
 });
 
 test('the index refreshes itself: a new note and a newly linked archive are found without a manual rebuild', () => {
-  fs.mkdirSync(path.join(w.ws, 'vault/archive'), { recursive: true });
-  fs.writeFileSync(path.join(w.ws, 'vault/archive/Old Supplier.md'), '# Old Supplier\n\nSupplied [[Acme Corp]] with zeppelin parts until 2024.\n');
+  fs.mkdirSync(path.join(w.ws, 'archive'), { recursive: true });
+  fs.writeFileSync(path.join(w.ws, 'archive/Old Supplier.md'), '# Old Supplier\n\nSupplied [[Acme Corp]] with zeppelin parts until 2024.\n');
   const s = run(w, ['search', 'zeppelin']);
   assert.strictEqual(s.code, 0, s.err);
-  assert.match(s.out, /vault\/archive\/Old Supplier\.md/);
+  assert.match(s.out, /archive\/Old Supplier\.md/);
   assert.match(run(w, ['backlinks', 'Acme Corp']).out, /← Old Supplier/);
-  fs.rmSync(path.join(w.ws, 'vault/archive'), { recursive: true });
+  fs.rmSync(path.join(w.ws, 'archive'), { recursive: true });
 });
 
-test('close writes harold/graph.json into its commit, and only rewrites it when the graph changed', () => {
+test('close writes tools/index/graph.json into its commit, and only rewrites it when the graph changed', () => {
   assert.strictEqual(run(w, ['boot']).code, 0);
   const c1 = run(w, ['close']);
   assert.strictEqual(c1.code, 0, c1.out + c1.err);
   assert.match(c1.out, /graph\.json written/);
-  assert.match(w.git('ls-files', 'harold/graph.json'), /harold\/graph\.json/);
-  const g = JSON.parse(fs.readFileSync(path.join(w.ws, 'harold/graph.json'), 'utf8'));
+  assert.match(w.git('ls-files', 'tools/index/graph.json'), /harold\/graph\.json/);
+  const g = JSON.parse(fs.readFileSync(path.join(w.ws, 'tools/index/graph.json'), 'utf8'));
   assert.deepStrictEqual(g.node_fields, ['path', 'title', 'type', 'last_updated']);
-  assert.ok(g.edges.some(([s, d]) => s === 'vault/people/Jane Doe.md' && d === 'vault/companies/Acme Corp.md'));
-  assert.ok(!fs.readFileSync(path.join(w.ws, 'harold/graph.json'), 'utf8').includes('VP Partnerships'), 'graph.json carries no note text');
-  assert.strictEqual(w.git('status', '--porcelain', 'harold/graph.json'), '');
+  assert.ok(g.edges.some(([s, d]) => s === 'people/Jane Doe.md' && d === 'companies/Acme Corp.md'));
+  assert.ok(!fs.readFileSync(path.join(w.ws, 'tools/index/graph.json'), 'utf8').includes('VP Partnerships'), 'graph.json carries no note text');
+  assert.strictEqual(w.git('status', '--porcelain', 'tools/index/graph.json'), '');
   const head = w.git('rev-parse', 'HEAD');
   const c2 = run(w, ['close', '--final']);
   assert.strictEqual(c2.code, 0, c2.out + c2.err);
   assert.doesNotMatch(c2.out, /graph\.json written/);
-  assert.strictEqual(w.git('diff', '--name-only', head, 'HEAD', '--', 'harold/graph.json'), '');
+  assert.strictEqual(w.git('diff', '--name-only', head, 'HEAD', '--', 'tools/index/graph.json'), '');
 });

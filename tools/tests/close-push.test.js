@@ -56,7 +56,7 @@ function workspace(origin = 'bare') {
 }
 function work(w, env) {
   run(w, ['boot'], env);
-  fs.writeFileSync(path.join(w.ws, `vault/daily/${w.today}-push-test.md`), `# ${w.today} push test\n\nChanged something worth saving.\n`);
+  fs.writeFileSync(path.join(w.ws, `daily/${w.today}-push-test.md`), `# ${w.today} push test\n\nChanged something worth saving.\n`);
 }
 const onOrigin = (w, ref) => spawnSync('git', ['--git-dir', w.bare, 'rev-parse', '--verify', '--quiet', ref], { encoding: 'utf8' }).stdout.trim();
 const head = w => w.g('rev-parse', 'HEAD').stdout.trim();
@@ -203,11 +203,11 @@ test('conflict markers left in a file after the merge state is gone are refused'
   work(w);
   conflicted(w);
   w.g('merge', '--abort');
-  fs.writeFileSync(path.join(w.ws, 'vault/daily', `${w.today}-push-test.md`), `# ${w.today}\n\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> other\n`);
+  fs.writeFileSync(path.join(w.ws, 'daily', `${w.today}-push-test.md`), `# ${w.today}\n\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> other\n`);
   const before = head(w);
   const r = run(w, ['close']);
   assert.strictEqual(r.code, 0, r.out + r.err);
-  assert.match(r.out + r.err, /conflict markers \(<<<<<<< \.\.\. >>>>>>>\) still in vault\/daily\//);
+  assert.match(r.out + r.err, /conflict markers \(<<<<<<< \.\.\. >>>>>>>\) still in daily\//);
   assert.strictEqual(head(w), before);
   assert.strictEqual(w.g('diff', '--cached', '--name-only').stdout.trim(), '', 'nothing may be left staged');
 });
@@ -215,7 +215,7 @@ test('conflict markers left in a file after the merge state is gone are refused'
 test('a note that only mentions a marker line is saved normally', () => {
   const w = workspace();
   work(w);
-  fs.appendFileSync(path.join(w.ws, 'vault/daily', `${w.today}-push-test.md`), '\nA conflict starts with a line of seven < signs, like <<<<<<< HEAD.\n');
+  fs.appendFileSync(path.join(w.ws, 'daily', `${w.today}-push-test.md`), '\nA conflict starts with a line of seven < signs, like <<<<<<< HEAD.\n');
   const r = run(w, ['close']);
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out, /pushed \d+ commit\(s\)/);

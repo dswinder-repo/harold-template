@@ -54,9 +54,9 @@ function workspace() {
   w.today = chk.today.iso;
   return w;
 }
-function dirty(w) { fs.appendFileSync(path.join(w.ws, 'harold/facts.md'), `\n- test fact ${Date.now()}\n`); }
-function daily(w) { fs.writeFileSync(path.join(w.ws, `vault/daily/${w.today}-hook-test.md`), `# ${w.today} hook test\n\nWhat changed: a test fact.\n`); }
-const stateOf = (w, id) => JSON.parse(fs.readFileSync(path.join(w.ws, `harold/.sessions/${id}.json`), 'utf8'));
+function dirty(w) { fs.appendFileSync(path.join(w.ws, 'office/facts.md'), `\n- test fact ${Date.now()}\n`); }
+function daily(w) { fs.writeFileSync(path.join(w.ws, `daily/${w.today}-hook-test.md`), `# ${w.today} hook test\n\nWhat changed: a test fact.\n`); }
+const stateOf = (w, id) => JSON.parse(fs.readFileSync(path.join(w.ws, `office/logs/.sessions/${id}.json`), 'utf8'));
 async function until(fn, ms = 15000) { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; }
 
 // What each tool sends on stdin (field names from its documentation or source).
@@ -110,7 +110,7 @@ test('Copilot CLI: sessionStart answers {additionalContext}; agentStop blocks wi
   dirty(w);
   const blocked = json(run(w, ['close', '--via=copilot'], copilot('cp-1', { transcriptPath: '/tmp/t', stopReason: 'end_turn', stop_hook_active: false })));
   assert.ok(blocked.systemMessage, 'close warns');
-  assert.ok(fs.existsSync(path.join(w.ws, 'harold/.sessions/cp-1.json')), 'stop found the session booted under the same id');
+  assert.ok(fs.existsSync(path.join(w.ws, 'office/logs/.sessions/cp-1.json')), 'stop found the session booted under the same id');
   daily(w);
   assert.deepStrictEqual(json(run(w, ['close', '--via=copilot'], copilot('cp-1', { stopReason: 'end_turn', stop_hook_active: true }))), {});
   assert.deepStrictEqual(json(run(w, ['close', '--final', '--via=copilot', '--detach'], copilot('cp-1', { reason: 'user_exit' }))), {});
@@ -119,7 +119,7 @@ test('Copilot CLI: sessionStart answers {additionalContext}; agentStop blocks wi
 test('Copilot CLI running .claude/settings.json steps aside while .github/copilot/settings.json wires Harold, else answers as Copilot', () => {
   const w = workspace();
   assert.deepStrictEqual(json(run(w, ['boot', '--via=claude'], copilotVsc('SessionStart', 'cpc-1', { source: 'startup' }))), {});
-  assert.ok(!fs.existsSync(path.join(w.ws, 'harold/.sessions/cpc-1.json')), 'no session registered by the borrowed hook');
+  assert.ok(!fs.existsSync(path.join(w.ws, 'office/logs/.sessions/cpc-1.json')), 'no session registered by the borrowed hook');
   dirty(w);
   assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], copilotVsc('Stop', 'cpc-1', { transcript_path: '/tmp/t', stop_reason: 'end_turn', stop_hook_active: false }))), {});
   fs.rmSync(path.join(w.ws, '.github/copilot/settings.json'));
@@ -145,7 +145,7 @@ test('Grok Build: start output never reaches the model, so the agent\'s own boot
   assert.strictEqual(own.code, 0, own.err);
   assert.match(own.out, /^# HAROLD BOOTED[\s\S]*Harness: grok-hook {3}\(this run loads the context/);
   assert.ok(stateOf(w, 'gk-1').adoptedAt);
-  assert.strictEqual(fs.readdirSync(path.join(w.ws, 'harold/.sessions')).filter(f => /^gk-1\.json$/.test(f)).length, 1, 'one session state, not two');
+  assert.strictEqual(fs.readdirSync(path.join(w.ws, 'office/logs/.sessions')).filter(f => /^gk-1\.json$/.test(f)).length, 1, 'one session state, not two');
   assert.deepStrictEqual(json(run(w, ['close', '--via=grok'], grok('Stop', 'gk-1', { reason: 'end_turn', stopHookActive: true }))), {});
   // The extra Stop Grok fires at session end does nothing; SessionEnd does the final close.
   dirty(w);
@@ -160,7 +160,7 @@ test('Grok Build running the Claude Code and Cursor hook files steps aside while
     dirty(w);
     assert.deepStrictEqual(json(run(w, ['close', `--via=${via}`], grok('Stop', `gkx-${via}`, { reason: 'end_turn' }))), {});
   }
-  assert.ok(!fs.existsSync(path.join(w.ws, 'harold/.sessions/gkx-claude.json')));
+  assert.ok(!fs.existsSync(path.join(w.ws, 'office/logs/.sessions/gkx-claude.json')));
   fs.rmSync(path.join(w.ws, '.grok/hooks/harold.json'));
   run(w, ['boot', '--via=claude'], grok('SessionStart', 'gkx-2'));
   assert.strictEqual(stateOf(w, 'gkx-2').harness, 'grok-hook', 'without Grok\'s own file the borrowed hook does the work, as Grok');
@@ -177,7 +177,7 @@ test('Kimi Code: SessionStart registers silently; Stop warns on stderr and exits
   assert.match(blocked.err, /context is not loaded/);
   assert.match(run(w, ['boot']).out, /Harness: kimi-hook {3}\(this run loads the context/);
   dirty(w);
-  assert.match(run(w, ['close', '--via=kimi'], kimi('Stop', 'km-1')).err, /no vault\/daily note/);
+  assert.match(run(w, ['close', '--via=kimi'], kimi('Stop', 'km-1')).err, /no daily note/);
   daily(w);
   const ok = run(w, ['close', '--via=kimi'], kimi('Stop', 'km-1', { stop_hook_active: true }));
   assert.strictEqual(ok.code, 0, ok.err);
@@ -203,12 +203,12 @@ test('Hermes Agent: first-turn pre_llm_call gets {context}; pre_verify warns; la
   assert.match(first.context, /^# HAROLD BOOTED[\s\S]*Harness: hermes-hook/);
   assert.deepStrictEqual(json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-1', { is_first_turn: false }))), {}, 'nothing to add on a clean later turn');
   dirty(w);
-  const warned = run(w, ['close', '--via=hermes'], hermes('pre_verify', 'hm-1', { attempt: 0, coding: false, changed_paths: ['harold/facts.md'] }));
+  const warned = run(w, ['close', '--via=hermes'], hermes('pre_verify', 'hm-1', { attempt: 0, coding: false, changed_paths: ['office/facts.md'] }));
   assert.deepStrictEqual(json(warned), {}, 'nothing keeps Hermes going');
   assert.match(warned.err, /filing not complete/);
   // on_session_end answers {} and the problems wait for the next turn.
   assert.deepStrictEqual(json(run(w, ['close', '--via=hermes'], hermes('on_session_end', 'hm-1', { completed: true, interrupted: false }))), {});
-  assert.match(json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-1', { is_first_turn: false }))).context, /filing not complete[\s\S]*no vault\/daily note/);
+  assert.match(json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-1', { is_first_turn: false }))).context, /filing not complete[\s\S]*no daily note/);
   daily(w);
   assert.deepStrictEqual(json(run(w, ['close', '--via=hermes'], hermes('pre_verify', 'hm-1', { attempt: 1 }))), {});
   assert.deepStrictEqual(json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-1', { is_first_turn: false }))), {});
@@ -227,7 +227,7 @@ test('Cline: TaskStart answers contextModification once per task; TaskComplete c
   assert.ok(Date.now() - t0 < 5000, 'inside Cline\'s 30-second hook limit');
   assert.ok(await until(() => (stateOf(w, 'cl-1').lastProblems || []).length > 0), 'the detached close recorded what is unfiled');
   const next = json(run(w, ['boot', '--via=cline'], cline('TaskStart', 'cl-1')));
-  assert.match(next.contextModification, /filing not complete[\s\S]*no vault\/daily note/);
+  assert.match(next.contextModification, /filing not complete[\s\S]*no daily note/);
   assert.doesNotMatch(next.contextModification, /HAROLD BOOTED/, 'the full context only once per task');
 });
 
@@ -247,10 +247,10 @@ test('The global (user-level) snippets for Kimi and Hermes do nothing outside a 
     assert.ok(r.stdout.trim() === '' || r.stdout.trim() === '{}', `no-op outside a workspace: ${c}`);
   }
   // Inside the workspace (from a subfolder) they reach bin/harold.
-  const sub = path.join(w.ws, 'vault/people');
+  const sub = path.join(w.ws, 'people');
   const kb = spawnSync('/bin/sh', ['-c', kimiCmds[0]], { cwd: sub, encoding: 'utf8', input: JSON.stringify(kimi('SessionStart', 'km-snip')), env: cleanEnv(w) });
   assert.strictEqual(kb.status, 0, kb.stderr);
-  assert.ok(fs.existsSync(path.join(w.ws, 'harold/.sessions/km-snip.json')));
+  assert.ok(fs.existsSync(path.join(w.ws, 'office/logs/.sessions/km-snip.json')));
   const hb = spawnSync('/bin/sh', ['-c', hermesCmds[0]], { cwd: sub, encoding: 'utf8', input: JSON.stringify(hermes('pre_llm_call', 'hm-snip', { is_first_turn: true })), env: cleanEnv(w) });
   assert.match(JSON.parse(hb.stdout).context, /HAROLD BOOTED/);
 });
@@ -360,7 +360,7 @@ test('Every shipped hook file parses and points each event at bin/harold with th
 
 test('The hook commands resolve the workspace from a subfolder', () => {
   const w = workspace();
-  const sub = path.join(w.ws, 'vault/people');
+  const sub = path.join(w.ws, 'people');
   const read = rel => JSON.parse(fs.readFileSync(path.join(w.ws, rel), 'utf8'));
   const cmds = [
     ['gemini', read('.gemini/settings.json').hooks.SessionStart[0].hooks[0].command, gemini('SessionStart', 'sh-ge'), {}],

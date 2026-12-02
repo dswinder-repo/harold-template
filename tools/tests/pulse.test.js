@@ -75,13 +75,13 @@ test('pulse --json, and --all lists each quiet project and the archived and auto
   assert.match(j.boot, /^## Project pulse: 0 active \(0 with a manager\), 2 quiet;/);
   const ex = j.projects.find(p => p.name === 'Example Project');
   assert.deepStrictEqual([ex.status, ex.set_status, ex.quiet, ex.manager, ex.active_because, ex.days, ex.last.label, ex.last.date, ex.next_step_source],
-    ['quiet', 'active', true, null, null, 49, 'commit', '2026-09-01', 'harold/projects.md']);
-  fs.appendFileSync(path.join(w.ws, 'harold/projects.md'), '\n## Old Venture\n- folder: projects/old\n- status: archived\n\n## Watcher\n- folder: projects/watcher\n- status: autonomous (self-maintaining)\n');
+    ['quiet', 'active', true, null, null, 49, 'commit', '2026-09-01', 'office/projects.md']);
+  fs.appendFileSync(path.join(w.ws, 'office/projects.md'), '\n## Old Venture\n- folder: projects/old\n- status: archived\n\n## Watcher\n- folder: projects/watcher\n- status: autonomous (self-maintaining)\n');
   const all = run(w, ['pulse', '--all']);
   assert.match(all.out, /\nQuiet \(not nagged; work there makes them active again\):\n- Example Project — last activity 49 days ago \(commit 2026-09-01, "init"\)\n/);
   assert.match(all.out, /\nNot judged \(archived or autonomous\):\n- Old Venture \[archived\]\n- Watcher \[autonomous\]\n/);
   assert.doesNotMatch(run(w, ['pulse']).out, /Old Venture|Watcher/);
-  w.git('checkout', 'harold/projects.md');
+  w.git('checkout', 'office/projects.md');
 });
 
 test('activity: a commit to the project folder, and a daily note that links its card, make it active', () => {
@@ -89,11 +89,11 @@ test('activity: a commit to the project folder, and a daily note that links its 
   w.git('add', 'projects/example/plan.txt');
   spawnSync('git', ['commit', '-qm', 'feat: first plan for the example'], { cwd: w.ws, env: { ...process.env, GIT_AUTHOR_DATE: '2026-10-10T12:00:00Z', GIT_COMMITTER_DATE: '2026-10-10T12:00:00Z' } });
   assert.match(run(w, ['pulse']).out, /\nActive:\n- Example Project — last activity 10 days ago \(commit 2026-10-10, "feat: first plan for the example"\); next step: Send Jane Doe the signed NDA\n/);
-  fs.writeFileSync(path.join(w.ws, 'vault/daily/2026-10-18-work.md'), '# Work\n\nWent over the sample project with Jane.\n');   // an alias, no link: a daily note that only names it does not count
+  fs.writeFileSync(path.join(w.ws, 'daily/2026-10-18-work.md'), '# Work\n\nWent over the sample project with Jane.\n');   // an alias, no link: a daily note that only names it does not count
   assert.match(run(w, ['pulse']).out, /- Example Project — last activity 10 days ago \(commit 2026-10-10/);
-  fs.writeFileSync(path.join(w.ws, 'vault/daily/2026-10-18-work.md'), '# Work\n\nWent over [[Example Project]] with Jane.\n');   // links the card: counts
+  fs.writeFileSync(path.join(w.ws, 'daily/2026-10-18-work.md'), '# Work\n\nWent over [[Example Project]] with Jane.\n');   // links the card: counts
   assert.match(run(w, ['pulse']).out, /- Example Project — last activity 2 days ago \(daily note 2026-10-18, "Work"\)/);
-  fs.rmSync(path.join(w.ws, 'vault/daily/2026-10-18-work.md'));
+  fs.rmSync(path.join(w.ws, 'daily/2026-10-18-work.md'));
   w.git('reset', '-q', '--hard', 'HEAD~1');
 });
 
@@ -116,13 +116,13 @@ test('a manager named on the project page makes a project active; a blank manage
 });
 
 test('boot prints the active names on one line and the counts, never the quiet projects; HAROLD_PULSE_DAYS comes from ~/.harold/env', () => {
-  fs.appendFileSync(path.join(w.ws, 'harold/projects.md'), '\n## Old Venture\n- folder: projects/old\n- status: archived\n');
+  fs.appendFileSync(path.join(w.ws, 'office/projects.md'), '\n## Old Venture\n- folder: projects/old\n- status: archived\n');
   const b = run(w, ['boot', '--full']);
   assert.strictEqual(b.code, 0, b.err);
   assert.match(b.out, /\n## Projects: 0 active, 2 quiet, 1 archived or autonomous \([^)]*\)\nActive: none\n/);
   const section = b.out.slice(b.out.indexOf('\n## Projects'), b.out.indexOf('# FULL CONTEXT DUMP'));
   assert.doesNotMatch(section.split('\n\n')[0], /Example Project|Harold \(this system\)|Old Venture|quiet \d+ days|next step:/);
-  w.git('checkout', 'harold/projects.md');
+  w.git('checkout', 'office/projects.md');
   fs.writeFileSync(w.envFile, 'HAROLD_PULSE_DAYS=60\n');
   const b2 = run(w, ['boot', '--full'], { HAROLD_SESSION_ID: 'pulse-test-2' });
   assert.match(b2.out, /\n## Projects: 2 active, 0 quiet \([^)]*\)\nActive: Example Project, Harold \(this system\)\n/);

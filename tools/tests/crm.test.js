@@ -52,8 +52,8 @@ function workspace() {
 const stop = id => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: 'Stop', permission_mode: 'default', stop_hook_active: false });
 const start = id => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: 'SessionStart', permission_mode: 'default', source: 'startup' });
 function teamCard(w, name) {
-  fs.writeFileSync(path.join(w.ws, 'vault/people', `${name}.md`), `---\ntags: [person]\ntype: team\nlabels: []\ncompany: Example Co\nrole: Engineer\nwarmth:\nstatus: active\ncrm: yes\nlast_updated: ${w.today}\n---\n\n# ${name}\n\nColleague. Talked through the release plan.\n`);
-  fs.writeFileSync(path.join(w.ws, `vault/daily/${w.today}-crm-test.md`), `# ${w.today} crm test\n\nTalked with ${name}.\n`);
+  fs.writeFileSync(path.join(w.ws, 'people', `${name}.md`), `---\ntags: [person]\ntype: team\nlabels: []\ncompany: Example Co\nrole: Engineer\nwarmth:\nstatus: active\ncrm: yes\nlast_updated: ${w.today}\n---\n\n# ${name}\n\nColleague. Talked through the release plan.\n`);
+  fs.writeFileSync(path.join(w.ws, `daily/${w.today}-crm-test.md`), `# ${w.today} crm test\n\nTalked with ${name}.\n`);
 }
 
 const read = (w, rel) => fs.readFileSync(path.join(w.ws, rel), 'utf8');
@@ -65,14 +65,14 @@ test('file crm log_interaction writes a Timeline line and last_contact on the ca
   const r = log(w, 'Sam Lee', { type: 'meeting', subject: 'Release plan' });
   assert.strictEqual(r.code, 0, r.err);
   assert.match(r.out, /logged on Sam Lee: \*\*\d{4}-\d{2}-\d{2}\*\* — Release plan \(meeting\)/);
-  const t = read(w, 'vault/people/Sam Lee.md');
+  const t = read(w, 'people/Sam Lee.md');
   assert.match(t, new RegExp(`^last_contact: ${w.today}$`, 'm'));
   assert.match(t, new RegExp(`^last_updated: ${w.today}$`, 'm'));
   assert.match(t, new RegExp(`## Timeline\\n\\n- \\*\\*${w.today}\\*\\* — Release plan \\(meeting\\)\\n`));
   assert.match(log(w, 'Sam Lee', { type: 'meeting', subject: 'Release plan' }).out, /already on Sam Lee's Timeline/);
   // newest first; an older date never moves last_contact backwards
   log(w, 'Sam Lee', { type: 'call', subject: 'Old call', occurred_at: '2026-01-05' });
-  const t2 = read(w, 'vault/people/Sam Lee.md');
+  const t2 = read(w, 'people/Sam Lee.md');
   assert.match(t2, new RegExp(`^last_contact: ${w.today}$`, 'm'));
   assert.ok(t2.indexOf('Release plan') < t2.indexOf('Old call'), 'the newer line stays above');
   assert.strictEqual(log(w, 'Ghost Person', { subject: 'x' }).code, 2);
@@ -82,18 +82,18 @@ test('file crm log_interaction writes a Timeline line and last_contact on the ca
 test('file crm upsert_contact creates a card, then edits only the lines that change; company cards work the same way', () => {
   const w = workspace();
   const up = (contact, payload, extra = {}) => run(w, ['file', 'crm', JSON.stringify({ contact, action: 'upsert_contact', payload, ...extra })]);
-  assert.match(up('Ana Ruiz', { org: 'Acme', role: 'Partner', warmth: 'Warm' }).out, /created person card vault\/people\/Ana Ruiz\.md/);
-  let t = read(w, 'vault/people/Ana Ruiz.md');
+  assert.match(up('Ana Ruiz', { org: 'Acme', role: 'Partner', warmth: 'Warm' }).out, /created person card people\/Ana Ruiz\.md/);
+  let t = read(w, 'people/Ana Ruiz.md');
   assert.match(t, /^company: \[\[Acme\]\]$/m); assert.match(t, /^warmth: Warm$/m); assert.match(t, /^role: Partner$/m);
   const r = up('Ana Ruiz', { warmth: 'Hot', next_followup: '2026-12-15', labels: ['board', 'ecosystem'] });
   assert.match(r.out, /updated Ana Ruiz: warmth, next_followup, labels/);
-  t = read(w, 'vault/people/Ana Ruiz.md');
+  t = read(w, 'people/Ana Ruiz.md');
   assert.match(t, /^warmth: Hot$/m); assert.match(t, /^next_followup: 2026-12-15$/m); assert.match(t, /^labels: \[board, ecosystem\]$/m); assert.match(t, /^role: Partner$/m);
   assert.strictEqual(up('Ana Ruiz', { warmth: 'Toasty' }).code, 2);
   assert.strictEqual(up('Ana Ruiz', { next_followup: 'soon' }).code, 2);
-  assert.match(up('Zeta Holdings', { warmth: 'Warm' }, { kind: 'company' }).out, /created company card vault\/companies\/Zeta Holdings\.md/);
+  assert.match(up('Zeta Holdings', { warmth: 'Warm' }, { kind: 'company' }).out, /created company card companies\/Zeta Holdings\.md/);
   assert.match(log(w, 'Zeta Holdings', { subject: 'Intro call', type: 'call' }, { kind: 'company' }).out, /logged on Zeta Holdings/);
-  assert.match(read(w, 'vault/companies/Zeta Holdings.md'), new RegExp(`^last_contact: ${w.today}$`, 'm'));
+  assert.match(read(w, 'companies/Zeta Holdings.md'), new RegExp(`^last_contact: ${w.today}$`, 'm'));
   // a task for a contact is a task card linking the person
   const ct = run(w, ['file', 'crm', JSON.stringify({ contact: 'Ana Ruiz', action: 'crm_task', payload: { title: 'Send Ana the deck', due_date: '2026-12-01' } })]);
   assert.match(ct.out, /created H-\d+ "Send Ana the deck"/, ct.out + ct.err);
@@ -108,7 +108,7 @@ test('close warns about a contact touched in today\'s daily note whose card does
     const w = workspace(), id = `crm-${++n}`;
     assert.strictEqual(run(w, ['boot', '--via=claude'], start(id)).code, 0);
     teamCard(w, 'Sam Lee');
-    fs.writeFileSync(path.join(w.ws, `vault/daily/${w.today}-crm-test.md`), `# ${w.today}\n\n${note}`);
+    fs.writeFileSync(path.join(w.ws, `daily/${w.today}-crm-test.md`), `# ${w.today}\n\n${note}`);
     if (prep) prep(w);
     const r = run(w, ['close', '--via=claude'], stop(id));
     assert.strictEqual(r.code, 0, 'close never blocks');
@@ -119,7 +119,7 @@ test('close warns about a contact touched in today\'s daily note whose card does
   assert.match(msg, /contact touched but no card: Ghost Person/);
   assert.doesNotMatch(scenario('## Contacts touched\n\n- Sam Lee: release plan call\n', w => log(w, 'Sam Lee', { subject: 'Release plan call', type: 'call' })), /Sam Lee/);
   // inline form; a Timeline line dated today counts even when last_contact is older
-  const keepTimeline = w => { log(w, 'Sam Lee', { subject: 'Call' }); fs.writeFileSync(path.join(w.ws, 'vault/people/Sam Lee.md'), read(w, 'vault/people/Sam Lee.md').replace(/^last_contact: .*$/m, 'last_contact: 2026-01-01')); };
+  const keepTimeline = w => { log(w, 'Sam Lee', { subject: 'Call' }); fs.writeFileSync(path.join(w.ws, 'people/Sam Lee.md'), read(w, 'people/Sam Lee.md').replace(/^last_contact: .*$/m, 'last_contact: 2026-01-01')); };
   assert.doesNotMatch(scenario('- Contacts touched: Sam Lee (vault card only). CRM: none.\n', keepTimeline), /Sam Lee/);
   assert.match(scenario('- Contacts touched: Sam Lee (vault card only). CRM: none.\n'), /contact touched but not filed: Sam Lee/);
   assert.doesNotMatch(scenario('- Contacts touched: none. CRM: none.\n'), /contact touched/);
@@ -127,7 +127,7 @@ test('close warns about a contact touched in today\'s daily note whose card does
 
 test('cold lists active or pending people past their warmth limit; boot prints the list; thresholds come from settings', () => {
   const w = workspace();
-  const person = (name, fm) => fs.writeFileSync(path.join(w.ws, 'vault/people', `${name}.md`), `---\ntags: [person]\n${Object.entries(fm).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n# ${name}\n`);
+  const person = (name, fm) => fs.writeFileSync(path.join(w.ws, 'people', `${name}.md`), `---\ntags: [person]\n${Object.entries(fm).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n# ${name}\n`);
   const ago = n => new Date(Date.parse(`${w.today}T00:00:00Z`) - n * 86400000).toISOString().slice(0, 10);
   person('Hot Late', { warmth: 'Hot', status: 'active', last_contact: ago(15) });
   person('Hot Fine', { warmth: 'Hot', status: 'active', last_contact: ago(13) });

@@ -52,13 +52,13 @@ function run(w, args, input, env = {}) {
 const json = r => { try { return JSON.parse(r.out); } catch (e) { throw new Error(`not JSON (exit ${r.code}): ${r.out.slice(0, 300)} ${r.err.slice(0, 300)}`); } };
 const claude = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: event, permission_mode: 'default', ...extra });
 
-function daily(w) { fs.writeFileSync(path.join(w.ws, `vault/daily/${w.today}-actions-test.md`), `# ${w.today} actions test\n\nFiled a meeting note.\n`); }
+function daily(w) { fs.writeFileSync(path.join(w.ws, `daily/${w.today}-actions-test.md`), `# ${w.today} actions test\n\nFiled a meeting note.\n`); }
 const meeting = (items, heading = '## Action Items') => `---\ntags: [meeting]\ndate: 2026-10-06\n---\n# Pilot scoping call\n\n## Summary\n- Good call.\n\n${heading}\n${items}\n\n## Notes\n- Not an action item, no ID needed.\n`;
 
 test('close blocks on a meeting note changed this session whose action items carry no task reference, and passes once they do', () => {
   const w = workspace();
   assert.strictEqual(run(w, ['boot', '--via=claude'], claude('SessionStart', 'ai-1', { source: 'startup' })).code, 0);
-  const note = `vault/meetings/${w.today}-pilot-scoping.md`;
+  const note = `research/meetings/${w.today}-pilot-scoping.md`;
   fs.writeFileSync(path.join(w.ws, note), meeting([
     '- [ ] Send the revised deck to Jane Doe by Friday',
     '  - context: she asked for the pricing page too',
@@ -69,7 +69,7 @@ test('close blocks on a meeting note changed this session whose action items car
 
   const blocked = json(run(w, ['close', '--via=claude'], claude('Stop', 'ai-1', { stop_hook_active: false })));
   assert.ok(blocked.systemMessage, 'close warns');
-  assert.match(blocked.systemMessage, /action items without a task in vault\/meetings\/[\d-]+-pilot-scoping\.md/);
+  assert.match(blocked.systemMessage, /action items without a task in research\/meetings\/[\d-]+-pilot-scoping\.md/);
   assert.match(blocked.systemMessage, /pilot-scoping\.md:11: - \[ \] Send the revised deck to Jane Doe by Friday/);
   assert.match(blocked.systemMessage, /pilot-scoping\.md:14: 1\. Book the venue/);
   assert.match(blocked.systemMessage, /as a task card \(\S*bin\/harold task create "<title>" --project <name> --due YYYY-MM-DD, or a card in tasks\/ in the task format\)/);
@@ -92,7 +92,7 @@ test('close blocks on a meeting note changed this session whose action items car
 test("an action item passes with Harold's own ref (H-12) or any outside key (ABC-123); a lookalike does not", () => {
   const w = workspace();
   run(w, ['boot', '--via=claude'], claude('SessionStart', 'ai-4', { source: 'startup' }));
-  const note = `vault/meetings/${w.today}-refs.md`;
+  const note = `research/meetings/${w.today}-refs.md`;
   fs.writeFileSync(path.join(w.ws, note), meeting([
     '- Send the revised deck (H-12)',
     '- Book the venue (H-33)',
@@ -112,7 +112,7 @@ test("an action item passes with Harold's own ref (H-12) or any outside key (ABC
 test('the heading match is case-insensitive at any level, an empty "(no task:)" is not a reason, and lowercase ids do not count', () => {
   const w = workspace();
   run(w, ['boot', '--via=claude'], claude('SessionStart', 'ai-2', { source: 'startup' }));
-  fs.writeFileSync(path.join(w.ws, `vault/meetings/${w.today}-board.md`), meeting(['* Draft the board memo (no task: )', '+ Call the bank abc-12'].join('\n'), '### ACTION ITEMS from the board'));
+  fs.writeFileSync(path.join(w.ws, `research/meetings/${w.today}-board.md`), meeting(['* Draft the board memo (no task: )', '+ Call the bank abc-12'].join('\n'), '### ACTION ITEMS from the board'));
   daily(w);
   const r = json(run(w, ['close', '--via=claude'], claude('Stop', 'ai-2')));
   assert.ok(r.systemMessage, 'close warns');
@@ -123,10 +123,10 @@ test('the heading match is case-insensitive at any level, an empty "(no task:)" 
 test('a meeting note not touched this session never blocks close', () => {
   const w = workspace();
   // An old note with untasked items, committed before the session boots.
-  fs.writeFileSync(path.join(w.ws, 'vault/meetings/2026-01-05-old-call.md'), meeting('- Send the old deck'));
+  fs.writeFileSync(path.join(w.ws, 'research/meetings/2026-01-05-old-call.md'), meeting('- Send the old deck'));
   w.g('add', '-A'); w.g('commit', '-qm', 'old meeting');
   run(w, ['boot', '--via=claude'], claude('SessionStart', 'ai-3', { source: 'startup' }));
-  fs.appendFileSync(path.join(w.ws, 'harold/facts.md'), `\n- test fact ${Date.now()}\n`);
+  fs.appendFileSync(path.join(w.ws, 'office/facts.md'), `\n- test fact ${Date.now()}\n`);
   daily(w);
   assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], claude('Stop', 'ai-3', { stop_hook_active: true }))), {});
 });
@@ -134,9 +134,9 @@ test('a meeting note not touched this session never blocks close', () => {
 test('close without a hook prints the problem and warns and exits 0', () => {
   const w = workspace();
   run(w, ['boot']);
-  fs.writeFileSync(path.join(w.ws, `vault/meetings/${w.today}-plain.md`), meeting('- Send the case studies'));
+  fs.writeFileSync(path.join(w.ws, `research/meetings/${w.today}-plain.md`), meeting('- Send the case studies'));
   daily(w);
   const r = run(w, ['close']);
   assert.strictEqual(r.code, 0, r.out + r.err);
-  assert.match(r.out + r.err, /action items without a task in vault\/meetings\/[\d-]+-plain\.md/);
+  assert.match(r.out + r.err, /action items without a task in research\/meetings\/[\d-]+-plain\.md/);
 });

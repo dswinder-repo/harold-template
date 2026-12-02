@@ -94,7 +94,7 @@ function shell(w, args, env = {}) {
   });
   return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
 }
-const lastBoot = w => JSON.parse(fs.readFileSync(path.join(w.ws, 'harold/.last-boot'), 'utf8'));
+const lastBoot = w => JSON.parse(fs.readFileSync(path.join(w.ws, 'office/logs/.last-boot'), 'utf8'));
 
 firstRun('no hooks, no session id: close finds the latest boot, and the starter\'s own files never count as changed', () => {
   const w = freshInstall();
@@ -103,7 +103,7 @@ firstRun('no hooks, no session id: close finds the latest boot, and the starter\
   const lb = lastBoot(w);
   assert.match(lb.id, /^terminal-\d+$/);
   assert.strictEqual(lb.head, w.git('rev-parse', 'HEAD'), 'the boot records the commit it started on');
-  assert.ok(!w.git('status', '--porcelain').includes('.last-boot'), 'harold/.last-boot is gitignored');
+  assert.ok(!w.git('status', '--porcelain').includes('.last-boot'), 'office/logs/.last-boot is gitignored');
   // A normal turn: the turn ends and close finds the latest boot.
   const c = shell(w, ['close']);
   assert.strictEqual(c.code, 0, c.out + c.err);
@@ -116,15 +116,15 @@ firstRun('no hooks, no session id: what the session changed still has to be file
   const w = freshInstall();
   assert.strictEqual(shell(w, ['boot']).code, 0);
   const today = JSON.parse(shell(w, ['check', '--json']).out).today.iso;
-  fs.appendFileSync(path.join(w.ws, 'harold/facts.md'), '\n- A new fact.\n');
+  fs.appendFileSync(path.join(w.ws, 'office/facts.md'), '\n- A new fact.\n');
   const blocked = shell(w, ['close']);
   assert.strictEqual(blocked.code, 0, blocked.out + blocked.err);
-  assert.match(blocked.out, /1 knowledge file\(s\) changed this session[\s\S]*Changed: harold\/facts\.md$/m);
-  fs.writeFileSync(path.join(w.ws, `vault/daily/${today}-first-turn.md`), `# ${today}\n\nAdded a fact.\n`);
+  assert.match(blocked.out, /1 knowledge file\(s\) changed this session[\s\S]*Changed: office\/facts\.md$/m);
+  fs.writeFileSync(path.join(w.ws, `daily/${today}-first-turn.md`), `# ${today}\n\nAdded a fact.\n`);
   const ok = shell(w, ['close']);
   assert.strictEqual(ok.code, 0, ok.out + ok.err);
   const fin = shell(w, ['close', '--final']);
   assert.strictEqual(fin.code, 0, fin.out + fin.err);
-  assert.ok(!fs.existsSync(path.join(w.ws, 'harold/.last-boot')), 'the final close ends the session it belonged to');
+  assert.ok(!fs.existsSync(path.join(w.ws, 'office/logs/.last-boot')), 'the final close ends the session it belonged to');
 });
 

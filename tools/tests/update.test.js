@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Tests for `harold update` (bringing Harold's own files up to the starter) and for harold/settings.env (the
+ * Tests for `harold update` (bringing Harold's own files up to the starter) and for office/settings (the
  * committed, non-secret settings file).
  *
  *   node --test tests/update.test.js
@@ -62,19 +62,19 @@ test('update: unedited machinery is updated, new files added, removed ones remov
   write(U('bin/harold-linear'), read(U('bin/harold-linear')) + '\n// v2\n');
   write(U('tools/harnesses/new-harness.json'), '{"v":2}\n');
   fs.rmSync(U('tools/harnesses/openclaw'), { recursive: true });
-  const pb = 'playbook/core/' + fs.readdirSync(U('playbook/core')).filter(f => f.endsWith('.md') && f !== 'README.md')[0];
+  const pb = 'playbooks/core/' + fs.readdirSync(U('playbooks/core')).filter(f => f.endsWith('.md') && f !== 'README.md')[0];
   write(U(pb), read(U(pb)) + '\nStarter v2 step.\n');
   write(U('AGENTS.md'), read(U('AGENTS.md')) + '\nStarter v2 rule.\n');
   // The working-memory file: memory/working-memory.md, or memory/CLAUDE.md in a starter made before the rename.
   const MEM = fs.existsSync(U('memory/working-memory.md')) ? 'memory/working-memory.md' : 'memory/CLAUDE.md';
   write(U(MEM), 'starter content that must never reach a workspace\n');
-  write(U('harold/fixes.md'), '');
+  write(U('office/fixes.md'), '');
   write(U('bin/harold-index'), read(U('bin/harold-index')));
   const v2 = s.commitUp('v2');
   // The operator's own edits and content.
   write(P(pb), read(P(pb)) + '\nMy own step.\n');
   write(P('AGENTS.md'), read(P('AGENTS.md')).replace('[YOUR NAME]', 'Pat Doe'));
-  const memBefore = read(P(MEM)), learnBefore = read(P('harold/fixes.md'));
+  const memBefore = read(P(MEM)), learnBefore = read(P('office/fixes.md'));
   s.g('commit', '-qam', 'my edits');
 
   const dry = harold(s.ws, s.home, ['update', '--dry-run', '--from', s.bare]);
@@ -102,9 +102,9 @@ test('update: unedited machinery is updated, new files added, removed ones remov
   assert.match(r.out, /AGENTS\.md is yours and never overwritten/);
   // Content is never touched, whatever the starter did to its own copy.
   assert.strictEqual(read(P(MEM)), memBefore);
-  assert.strictEqual(read(P('harold/fixes.md')), learnBefore);
+  assert.strictEqual(read(P('office/fixes.md')), learnBefore);
   // The record: the starter commit applied; url and ref stay as configured (--from is a one-off).
-  const rec = JSON.parse(read(P('harold/upstream.json')));
+  const rec = JSON.parse(read(P('tools/upstream.json')));
   assert.strictEqual(rec.commit, v2);
   assert.strictEqual(rec.url, 'https://github.com/dswinder-repo/harold-template.git');
   assert.strictEqual(rec.ref, 'main');
@@ -120,12 +120,12 @@ test('update with a recorded base: local edits to files the starter did not chan
   const s = setup();
   const P = r => path.join(s.ws, r), U = r => path.join(s.up, r);
   assert.strictEqual(harold(s.ws, s.home, ['update', '--from', s.bare]).code, 0);
-  assert.strictEqual(JSON.parse(read(P('harold/upstream.json'))).commit, s.u('rev-parse', 'HEAD').out);
+  assert.strictEqual(JSON.parse(read(P('tools/upstream.json'))).commit, s.u('rev-parse', 'HEAD').out);
   s.g('add', '-A'); s.g('commit', '-qm', 'recorded');
   // Edited here; the starter changes something else.
   write(P('bin/harold-setup-crm'), read(P('bin/harold-setup-crm')) + '\n# mine\n');
   write(U('bin/harold-mcp'), read(U('bin/harold-mcp')) + '\n# v3\n');
-  write(U('vault/templates/daily.md'), read(U('vault/templates/daily.md')) + '\nv3 line\n');
+  write(U('playbooks/record-formats/daily.md'), read(U('playbooks/record-formats/daily.md')) + '\nv3 line\n');
   const v3 = s.commitUp('v3');
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 0, r.err);
@@ -133,16 +133,16 @@ test('update with a recorded base: local edits to files the starter did not chan
   assert.match(read(P('bin/harold-setup-crm')), /# mine/);
   assert.ok(!fs.existsSync(P('bin/harold-setup-crm.upstream')));
   assert.match(read(P('bin/harold-mcp')), /# v3/);
-  assert.match(read(P('vault/templates/daily.md')), /v3 line/);
+  assert.match(read(P('playbooks/record-formats/daily.md')), /v3 line/);
   assert.ok(!fs.existsSync(P('AGENTS.md.upstream')), 'AGENTS.md unchanged in the starter: no copy');
-  assert.strictEqual(JSON.parse(read(P('harold/upstream.json'))).commit, v3);
+  assert.strictEqual(JSON.parse(read(P('tools/upstream.json'))).commit, v3);
   // Never backwards: updating from a ref the recorded update already contains changes nothing.
   s.u('branch', '-f', 'old', `${v3}~1`); s.u('push', '-q', 'origin', 'old');
   const back = harold(s.ws, s.home, ['update', '--from', s.bare, '--ref', 'old']);
   assert.strictEqual(back.code, 0, back.err);
   assert.match(back.out, /already has it: its last update .* is newer and contains old\. Nothing to update\./);
   assert.match(read(P('bin/harold-mcp')), /# v3/);
-  assert.strictEqual(JSON.parse(read(P('harold/upstream.json'))).commit, v3);
+  assert.strictEqual(JSON.parse(read(P('tools/upstream.json'))).commit, v3);
   // An edited file the starter then changes gets a .upstream copy; once merged to match, the next update removes it.
   write(U('bin/harold-setup-crm'), read(U('bin/harold-setup-crm')) + '\n# v4\n');
   s.commitUp('v4');
@@ -158,20 +158,20 @@ test('update with a recorded base: local edits to files the starter did not chan
 test('update: seeds are created only when missing; "skip" in upstream.json keeps a path out; settings.env is never overwritten', () => {
   const s = setup();
   const P = r => path.join(s.ws, r), U = r => path.join(s.up, r);
-  fs.rmSync(P('harold/housekeeping.json'));
-  write(P('harold/settings.env'), 'HAROLD_TZ="Europe/Lisbon"\n');
-  const rec = JSON.parse(read(P('harold/upstream.json'))); rec.skip = ['tools/harnesses/']; write(P('harold/upstream.json'), JSON.stringify(rec));
+  fs.rmSync(P('tools/jobs/housekeeping.json'));
+  write(P('office/settings'), 'HAROLD_TZ="Europe/Lisbon"\n');
+  const rec = JSON.parse(read(P('tools/upstream.json'))); rec.skip = ['tools/harnesses/']; write(P('tools/upstream.json'), JSON.stringify(rec));
   s.g('add', '-A'); s.g('commit', '-qm', 'local');
   write(U('tools/harnesses/added.json'), '{}\n');
-  write(U('harold/settings.env'), 'HAROLD_TZ="America/Chicago"\n');
+  write(U('office/settings'), 'HAROLD_TZ="America/Chicago"\n');
   s.commitUp('v2');
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 0, r.err);
-  assert.ok(fs.existsSync(P('harold/housekeeping.json')), 'a missing seed is created');
+  assert.ok(fs.existsSync(P('tools/jobs/housekeeping.json')), 'a missing seed is created');
   assert.match(r.out, /added \(seed: yours from now on\) \(1\):\n  harold\/housekeeping\.json/);
-  assert.strictEqual(read(P('harold/settings.env')), 'HAROLD_TZ="Europe/Lisbon"\n');
+  assert.strictEqual(read(P('office/settings')), 'HAROLD_TZ="Europe/Lisbon"\n');
   assert.ok(!fs.existsSync(P('tools/harnesses/added.json')), 'skipped path untouched');
-  assert.deepStrictEqual(JSON.parse(read(P('harold/upstream.json'))).skip, ['tools/harnesses/'], 'skip survives the record');
+  assert.deepStrictEqual(JSON.parse(read(P('tools/upstream.json'))).skip, ['tools/harnesses/'], 'skip survives the record');
 });
 
 test('update fails cleanly when the starter cannot be fetched or has no manifest', () => {
@@ -179,7 +179,7 @@ test('update fails cleanly when the starter cannot be fetched or has no manifest
   const bad = harold(s.ws, s.home, ['update', '--from', path.join(s.dir, 'nope.git')]);
   assert.strictEqual(bad.code, 2);
   assert.match(bad.err, /could not fetch/);
-  fs.rmSync(path.join(s.up, 'harold/update-manifest.txt')); s.commitUp('no manifest');
+  fs.rmSync(path.join(s.up, 'tools/update-manifest.txt')); s.commitUp('no manifest');
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 2);
   assert.match(r.err, /has no harold\/update-manifest\.txt/);
@@ -190,30 +190,30 @@ test('boot says, in one line, when the starter has moved past the recorded updat
   const s = setup();
   const P = r => path.join(s.ws, r);
   const v1 = s.u('rev-parse', 'HEAD').out;
-  write(P('harold/upstream.json'), JSON.stringify({ url: s.bare, ref: 'main', commit: v1, date: '2026-10-01' }));
+  write(P('tools/upstream.json'), JSON.stringify({ url: s.bare, ref: 'main', commit: v1, date: '2026-10-01' }));
   const start = id => JSON.stringify({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: 'SessionStart', source: 'startup' });
   let b = harold(s.ws, s.home, ['boot', '--via=claude'], {}, start('u1'));
   assert.ok(!/Harold update available/.test(b.out), 'current: no line');
   write(path.join(s.up, 'bin/harold-mcp'), read(path.join(s.up, 'bin/harold-mcp')) + '\n# v2\n');
   const v2 = s.commitUp('v2');
-  fs.rmSync(P('harold/.sessions/upstream-check.json'), { force: true });
+  fs.rmSync(P('office/logs/.sessions/upstream-check.json'), { force: true });
   b = harold(s.ws, s.home, ['boot', '--via=claude'], {}, start('u2'));
   assert.match(b.out, new RegExp(`Harold update available: the starter's main is at ${v2.slice(0, 7)}; this workspace last updated from ${v1.slice(0, 7)} on 2026-10-01`));
   // Cached: no second look at the remote within the window (the cache is what is read).
-  const cache = JSON.parse(read(P('harold/.sessions/upstream-check.json')));
+  const cache = JSON.parse(read(P('office/logs/.sessions/upstream-check.json')));
   assert.strictEqual(cache.sha, v2);
-  fs.rmSync(P('harold/.sessions/upstream-check.json'), { force: true });
+  fs.rmSync(P('office/logs/.sessions/upstream-check.json'), { force: true });
   const job = harold(s.ws, s.home, ['boot', '--via=claude'], { HAROLD_JOB: '1' }, start('u3'));
   assert.ok(!/Harold update available/.test(job.out), 'scheduled jobs never check');
-  assert.ok(!fs.existsSync(P('harold/.sessions/upstream-check.json')));
+  assert.ok(!fs.existsSync(P('office/logs/.sessions/upstream-check.json')));
   // An unreachable starter: boot goes on, says nothing.
-  write(P('harold/upstream.json'), JSON.stringify({ url: path.join(s.dir, 'gone.git'), ref: 'main', commit: v1 }));
+  write(P('tools/upstream.json'), JSON.stringify({ url: path.join(s.dir, 'gone.git'), ref: 'main', commit: v1 }));
   b = harold(s.ws, s.home, ['boot', '--via=claude'], {}, start('u4'));
   assert.strictEqual(b.code, 0);
   assert.ok(!/Harold update available/.test(b.out));
 });
 
-// ───────────── harold/settings.env ─────────────
+// ───────────── office/settings ─────────────
 function plainWorkspace() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-settings-'));
   dirs.push(dir);
@@ -227,8 +227,8 @@ function plainWorkspace() {
 
 test('settings.env: committed, and read for HAROLD_* settings; the environment and ~/.harold/env override it', () => {
   const w = plainWorkspace();
-  assert.notStrictEqual(w.g('check-ignore', '-q', 'harold/settings.env').code, 0, 'harold/settings.env must not be gitignored (it is a *.env file)');
-  write(path.join(w.ws, 'harold/settings.env'), '# mine\nexport HAROLD_TZ="Asia/Tokyo"\n');
+  assert.notStrictEqual(w.g('check-ignore', '-q', 'office/settings').code, 0, 'office/settings must not be gitignored (it is a *.env file)');
+  write(path.join(w.ws, 'office/settings'), '# mine\nexport HAROLD_TZ="Asia/Tokyo"\n');
   assert.match(harold(w.ws, w.home, ['check']).out, /^harold check — .* Asia\/Tokyo$/m, 'settings.env is read with nothing set on the machine');
   assert.match(harold(w.ws, w.home, ['check'], { HAROLD_TZ: 'Europe/London' }).out, /Europe\/London$/m, 'the environment wins');
   write(path.join(w.home, 'env'), 'export HAROLD_TZ="America/Denver"\n');
@@ -237,11 +237,11 @@ test('settings.env: committed, and read for HAROLD_* settings; the environment a
 
 test('settings.env: credential-like names are never read, and a key there is refused at commit', () => {
   const w = plainWorkspace();
-  write(path.join(w.ws, 'harold/settings.env'), 'HAROLD_TZ="UTC"\nSUPABASE_URL="https://x.supabase.co"\nHAROLD_API_KEY="x"\n');
+  write(path.join(w.ws, 'office/settings'), 'HAROLD_TZ="UTC"\nSUPABASE_URL="https://x.supabase.co"\nHAROLD_API_KEY="x"\n');
   const c = harold(w.ws, w.home, ['check']);
   assert.match(c.out, /settings\.env is committed, so only non-secret HAROLD_\* settings are read from it; ignored: SUPABASE_URL, HAROLD_API_KEY/);
   // Built at run time, so this file never trips a secret scan itself.
-  write(path.join(w.ws, 'harold/settings.env'), `HAROLD_TZ="UTC"\nSUPABASE_SERVICE_ROLE_KEY="${'sb_' + 'secret_'}abcdefghijklmnopqrstuvwxyz"\n`);
+  write(path.join(w.ws, 'office/settings'), `HAROLD_TZ="UTC"\nSUPABASE_SERVICE_ROLE_KEY="${'sb_' + 'secret_'}abcdefghijklmnopqrstuvwxyz"\n`);
   assert.match(harold(w.ws, w.home, ['check']).out, /looks like it holds a credential/);
   const close = harold(w.ws, w.home, ['close', '--final']);
   assert.match(close.out + close.err, /refusing to commit: possible secrets in harold\/settings\.env/);
@@ -249,13 +249,13 @@ test('settings.env: credential-like names are never read, and a key there is ref
 });
 
 test('the manifest never claims the operator\'s content, and every path it names exists in the starter', () => {
-  const man = read(path.join(SRC, 'harold/update-manifest.txt')).split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(Boolean);
+  const man = read(path.join(SRC, 'tools/update-manifest.txt')).split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(Boolean);
   const own = man.filter(l => !l.startsWith('!') && !l.startsWith('seed '));
   for (const p of own) {
     assert.ok(!/^(vault\/(?!templates\/)|memory\/|dashboard\/|raw\/|AGENTS\.md$|harold\/(fixes|blockers|alerts|events|facts|projects|crm-queue|trigger-log|settings|upstream)\b)/.test(p), `manifest claims content: ${p}`);
     assert.ok(fs.existsSync(path.join(SRC, p.replace(/\*.*$/, ''))), `manifest names a path the starter does not have: ${p}`);
   }
-  const rec = JSON.parse(read(path.join(SRC, 'harold/upstream.json')));
+  const rec = JSON.parse(read(path.join(SRC, 'tools/upstream.json')));
   assert.strictEqual(rec.ref, 'main');
   assert.strictEqual(rec.commit, null, 'the starter ships with no recorded update');
 });

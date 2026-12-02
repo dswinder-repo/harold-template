@@ -48,10 +48,10 @@ function workspace() {
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
   fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
-  fs.writeFileSync(path.join(ws, 'harold/projects.md'), PROJECTS);
+  fs.writeFileSync(path.join(ws, 'office/projects.md'), PROJECTS);
   fs.rmSync(path.join(ws, 'tasks'), { recursive: true, force: true });
   fs.mkdirSync(path.join(ws, 'tasks'));
-  fs.writeFileSync(path.join(ws, 'vault/people/Jane Doe.md'), '---\ntags: [person]\ntype: partner\nlabels: []\nwarmth: Warm\nstatus: active\nlast_updated: 2026-11-01\n---\n# Jane Doe\n\n## Timeline\n\n## Related\n');
+  fs.writeFileSync(path.join(ws, 'people/Jane Doe.md'), '---\ntags: [person]\ntype: partner\nlabels: []\nwarmth: Warm\nstatus: active\nlast_updated: 2026-11-01\n---\n# Jane Doe\n\n## Timeline\n\n## Related\n');
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -165,7 +165,7 @@ test('boot prints a Tasks section from the cards (counts, overdue and due-today 
 test('`harold where` answers only on a clear match: a name or alias as a whole phrase; otherwise it lists candidates and exits 3', () => {
   const w = workspace();
   const proj = n => `\n## ${n[0]}\n- folder: vault\n- type: workstream\n- aliases: ${n[1]}\n- keywords: ${n[2]}\n`;
-  fs.writeFileSync(path.join(w.ws, 'harold/projects.md'), '# Harold Project Map\n\n---\n' + [
+  fs.writeFileSync(path.join(w.ws, 'office/projects.md'), '# Harold Project Map\n\n---\n' + [
     ['Harold App', 'the hosted app', 'product'], ['Harold CRM (web app)', 'crm', 'web app, app'],
     ['Nestpoint Partnership', 'nestpoint', 'investment, memo, partnership'], ['Gun Chair', 'the chair game', 'gunship, game'],
     ['Friendly City Company', 'Friendly City, FCC', 'athens'],
@@ -190,7 +190,7 @@ test('the project is resolved as `harold where` does; a tie is refused and both 
   assert.match(run(w, ['where', 'the launch']).out, /^Alpha Launch/);
   assert.match(run(w, ['task', 'create', 'Launch task', '--project', 'the launch']).out, /created H-1/);
   assert.match(card(w, 'H-1').text, /^project: Alpha Launch$/m, 'the canonical name is stored');
-  fs.appendFileSync(path.join(w.ws, 'harold/projects.md'), '\n## Alpha Labs\n- folder: vault\n- status: active\n- type: workstream\n- aliases: alpha\n- keywords: lab\n');
+  fs.appendFileSync(path.join(w.ws, 'office/projects.md'), '\n## Alpha Labs\n- folder: vault\n- status: active\n- type: workstream\n- aliases: alpha\n- keywords: lab\n');
   const amb = run(w, ['task', 'create', 'Ambiguous', '--project', 'alpha']);
   assert.strictEqual(amb.code, 2, amb.all);
   assert.match(amb.err, /more than one fits equally.*Alpha (Launch|Labs); Alpha (Launch|Labs)/);

@@ -48,8 +48,8 @@ function workspace() {
 const json = r => { try { return JSON.parse(r.out); } catch (e) { throw new Error(`not JSON (exit ${r.code}): ${r.out.slice(0, 300)} ${r.err.slice(0, 300)}`); } };
 const claude = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: event, permission_mode: 'default', ...extra });
 const g = (w, ...a) => spawnSync('git', a, { cwd: w.ws, encoding: 'utf8' });
-function daily(w) { fs.writeFileSync(path.join(w.ws, `vault/daily/${w.today}-test.md`), `# ${w.today} test\n\nWhat changed: a test.\n`); }
-function dirty(w) { fs.appendFileSync(path.join(w.ws, 'harold/facts.md'), `\n- test fact ${Date.now()}\n`); }
+function daily(w) { fs.writeFileSync(path.join(w.ws, `daily/${w.today}-test.md`), `# ${w.today} test\n\nWhat changed: a test.\n`); }
+function dirty(w) { fs.appendFileSync(path.join(w.ws, 'office/facts.md'), `\n- test fact ${Date.now()}\n`); }
 const closeAs = (w, id, active = false) => run(w, ['close', '--via=claude'], claude('Stop', id, { stop_hook_active: active }));
 const note = (fm, title = 'Test synthesis') => `---\n${fm}type: intel\n---\n# ${title}\n\nBody.\n`;
 function bootFiled(w, id) { run(w, ['boot', '--via=claude'], claude('SessionStart', id, { source: 'startup' })); daily(w); }
@@ -63,7 +63,7 @@ test('boot fits under the 9,000-character hook budget on the example workspace, 
   for (const must of [/# HAROLD BOOTED/, /Core files: all \d+ verified readable/, /Playbooks: all \d+ verified readable/, /Always on, every operator message/, /## Scheduled work/, /harold close warns until every due item is recorded/, /## Exit condition: filing/])
     assert.match(hook.out, must);
   assert.doesNotMatch(hook.out, /CONTEXT GATE|Session file/);
-  assert.ok(!fs.readdirSync(path.join(w.ws, 'harold/.sessions')).some(f => /\.context-\d+\.md$/.test(f)), 'no context parts are written');
+  assert.ok(!fs.readdirSync(path.join(w.ws, 'office/logs/.sessions')).some(f => /\.context-\d+\.md$/.test(f)), 'no context parts are written');
   const term = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'sz-2' });
   assert.ok(term.out.length < 9000, `terminal boot is ${term.out.length} characters`);
   assert.doesNotMatch(term.out, /CONTEXT GATE/);
@@ -90,8 +90,8 @@ test('over budget, boot cuts its lowest-priority sections to a pointer line, nev
 
 test('maintenance warnings fold into one line in boot; check lists them; safety warnings stay in full', () => {
   const w = workspace();
-  fs.appendFileSync(path.join(w.ws, 'dashboard/processes.md'), 'z'.repeat(16000));
-  fs.appendFileSync(path.join(w.ws, 'harold/settings.env'), '\nSUPABASE_SERVICE_ROLE_KEY="sb_secret_abcdefghijklmnop"\n');
+  fs.appendFileSync(path.join(w.ws, 'playbooks/README.md'), 'z'.repeat(16000));
+  fs.appendFileSync(path.join(w.ws, 'office/settings'), '\nSUPABASE_SERVICE_ROLE_KEY="sb_secret_abcdefghijklmnop"\n');
   const b = run(w, ['boot']);
   assert.match(b.out, /\d+ maintenance warnings?, listed in full by: .*bin\/harold check/);
   assert.doesNotMatch(b.out, /over its \d+k budget/, 'the size budget is in check, not boot');
@@ -102,7 +102,7 @@ test('maintenance warnings fold into one line in boot; check lists them; safety 
 
 test('boot still refuses on a playbook missing from the index, exactly as before', () => {
   const w = workspace();
-  const readme = fs.readFileSync(path.join(w.ws, 'playbook/README.md'), 'utf8');
+  const readme = fs.readFileSync(path.join(w.ws, 'playbooks/README.md'), 'utf8');
   const listed = (readme.match(/^\|\s*`([a-z0-9\/-]+\.md)`/m) || [])[1];
   assert.ok(listed, 'the index lists a playbook');
   fs.rmSync(path.join(w.ws, 'playbook', listed));
@@ -138,25 +138,25 @@ test('close pulls first: a daily note the connector pushed to origin during the 
   const w = withRemote();
   run(w, ['boot', '--via=claude'], claude('SessionStart', 'pull-1', { source: 'startup' }));
   dirty(w);
-  assert.strictEqual(w.remoteWrite(`vault/daily/${w.today}-from-connector.md`, `# ${w.today}\n\nFiled by harold_capture.\n`).status, 0);
+  assert.strictEqual(w.remoteWrite(`daily/${w.today}-from-connector.md`, `# ${w.today}\n\nFiled by harold_capture.\n`).status, 0);
   const r = run(w, ['close'], undefined, { HAROLD_SESSION_ID: 'pull-1' });
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out, /pulled 1 file\(s\) from origin\/main before checking/);
-  assert.doesNotMatch(r.out, /no vault\/daily note/, r.out);
+  assert.doesNotMatch(r.out, /no daily note/, r.out);
   assert.match(r.out, /git: pushed \d+ commit/);
-  assert.ok(fs.existsSync(path.join(w.ws, `vault/daily/${w.today}-from-connector.md`)));
+  assert.ok(fs.existsSync(path.join(w.ws, `daily/${w.today}-from-connector.md`)));
 });
 
 test('close pulls first, but never into a conflict: when origin changed a file this session also changed, the pull waits for the save', () => {
   const w = withRemote();
   run(w, ['boot', '--via=claude'], claude('SessionStart', 'pull-2', { source: 'startup' }));
   daily(w); dirty(w);
-  assert.strictEqual(w.remoteWrite('harold/facts.md', '- a fact the connector added\n', 'prepend').status, 0);
+  assert.strictEqual(w.remoteWrite('office/facts.md', '- a fact the connector added\n', 'prepend').status, 0);
   const r = run(w, ['close'], undefined, { HAROLD_SESSION_ID: 'pull-2' });
   assert.strictEqual(r.code, 0, r.out + r.err);
-  assert.match(r.out, /pull waits for the save: origin also changed harold\/facts\.md/);
+  assert.match(r.out, /pull waits for the save: origin also changed office\/facts\.md/);
   assert.match(r.out, /git: pushed \d+ commit/, 'the save replays onto origin');
-  const facts = fs.readFileSync(path.join(w.ws, 'harold/facts.md'), 'utf8');
+  const facts = fs.readFileSync(path.join(w.ws, 'office/facts.md'), 'utf8');
   assert.match(facts, /a fact the connector added/);
   assert.match(facts, /test fact/);
   assert.doesNotMatch(facts, /^<{7}/m);
@@ -181,6 +181,6 @@ test('close pulls first and still blocks unfiled work: a knowledge change with n
   assert.strictEqual(w.remoteWrite('notes-from-elsewhere.txt', 'x\n').status, 0);
   const r = json(closeAs(w, 'pull-4'));
   assert.ok(r.systemMessage, 'close warns');
-  assert.match(r.systemMessage, /no vault\/daily note/);
+  assert.match(r.systemMessage, /no daily note/);
   assert.ok(fs.existsSync(path.join(w.ws, 'notes-from-elsewhere.txt')), 'origin was pulled before the check');
 });

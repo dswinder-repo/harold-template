@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Tests for the housekeeping gate and job in bin/harold (`housekeeping start | finish | status`), and for
- * what sessions do with the one housekeeping trigger (the clean-up audit, the 1st and the 15th; the weekly scan and month-end review were retired 25 Nov) when harold/housekeeping.json says "cloud": true.
+ * what sessions do with the one housekeeping trigger (the clean-up audit, the 1st and the 15th; the weekly scan and month-end review were retired 25 Nov) when tools/jobs/housekeeping.json says "cloud": true.
  *
  *   node --test tests/housekeeping.test.js
  *
@@ -35,7 +35,7 @@ function workspace({ cloud = true } = {}) {
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
   fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/harold\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\/harold\/briefs\/housekeeping-notes\.md$/.test(s) });
-  const cfg = path.join(ws, 'harold/housekeeping.json');
+  const cfg = path.join(ws, 'tools/jobs/housekeeping.json');
   fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), cloud }, null, 2));
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
@@ -68,7 +68,7 @@ function dueMap(w, env) {
   return m;
 }
 const dueJobs = (w, env) => Object.entries(dueMap(w, env)).filter(([, v]) => v).map(([k]) => k);
-function clearJob(w) { for (const f of ['harold/.housekeeping-job.json', 'harold/.housekeeping-context.md']) fs.rmSync(path.join(w.ws, f), { force: true }); }
+function clearJob(w) { for (const f of ['office/logs/.housekeeping-job.json', 'office/logs/.housekeeping-context.md']) fs.rmSync(path.join(w.ws, f), { force: true }); }
 
 const w = workspace();
 
@@ -79,11 +79,11 @@ test('cloud off (the shipped default): start is not due', () => {
   assert.match(r.out, /^NOT DUE: cloud housekeeping is off/);
   assert.strictEqual(r.out.trim().split('\n').length, 1);
   assert.match(r.gh, /due=false/);
-  assert.ok(!fs.existsSync(path.join(off.ws, 'harold/.housekeeping-context.md')), 'nothing expensive ran');
+  assert.ok(!fs.existsSync(path.join(off.ws, 'office/logs/.housekeeping-context.md')), 'nothing expensive ran');
   const chk = JSON.parse(harold(off, ['check', '--json'], { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-10-01T09:00:00' }).out);
   assert.strictEqual(chk.triggers, undefined, 'boot and check no longer list scheduled work');
   // the shipped file really is off
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(SRC, 'harold/housekeeping.json'), 'utf8')).cloud, false);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(SRC, 'tools/jobs/housekeeping.json'), 'utf8')).cloud, false);
 });
 
 test('cloud on: boot and check say nothing about the audit (the cloud job runs it on its own schedule)', () => {
@@ -114,7 +114,7 @@ test('start: the audit runs once on its day; a second start keeps it; a job with
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out, /^START full-audit \(FULL AUDIT\) 2026-10-15/);
   assert.match(r.gh, /due=true/); assert.match(r.gh, /job=full-audit/);
-  const ctx = fs.readFileSync(path.join(w.ws, 'harold/.housekeeping-context.md'), 'utf8');
+  const ctx = fs.readFileSync(path.join(w.ws, 'office/logs/.housekeeping-context.md'), 'utf8');
   assert.ok(ctx.length > 1000);
   const again = harold(w, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-10-15T01:05:00' });
   assert.match(again.out, /^START \(already started .*\) — job: full-audit/);
@@ -150,14 +150,14 @@ test('finish: refuses until the daily note is written, then commits everything e
   const early = harold(x, ['housekeeping', 'finish'], env);
   assert.strictEqual(early.code, 2);
   assert.match(early.out, /no daily note/);
-  fs.appendFileSync(path.join(x.ws, 'harold/facts.md'), '\n- Audit checked a fact.\n');
+  fs.appendFileSync(path.join(x.ws, 'office/facts.md'), '\n- Audit checked a fact.\n');
   harold(x, ['file', 'daily', 'full-audit', 'Checked alerts, events, names.'], env);
   const ok = harold(x, ['housekeeping', 'finish'], env);
   assert.strictEqual(ok.code, 0, ok.out + ok.err);
   assert.match(ok.out, /^FINISH ok: full-audit 2026-10-01, \d+ file\(s\) committed locally/);
   const files = x.git('show', '--name-only', '--format=%s', 'HEAD').stdout;
   assert.match(files, /^chore\(housekeeping\): full-audit 2026-10-01/);
-  assert.match(files, /harold\/facts\.md/); assert.match(files, /vault\/daily\/2026-10-01-full-audit\.md/);
+  assert.match(files, /office\/facts\.md/); assert.match(files, /daily\/2026-10-01-full-audit\.md/);
   assert.doesNotMatch(files, /housekeeping-job|housekeeping-context/);
   assert.match(harold(x, ['housekeeping', 'finish'], env).out, /already saved/);
 });
@@ -166,14 +166,14 @@ test('finish --anyway saves an unfinished job, notes it for the brief, and does 
   const x = workspace();
   const env = { HAROLD_TZ: 'Asia/Tokyo', HAROLD_NOW: '2026-11-01T03:00:00' };
   assert.match(harold(x, ['housekeeping', 'start'], env).out, /^START full-audit/);
-  fs.writeFileSync(path.join(x.ws, 'vault/intel/half-done.md'), '---\ntags: [intel]\n---\n\npartial work\n');
+  fs.writeFileSync(path.join(x.ws, 'research/half-done.md'), '---\ntags: [intel]\n---\n\npartial work\n');
   const r = harold(x, ['housekeeping', 'finish', '--anyway'], env);
   assert.strictEqual(r.code, 1, r.out + r.err);
   assert.match(r.out, /^FINISH saved UNFINISHED: full-audit 2026-11-01/);
-  const notes = fs.readFileSync(path.join(x.ws, 'harold/briefs/housekeeping-notes.md'), 'utf8');
+  const notes = fs.readFileSync(path.join(x.ws, 'office/briefs/housekeeping-notes.md'), 'utf8');
   assert.match(notes, /## New\n\n- 2026-11-01 full-audit: the unattended job ended unfinished/);
-  assert.match(x.git('show', '--name-only', 'HEAD').stdout, /vault\/intel\/half-done\.md/);
-  fs.rmSync(path.join(x.ws, 'harold/.housekeeping-job.json'));
+  assert.match(x.git('show', '--name-only', 'HEAD').stdout, /research\/half-done\.md/);
+  fs.rmSync(path.join(x.ws, 'office/logs/.housekeeping-job.json'));
   assert.match(harold(x, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-11-01T06:00:00' }).out, /^NOT DUE: .*full-audit: already done today/);
   // boot points at the waiting note
   assert.match(harold(x, ['boot'], { ...env, HAROLD_SESSION_ID: 'notes-check' }).out, /Housekeeping notes: 1 new/);
@@ -198,7 +198,7 @@ test('close inside a cloud job checks the job, not session filing, and saves it 
   for (let i = 0; i < 2; i++) assert.match(hook({ session_id: 'hk', hook_event_name: 'Stop', stop_hook_active: i > 0 }).stdout, /"decision":"block"/);
   const last = hook({ session_id: 'hk', hook_event_name: 'Stop', stop_hook_active: true });
   assert.match(last.stdout, /systemMessage.*ended unfinished after 3 close checks/);
-  assert.match(fs.readFileSync(path.join(y.ws, 'harold/briefs/housekeeping-notes.md'), 'utf8'), /full-audit: the unattended job ended unfinished/);
+  assert.match(fs.readFileSync(path.join(y.ws, 'office/briefs/housekeeping-notes.md'), 'utf8'), /full-audit: the unattended job ended unfinished/);
 });
 
 test('a scheduled job on a machine that is not a cloud runner: close runs in job mode while the job runs (review X-04)', () => {
@@ -210,7 +210,7 @@ test('a scheduled job on a machine that is not a cloud runner: close runs in job
   assert.strictEqual(blocked.code, 2, blocked.out + blocked.err);
   assert.match(blocked.err, /HAROLD CLOSE \(scheduled brief job 2026-10-05\): not finished/);
   assert.doesNotMatch(blocked.err, /knowledge file\(s\) changed/, 'job mode, not session filing');
-  fs.writeFileSync(path.join(x.ws, 'harold/briefs/2026-10-05.md'), '---\ndate: 2026-10-05\n---\n\n# Brief\n\n' + 'A line of the brief.\n'.repeat(120));
+  fs.writeFileSync(path.join(x.ws, 'office/briefs/2026-10-05.md'), '---\ndate: 2026-10-05\n---\n\n# Brief\n\n' + 'A line of the brief.\n'.repeat(120));
   assert.match(harold(x, ['brief', 'finish'], env).out, /^FINISH ok/);
   const ok = harold(x, ['close'], env);
   assert.strictEqual(ok.code, 0, ok.out + ok.err);
@@ -237,12 +237,12 @@ test('size budgets: a startup file over budget is a warning; housekeeping.json c
   const x = workspace();
   const env = { HAROLD_TZ: 'UTC', HAROLD_NOW: '2026-10-01T09:00:00' };
   assert.ok(!JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => /over its/.test(m)), 'the starter is under budget');
-  // The operating manual (dashboard/processes.md in the starter's layout) has a 15k budget.
-  const mem = 'dashboard/processes.md';
+  // The operating manual (playbooks/README.md in the starter's layout) has a 15k budget.
+  const mem = 'playbooks/README.md';
   fs.appendFileSync(path.join(x.ws, mem), '\n' + 'x'.repeat(16000) + '\n');
   assert.ok(JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => m.startsWith(mem) && / is \d+k chars, over its 15k budget/.test(m)));
-  const cfg = path.join(x.ws, 'harold/housekeeping.json');
-  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), size_budgets: { 'dashboard/processes.md': 30000 } }));
+  const cfg = path.join(x.ws, 'tools/jobs/housekeeping.json');
+  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), size_budgets: { 'playbooks/README.md': 30000 } }));
   assert.ok(!JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => /over its/.test(m)));
 });
 
@@ -257,7 +257,7 @@ test('size budgets: AGENTS.md over its budget warns to move detail into its owni
   assert.match(over[0], /over its \d+k budget: move detail into the playbook or file that owns it/);
   assert.doesNotMatch(over[0], /archive file/, 'AGENTS.md is all rules: never archived');
   // The setting wins over housekeeping.json, and a bad value falls back to the budget without it.
-  const cfg = path.join(x.ws, 'harold/housekeeping.json');
+  const cfg = path.join(x.ws, 'tools/jobs/housekeeping.json');
   fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), size_budgets: { 'AGENTS.md': 1000 } }));
   assert.deepStrictEqual(warns({ HAROLD_AGENTS_BUDGET: String(size + 1000) }), []);
   assert.strictEqual(warns({ HAROLD_AGENTS_BUDGET: 'lots' }).length, 1, 'an unreadable setting is ignored');
