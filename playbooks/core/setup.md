@@ -58,7 +58,7 @@ Run `bin/harold check`. It should end with `RESULT: PASS` and no warning about t
 
 ## Step 6: The First Projects and People
 
-Ask the operator which one to three projects they are working on now, and who the key people are. File each through `playbooks/core/project-intake.md` and `playbooks/core/contacts.md`, and delete the `Example Project` entry and folder once a real project exists. Skip anything they do not want to give yet; Harold learns the rest as they work.
+Ask the operator which one to three projects they are working on now, and who the key people are. File each through `playbooks/core/project-intake.md` and `playbooks/core/contacts.md`, and delete the `Example Project` entry and folder once a real project exists. A project with a parent organisation lives at `projects/<Organization>/<Project Name>/`; one without lives at `projects/<Project Name>/`. Skip anything they do not want to give yet; Harold learns the rest as they work.
 
 ## Step 7: Start the First Session
 
@@ -72,6 +72,6 @@ Run `bin/harold close` once: it commits and pushes the setup to the operator's p
 - [ ] Git name and email set
 - [ ] `HAROLD_TZ` and the operator's name written to `office/settings`
 - [ ] The operator's tool wired, with its one-time step done
-- [ ] `bin/harold check` ends in `RESULT: PASS`
+- [ ] `bin/harold check` ends in `RESULT: PASS` with no warning about the time zone or `origin`
 - [ ] First projects and people filed, example removed
 - [ ] First close pushed

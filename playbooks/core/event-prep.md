@@ -89,8 +89,8 @@ The Chief of Staff's start-up reads the calendar and the task list and alerts on
 
 ### CONTENT ANGLES TO WATCH
 
-1. **Africa Business Operations:** [what to look for]
-2. **US-Africa Trade:** [what to look for]
+1. **Industry Operations:** [what to look for]
+2. **Regional Trade:** [what to look for]
 3. **Contrarian takes:** [what conventional wisdom to test]
 
 ### DAILY RHYTHM

@@ -183,3 +183,11 @@ test('close pulls first and still blocks unfiled work: a knowledge change with n
   assert.match(r.systemMessage, /no daily note/);
   assert.ok(fs.existsSync(path.join(w.ws, 'notes-from-elsewhere.txt')), 'origin was pulled before the check');
 });
+
+test('boot names the operator when HAROLD_OPERATOR is set, and prints nothing when it is not', () => {
+  const w = workspace();
+  const on = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'op-1', HAROLD_OPERATOR: 'Pat Example' });
+  assert.match(on.out, /^Operator: Pat Example$/m);
+  const off = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'op-2', HAROLD_OPERATOR: '' });
+  assert.doesNotMatch(off.out, /^Operator:/m);
+});

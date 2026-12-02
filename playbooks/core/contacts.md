@@ -26,12 +26,12 @@ Before writing a new card, check the spelling (ask the operator or search the we
 
 ## Step 2: Classify a New Contact
 
-**Type** (exactly one; types set 22 Sep 2026, D-46):
+**Type** (exactly one):
 
 | Type | Indicators |
 |------|------------|
 | **Investor** | VC firm, PE firm, angel, family office, fund, anyone whose role is deploying capital |
-| **Partner** | Chamber of commerce, economic development or trade office, embassy commercial section, government partner, program collaborator, co-delivery relationship, channel. Ecosystem relationships live here, with an `ecosystem` label when the relationship is ecosystem rather than commercial |
+| **Partner** | Chamber of commerce, regional development or trade office, embassy commercial section, government partner, program collaborator, co-delivery relationship, channel. Ecosystem relationships live here, with an `ecosystem` label when the relationship is ecosystem rather than commercial |
 | **Founder** | Runs or is starting a company, whatever else they also are |
 | **Team** | A team member or other internal person: an employee, contractor or regional director of one of the operator's organizations |
 | **Other** | Business contact, advisor, introducer, prospect: fits none of the above |
@@ -49,6 +49,8 @@ Labels are any number of extra tags (`ecosystem`, `government`, `board`), never 
 ## Step 3: Write the Card
 
 Edit the card files directly, in the formats of `playbooks/record-formats/person.md` and `company.md`. One card per person.
+
+`bin/harold file crm '<json>'` can do the frontmatter and Timeline part. The JSON has `contact` (a card name), `action`, an optional `kind` (`person` or `company`) and a `payload` of keys per action; keys not listed here are silently ignored. `log_interaction`: `subject` (required), `type` (`call`, `email`, `meeting`, `note`, `linkedin`, `other`) and `occurred_at` (YYYY-MM-DD); it adds a Timeline line and sets `last_contact`. `upsert_contact`: `warmth`, `status`, `priority`, `email`, `phone`, `location`, `website`, `role`, `region`, `stage`, `investor_type`, `last_contact`, `next_followup`, `category` (or `type`), `org` (or `company`) and `labels`; it creates the card when missing, and `notes` is used only for a new card, so edit Where Things Stand by hand. `projects` and `summary` are not accepted: edit those on the card. `crm_task`: `title` (with `action` `create`, the default), or `action` `start`, `done`, `cancel`, `reopen` or `update` with `task_id`, plus `description`, `priority`, `due_date`, `project`.
 
 **A new contact:** `people/<Full Name>.md` with type, labels, company link, role, location, email, phone, website, warmth (per Step 2), priority, status and stage only if something is in motion; Where Things Stand with how they were met and what was discussed, with `[[wiki-links]]` to their company card (create it where the company matters) and to the introducer. Then the cascade for the type:
 
@@ -73,9 +75,9 @@ Edit the card files directly, in the formats of `playbooks/record-formats/person
 
 ## Example Flows
 
-- **"Had a good call with Sarah Chen from Founders Fund today. She's interested in our Africa angle."** New name, VC firm: an investor. Write her card (warmth Warm, Where Things Stand: the call and her interest), a company card for Founders Fund if missing, the investor tracker row, and a "Follow up: Sarah Chen (Founders Fund)" task. Confirm in one line.
-- **"Got a reply from David Kim at the Seattle trade office."** A partner with an `ecosystem` label. Update or write his card, update the partner tracker, and set a stage only if the operator is actually working something with him.
-- **"Met Tom at the conference. He runs some kind of consulting firm that does Africa work."** Ambiguous: ask "Is Tom a potential partner, or a general contact to track?"
+- **"Had a good call with Sarah Chen from Northwind Capital today. She's interested in our expansion plans."** New name, VC firm: an investor. Write her card (warmth Warm, Where Things Stand: the call and her interest), a company card for Northwind Capital if missing, the investor tracker row, and a "Follow up: Sarah Chen (Northwind Capital)" task. Confirm in one line.
+- **"Got a reply from David Kim at the Seattle trade office."** A partner with an `ecosystem` label. Update or write the card, update the partner tracker, and set a stage only if the operator is actually working something with him.
+- **"Met Tom at the conference. He runs some kind of consulting firm that does industrial work."** Ambiguous: ask "Is Tom a potential partner, or a general contact to track?"
 
 **If data is missing:** file what is known and leave unknown fields blank; never guess a type, warmth or priority.
 

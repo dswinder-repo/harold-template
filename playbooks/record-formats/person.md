@@ -8,7 +8,7 @@ location:
 email:
 phone:
 website:
-region:         # e.g. East Coast, West Africa
+region:         # e.g. East Coast, Pacific Northwest
 investor_type:  # for investors: VC | PE | Family Office | Strategic | Other
 priority:       # high | medium | low
 warmth:        # Hot | Warm | Lukewarm | Cold, tracked for going cold; blank = not tracked. Team and other internal people: always blank
@@ -61,10 +61,10 @@ Example:
 
 # Jane Doe
 
-**Partner** at [[Acme Ventures]] · Nairobi · Met through [[Sam Lee]], Oct 2026
+**Partner** at [[Acme Ventures]] · Denver · Met through [[Sam Lee]], Oct 2026
 
 ## Who They Are
-Leads Acme's East Africa seed investments, mainly fintech and logistics. Prefers short written updates to calls.
+Leads Acme's regional seed investments, mainly fintech and logistics. Prefers short written updates to calls.
 
 ## Where Things Stand
 Reviewing the deck; promised a reply after Acme's partner meeting on 12 Dec. Next: The operator checks in on 15 Dec.

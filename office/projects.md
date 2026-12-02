@@ -15,7 +15,7 @@
 ## Example Project
 - folder: projects/Example Project
 - type: workstream
-- aliases: example, the sample project
+- aliases: the sample project
 - keywords: sample, demo, getting started
 - routes: plans → planning docs; research → background research; meetings → meeting notes
 - card: projects/Example Project/Example Project.md

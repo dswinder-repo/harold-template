@@ -39,9 +39,7 @@ Before creating anything, Harold MUST check whether the project already exists:
 | Type | Indicators |
 |------|------------|
 | **organisation** | A business of the operator's with its own folder, inside which projects nest (a company, a client account, a personal-projects umbrella). Whether they hold a role or owns it, and any client relationship, is stated in the entry's notes. |
-| **venture** | Something the operator owns and is building to earn (a product, an agency, a side business) |
-| **workstream** | A body of work inside an engagement or a career/revenue lane (a sub-project of a client engagement, a revenue lane) |
-| **personal** | Side project, experiment, family, no revenue intent |
+| **workstream** | Any project that is not an organisation or a tool: a body of work inside an engagement, a revenue lane, or something the operator owns and is building (a product, a side business, an experiment) |
 | **tool** | Software Harold or the operator runs (a script collection, a test harness) |
 
 **If unclear between organisation and workstream:** Default to **workstream** until it has its own business, team or counterparty.
@@ -50,7 +48,7 @@ Before creating anything, Harold MUST check whether the project already exists:
 
 ### Parent
 - If the project is inside an existing engagement (a sub-project of an organization, a lane under a revenue workstream), the folder goes **under the parent folder** and the map entry names the parent in `notes`.
-- Otherwise it goes under the organization it belongs to: `projects/<Organization>/<Project Name>/` (a company, a client or "Personal"). A new organization gets its own folder under `projects/` and a map entry of type `organisation`; the map's `type` is `organisation`, `workstream` or `tool`. Every project is kept to itself.
+- Otherwise, a project with a parent organisation (a company, a client or "Personal") lives at `projects/<Organization>/<Project Name>/`; a project with none lives at `projects/<Project Name>/`. A new organisation gets its own folder under `projects/` and a map entry of type `organisation`; the map's `type` is `organisation`, `workstream` or `tool` (a venture, personal project or experiment is a `workstream`). Every project is kept to itself.
 
 ### Status
 A new entry has no `status:` line. Whether a project is active is derived, not set: `bin/harold pulse` counts it active while its page names a manager (`manager:`) or it has activity within `HAROLD_PULSE_DAYS`, and quiet otherwise. On hold or "later" needs no entry change: with no work and no manager it goes quiet on its own. Only two statuses are written by hand:
@@ -60,7 +58,7 @@ A new entry has no `status:` line. Whether a project is active is derived, not s
 ## Automatic Actions — FULL CASCADE
 
 0. **Harold holds the management; a product holds its own repository**. The project's page, decisions, plans, tasks and notes live in Harold. Everything belonging to a product (code, design files, logos, assets, product docs) lives in the product's own repository, laid out the way a product team would lay one out, with its own hosting project if it needs hosting; never a branch or folder inside another project's repository or hosting project. A new repository is proposed to the operator only when the work becomes a product that will be shipped or published on its own (a website, an app, a game, a tool); scripts, analysis and one-off files made for the project stay in Harold. Sessions that cannot create repositories ask the operator to create the empty repository, then attach it.
-1. **Create the folder** at the resolved path. If the parent uses numbered subfolders (`00_strategy`, `03_pipeline`), mirror the ones that will be needed now; do not scaffold empties. Projects live under their organization, `projects/<Organization>/<Project Name>/`, named the way a person names a folder (capitals and spaces). The folder holds the project's page and only the kind folders it needs (`plans/`, `research/`, `meetings/`, `archive/`, and `design/` or `assets/` only for a project with no product repository); no README and nothing loose.
+1. **Create the folder** at the resolved path. If the parent uses numbered subfolders (`00_strategy`, `03_pipeline`), mirror the ones that will be needed now; do not scaffold empties. A project with a parent organisation lives at `projects/<Organization>/<Project Name>/`, one without at `projects/<Project Name>/`, named the way a person names a folder (capitals and spaces). The folder holds the project's page and only the kind folders it needs (`plans/`, `research/`, `meetings/`, `archive/`, and `design/` or `assets/` only for a project with no product repository); no README and nothing loose.
 
 2. **Add the map entry** to `office/projects.md` — one `## Name` heading with every field the file header defines: `folder`, `type`, `aliases` (what the operator actually said, then `— ALIASES: TODO` for the rest), `keywords` (names, orgs, products, places that will signal this project in conversation), `routes` (subfolder → purpose), `people` (wiki-links), `card`, `next_step` (the one thing that moves it forward, in one line; `bin/harold pulse` shows it next to an active project's last activity and flags its absence as a gap), `competitors` (optional, read by the analyst playbook), `notes` (parent, isolation rule, binding learnings). Verify with `bin/harold where "<name>"` that it resolves.
 
@@ -86,7 +84,7 @@ A new entry has no `status:` line. Whether a project is active is derived, not s
 
 ```
 Name: [What the operator calls it — this becomes the first alias]
-Type: [organisation/venture/workstream/personal/tool]
+Type: [organisation/workstream/tool]
 Parent: [existing project or none]
 Folder: [path]
 Status: [active/paused/archived]
@@ -104,21 +102,21 @@ Date: [today, from bin/harold boot, never inferred]
 ## Example Flows
 
 ### Example 1: New client
-**The operator says:** "A logistics company in Mombasa wants a two-page proposal on AI for their customs paperwork. Can you draft it?"
+**The operator says:** "A logistics company in Springfield wants a two-page proposal on AI for their shipping paperwork. Can you draft it?"
 
 **Harold does:**
-1. `bin/harold where "Mombasa logistics"` → no match. New project.
+1. `bin/harold where "Springfield logistics"` → no match. New project.
 2. Type: workstream (they want a proposal; no business of its own yet). Parent: check for an existing consulting lane in the project map; if there is one, the folder goes inside it.
 3. Map entry, project page, cross-link to any named person (the contacts playbook fires for them).
 4. Drafts the proposal into the new folder, in this turn.
 5. Confirms in one line where it was filed. Proposal draft below.
 
 ### Example 2: Alias for an existing project
-**The operator says:** "How's the data center thing looking?"
+**The operator says:** "How's the warehouse thing looking?"
 
 **Harold does:**
-1. `bin/harold where "data center thing"` → a clear match on an existing project.
-2. Adds "the data center thing" to that entry's `aliases`. Answers the question from the folder and page. Says nothing about intake.
+1. `bin/harold where "warehouse thing"` → a clear match on an existing project.
+2. Adds "the warehouse thing" to that entry's `aliases`. Answers the question from the folder and page. Says nothing about intake.
 
 ### Example 3: Engagement ends
 **The operator says:** "I'm wrapping up with that client at the end of the month."
