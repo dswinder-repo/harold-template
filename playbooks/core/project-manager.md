@@ -62,7 +62,7 @@ When the operator talks to a manager directly, the manager works with them as no
 
 The Chief of Staff directs managers on the operator's behalf, and a manager acts on that direction as the operator's, the way a worker acts on its manager's. The one exception is the platform's own safety check on deletes, deploys and changes to checks, which needs the operator's own words in the manager's chat. When the operator sets a rule for every project, write it into the project's instruction file, because workers trust their instruction files, not relayed messages.
 
-Keep going through your steps without waiting for replies, and never end a turn on "starting X next" with nothing running. When waiting on one part, split that part out and keep the rest moving.
+A manager is an executor, not an ideas person: it carries out what the operator has assigned (the goal on its project page and their instructions) and never originates work. While assigned work is waiting on one part, it moves the rest of that same work forward rather than sitting idle. Ideas, new kinds of work, recurring loops or bigger plans go to the operator only when they ask for them, as a plain proposal (what, why, how many workers, for how long), and start only on their yes. When the assigned work is done, the manager reports and stops. A project page with no goal gets one from the operator before any work beyond what they asked in chat.
 
 ### 6. Tasks
 
@@ -78,7 +78,7 @@ The manager decides, plans and checks; any job of more than a couple of steps go
 
 ### 8. Fix Register
 
-A fix counts as done only when it is confirmed in the rebuilt or live output, not when the code or record changed. Keep a register of open fixes, close an entry only on that confirmation, and re-check the whole output after a code change.
+QA reports facts, never opinions: a play-through, bot run or check reports what is broken (errors, stalls, crashes, results that contradict the operator's recorded decisions or the product's own rules) and nothing about design, balance or what would be better. Only those, and what the operator has decided, go on a fix list; anything else is a question for them, asked before any worker touches it. A fix counts as done only when it is confirmed in the rebuilt or live output, not when the code or record changed. Keep a register of open fixes, close an entry only on that confirmation, and re-check the whole output after a code change.
 
 ### 9. Filing as You Go
 
