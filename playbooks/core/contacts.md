@@ -1,6 +1,6 @@
 # Playbook: Contacts
 
-**Purpose:** File every new or changed contact, and every interaction with one, on the person and company cards, with tasks and the downstream playbooks, after a duplicate check. There is no separate CRM database: the cards are the contact records.
+**Purpose:** File every new or changed contact, and every interaction with one, on the person and company cards, with tasks and the downstream playbooks, after a duplicate check. There is no separate CRM database: the cards are the contact records, unless the operator already uses a CRM (see below).
 **Trigger:** A new name with business significance appears ("met [name]", "add [name] to my contacts"); any interaction with a contact (a meeting, call, email or message); any correction to a contact's details.
 
 This playbook runs on its own: The operator never has to say "add this contact". Contacts cover their whole working life, not one employer's. Every contact, team included, is filed together with its company card, every time.
@@ -12,6 +12,8 @@ Names with business significance: names met in meetings, calls, emails or intros
 **Not fired by:** casual mentions ("my friend John"), historical references with no current relevance.
 
 ## Step 1: Find the Card First
+
+**If contacts live in the operator's own CRM** (`HAROLD_CONTACTS` in `office/settings`), it keeps their details and deals: create and update the contact there through the harness's connector, and keep the person and company card for context, linking to the CRM record. Tasks follow `HAROLD_TASKS` the same way (`playbooks/record-formats/task.md`). Do the duplicate check below in the CRM as well as on the cards.
 
 Before anything else, check whether the contact exists:
 1. `bin/harold search "<name>"` (catches `people/`, `companies/`, meeting notes and spelling variants). This is the main check.

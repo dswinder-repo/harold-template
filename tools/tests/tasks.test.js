@@ -327,3 +327,13 @@ test('close reports a duplicate it cannot attribute instead of renaming anything
   assert.match(fs.readFileSync(path.join(w.ws, 'tasks/One.md'), 'utf8'), /^id: H-4$/m);
   assert.match(fs.readFileSync(path.join(w.ws, 'tasks/Two.md'), 'utf8'), /^id: H-4$/m);
 });
+
+test('task create warns, without failing, when tasks live in the operator\'s own task manager', () => {
+  const w = workspace();
+  const r = run(w, ['task', 'create', 'Send the deck'], { HAROLD_TASKS: 'Asana' });
+  assert.strictEqual(r.code, 0);
+  assert.match(r.err, /warning: HAROLD_TASKS says tasks live in Asana/);
+  assert.match(r.out, /created H-1 /);
+  const q = run(w, ['task', 'create', 'Another'], { HAROLD_TASKS: 'harold' });
+  assert.doesNotMatch(q.err, /warning/);
+});

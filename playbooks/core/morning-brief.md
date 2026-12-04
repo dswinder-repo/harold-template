@@ -81,7 +81,7 @@ Everything below is the live procedure, used when there is no draft.
 
    1. **Build today's relevance set from their live work, before reading any news.** There is no standing list of regions, policies or topics: a topic matters only because something live makes it matter. Collect the organizations, people, places, markets and policies named by:
       - **Active projects:** every project `bin/harold pulse` lists as active (active is derived: a manager named on its page or recent activity), with its `keywords`, `people`, `competitors` and `next_step` from `office/projects.md`.
-      - **Tasks:** open task cards (`bin/harold task list`: overdue, due this week, in progress, high priority).
+      - **Tasks:** open task cards (`bin/harold task list`: overdue, due this week, in progress, high priority); if tasks live in the operator's own task manager (`HAROLD_TASKS`), read them there through the harness's connector instead.
       - **Calendar:** today's and this week's meetings (attendees, their organizations, locations) and any travel.
       - **Alerts and blockers:** `bin/harold alerts` and the open Blocker tasks (`bin/harold task list`, titles starting "Blocker:").
       - **People:** contacts touched in the last 14 days (daily notes, `last_contact` on cards) and pipeline entries in play.

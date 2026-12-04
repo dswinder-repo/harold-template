@@ -3,6 +3,7 @@ tags: [company]
 type:        # vc | angel | pe | family-office | partner | accelerator | customer | other (government and development bodies are partners)
 location:
 website:
+crm:           # optional: the link to this company in the operator's own CRM, when contacts live there (HAROLD_CONTACTS)
 status:      # active | watching | dormant | archived
 projects:    # [[links]], comma-separated: the projects they matter to
 last_updated: {{date}}

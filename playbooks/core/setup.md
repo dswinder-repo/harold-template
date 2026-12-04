@@ -1,6 +1,6 @@
 # Playbook: Setup
 
-**Purpose:** Walk a new operator through choosing where Harold lives, making their own private copy, setting their name and time zone, wiring their AI tool and running a first clean session, in conversation.
+**Purpose:** Walk a new operator through choosing where Harold lives, making their own private copy, setting their name and time zone, saying where their tasks and contacts live, wiring their AI tool and running a first clean session, in conversation.
 **Trigger:** "set up Harold", "install Harold", "help me get started with Harold", a first run in a fresh copy of the starter, or `bin/harold check` or boot saying `origin` is still the public starter or `HAROLD_TZ` is not set. Also when the operator points their AI tool at the starter repository and asks for Harold.
 
 Harold is plain Markdown files in a git repository plus a small command-line program (`bin/harold`, Node, and `bin/harold-index`, Python standard library only). There is no database, no server and no account to create beyond git hosting.
@@ -48,19 +48,35 @@ Run `git config user.name` and `git config user.email`. If either is empty, ask 
 
 Ask for the operator's name (as Harold should address them) and their time zone (a name such as `America/Chicago` or `Europe/London`; work it out from their city if they do not know it). Write both into `office/settings` yourself: uncomment `HAROLD_TZ` and `HAROLD_OPERATOR` and fill them in. Without a zone, Harold uses the time zone of whatever machine runs it, which in the cloud is usually UTC.
 
-## Step 4: Wire the Tool They Use
+## Step 4: Where Tasks and Contacts Live
+
+Harold keeps tasks and contacts itself, as cards. Someone who already uses a task manager or a CRM should not end up with two lists, so ask once, in plain words:
+
+- whether they already use a task manager (such as Asana, Linear or Todoist), or want Harold to manage their tasks;
+- whether they already use a CRM (such as HubSpot), or want Harold to manage their contacts.
+
+Write the answers into `office/settings` yourself: uncomment `HAROLD_TASKS` and `HAROLD_CONTACTS` and set each to `"harold"` or to the tool's name (for example `HAROLD_TASKS="Asana"`). Everyone else leaves both on `"harold"`.
+
+- **A task manager** stays the only task list. Agents create, update and read tasks in it through the connector their AI tool has for it; Harold makes no task cards, nothing is synced, and meeting notes and records link to the tool's tasks instead.
+- **A CRM** keeps contact details and deals. Harold's person and company cards still hold the context (how they met, what was said, what matters) and link to the CRM record.
+
+**For each tool they name, check it is connected** in the AI tool they are using now: look for that tool's connector or integration among the tools you have. If it is there, say so in one line. If not, tell them how to add it in their AI tool (its connectors or integrations settings) and that Harold cannot read or update that tool until it is added; carry on with the rest of setup.
+
+**Optional, once:** if they use a CRM and have exported their contacts (a CSV), offer to import it: file each row as a person card, and its company as a company card, through `playbooks/core/contacts.md` (duplicate check first), with the CRM record's link on each. Never import without being asked, and never repeat it later.
+
+## Step 5: Wire the Tool They Use
 
 Ask which AI tools the operator works in. Most are already wired by files in this repository (`playbooks/core/harness-wiring.md` lists each tool, its wiring file and any one-time step, such as trusting the hooks or approving them once). Do the one-time step for each tool they named, and for a tool with no hooks rely on the first instruction in `AGENTS.md`, which has the agent run `bin/harold boot` first and `bin/harold close` last. Tools that read user-level config (Kimi Code, Hermes Agent) or need a plugin install (OpenClaw) have their snippets in `tools/harnesses/`.
 
-## Step 5: Check It
+## Step 6: Check It
 
 Run `bin/harold check`. It should end with `RESULT: PASS` and no warning about the time zone or `origin`. Fix anything it lists. Then run `bin/harold boot` and read its output.
 
-## Step 6: The First Projects and People
+## Step 7: The First Projects and People
 
 Ask the operator which one to three projects they are working on now, and who the key people are. File each through `playbooks/core/project-intake.md` and `playbooks/core/contacts.md`, and delete the `Example Project` entry and folder once a real project exists. A project with a parent organisation lives at `projects/<Organization>/<Project Name>/`; one without lives at `projects/<Project Name>/`. Skip anything they do not want to give yet; Harold learns the rest as they work.
 
-## Step 7: Start the First Session
+## Step 8: Start the First Session
 
 Run `bin/harold close` once: it commits and pushes the setup to the operator's private repository. Tell them in one line what was set up, where Harold lives and how to start a session from now on (open the folder in their tool, or start a cloud session on the repository). Optional extras they can ask for later: a scheduled morning brief (`playbooks/core/morning-brief.md`, `.github/workflows-optional/`), and updates to Harold's own machinery (`bin/harold update --dry-run`).
 
@@ -71,6 +87,7 @@ Run `bin/harold close` once: it commits and pushes the setup to the operator's p
 - [ ] `origin` is the operator's own private repository, and a push to it worked
 - [ ] Git name and email set
 - [ ] `HAROLD_TZ` and the operator's name written to `office/settings`
+- [ ] `HAROLD_TASKS` and `HAROLD_CONTACTS` set, and any named tool's connector checked
 - [ ] The operator's tool wired, with its one-time step done
 - [ ] `bin/harold check` ends in `RESULT: PASS` with no warning about the time zone or `origin`
 - [ ] First projects and people filed, example removed

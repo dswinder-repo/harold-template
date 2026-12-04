@@ -30,6 +30,8 @@
  *   HAROLD_TZ          IANA time zone, e.g. America/Chicago. Default: the zone of the machine running this.
  *   HAROLD_STALE_DAYS  days after which a maintained note counts as stale in related/search. Default 30.
  *   HAROLD_PULSE_DAYS  days without activity after which a project with no manager is quiet. Default 14.
+ *   HAROLD_TASKS       where tasks live: "harold" (task cards, the default) or the name of the operator's own task manager (Asana, Linear, ...).
+ *   HAROLD_CONTACTS    where contacts live: "harold" (person and company cards, the default) or the name of the operator's own CRM (HubSpot, ...).
  *   HAROLD_SHARED_HOMES  comma-separated top-level folders that are shared homes, not projects (close never asks a project for them).
  *   HAROLD_AGENTS_BUDGET  characters AGENTS.md may hold before check warns. Default 36000.
  *   HAROLD_HOOK_BUDGET    characters boot's printout stays under (lowest-priority sections cut to a pointer). Default 9000.
@@ -137,6 +139,15 @@ function setting(name) { const v = process.env[name]; if (v !== undefined && v.t
 // Names in office/settings that are never read (not HAROLD_*, or credential-like): check warns about them.
 function committedSettingsIgnored() {
   return [...committedSettingsText().matchAll(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)].map(m => m[1]).filter(n => !committedSettingAllowed(n));
+}
+// Where tasks / contacts live: the name of the operator's own tool, or '' when Harold keeps them (unset or "harold").
+function outsideTool(name) { const v = setting(name); return !v || /^harold$/i.test(v) ? '' : v; }
+function outsideToolLines() {
+  const t = outsideTool('HAROLD_TASKS'), c = outsideTool('HAROLD_CONTACTS');
+  return [
+    ...(t ? [`Tasks live in ${t} (through your harness's connector); don't make task cards. Create, update and read tasks there, and link them from notes.`] : []),
+    ...(c ? [`Contacts live in ${c} for details and deals (through your harness's connector); person and company cards hold the context and link to the ${c} record.`] : []),
+  ];
 }
 function isCloudRunner() { return !!(process.env.CLAUDE_CODE_REMOTE || process.env.GITHUB_ACTIONS); }
 
@@ -865,6 +876,7 @@ function cmdBoot(root, today, opts, hook) {
     `Find context: ${cli} search "<query>", then ${cli} related "<topic>" to follow links (${idxNote}). Read only the notes that matter; state staleness and gaps.`,
     ...((u => u ? [u] : [])(upstreamNotice(root))),
   ]);
+  { const ol = outsideToolLines(); if (ol.length) sec(97, ol, ol[0]); }
   const hkNew = housekeepingNotesNew(root);
   // A successful pull already fetched origin: no second network round trip inside the 60s hook.
   if (!projView) sec(60, [...briefDraftLines(root, today, { fetch: !(pull && pull.code === 0) }),
@@ -895,7 +907,7 @@ function cmdBoot(root, today, opts, hook) {
   const maint = c.warnings.filter(w => !c.bootShown.includes(w));
   sec(92, [...(c.bootShown.length ? ['## Warnings', ...c.bootShown.map(w => `- ${w}`)] : []),
     ...(maint.length ? [`${maint.length} maintenance warning${maint.length === 1 ? '' : 's'}, listed in full by: ${cli} check`] : [])]);
-  sec(98, [`## Exit condition: filing. Before this session ends, a ${L('daily')} note for ${today.iso} (${L('daily')}/${today.iso}-<slug>.md) must exist describing what changed; every contact touched must have its card updated (a Timeline line and last_contact; ${cli} file crm '<json>' does both); every task is a card in ${L('tasks')}/ (${cli} task create). harold close verifies these and commits + pushes the repo.`]);
+  sec(98, [`## Exit condition: filing. Before this session ends, a ${L('daily')} note for ${today.iso} (${L('daily')}/${today.iso}-<slug>.md) must exist describing what changed; every contact touched must have its card updated (a Timeline line and last_contact; ${cli} file crm '<json>' does both); ${outsideTool('HAROLD_TASKS') ? `every task lives in ${outsideTool('HAROLD_TASKS')}, not as a card` : `every task is a card in ${L('tasks')}/ (${cli} task create)`}. harold close verifies these and commits + pushes the repo.`]);
   const render = () => S.map(x => x.lines.join('\n')).join('\n\n');
   // A terminal prints everything (a person reads it whole). For the model (hook, or an agent-run boot), the
   // lowest-priority sections are cut to their pointer until the context fits the budget.
@@ -1277,6 +1289,7 @@ function taskCreateCmd(root, today, pos, f) {
   if (taskSecret(title, f.desc)) { console.error('refused: the title or description looks like it contains a key or secret. Tasks are committed to git; put credentials in ~/.harold/env and describe the task without them.'); return 2; }
   if (f.priority && !PRIORITIES.includes(f.priority)) { console.error(`refused: --priority must be one of ${PRIORITIES.join(', ')}`); return 2; }
   if (f.due && !validDue(f.due)) { console.error('refused: --due must be a real date as YYYY-MM-DD'); return 2; }
+  { const ot = outsideTool('HAROLD_TASKS'); if (ot) console.error(`warning: HAROLD_TASKS says tasks live in ${ot}; create this one there through your harness's connector instead of a card. Making the card anyway.`); }
   let project = '';
   if (f.project) { const r = resolveTaskProject(root, f.project); if (r.error) { console.error(`refused: ${r.error}`); return 2; } project = r.name; }
   let contact = f.contact || '';
