@@ -2,7 +2,7 @@
 /*
  * Tests for .github/actions/harold-agent: which credential each agent picks (subscription first), and what
  * each agent's process is given. The action's own shell steps run here against stub CLIs (claude, codex,
- * gemini, ... are tiny scripts that record their arguments, stdin and environment), with stub npm and curl,
+ * copilot, ... are tiny scripts that record their arguments, stdin and environment), with stub npm and curl,
  * so nothing is installed and no model provider is contacted. Fake credentials only.
  *
  *   node --test tests/agent-action.test.js
@@ -36,8 +36,8 @@ function runBlock(name) {
   return out.map(l => l.slice(strip)).join('\n');
 }
 
-const STUBS = ['claude', 'codex', 'agent', 'gemini', 'copilot', 'grok', 'kimi', 'qwen', 'mycli'];
-const CREDS = ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_MODEL', 'CURSOR_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_GENAI_USE_GCA', 'COPILOT_GITHUB_TOKEN', 'XAI_API_KEY', 'KIMI_API_KEY', 'BAILIAN_CODING_PLAN_API_KEY', 'MY_TOKEN', 'OTHER_SECRET', 'HAROLD_ALL_SECRETS', 'HAROLD_PROMPT_FILE'];
+const STUBS = ['claude', 'codex', 'copilot', 'grok', 'kimi', 'qwen', 'mycli'];
+const CREDS = ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_MODEL', 'COPILOT_GITHUB_TOKEN', 'XAI_API_KEY', 'KIMI_API_KEY', 'BAILIAN_CODING_PLAN_API_KEY', 'MY_TOKEN', 'OTHER_SECRET', 'HAROLD_ALL_SECRETS', 'HAROLD_PROMPT_FILE'];
 
 function sandbox() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-agent-action-'));
@@ -71,7 +71,7 @@ function run(sb, agent, auth, env) {
 }
 
 test('credential choice: the subscription wins over an API key, for every agent that has both', () => {
-  for (const [agent, sub, key] of [['claude', 'CLAUDE_SUB', 'CLAUDE_KEY'], ['codex', 'CODEX_SUB', 'CODEX_KEY'], ['gemini', 'GEMINI_SUB', 'GEMINI_KEY'], ['grok', 'GROK_SUB', 'GROK_KEY']]) {
+  for (const [agent, sub, key] of [['claude', 'CLAUDE_SUB', 'CLAUDE_KEY'], ['codex', 'CODEX_SUB', 'CODEX_KEY'], ['grok', 'GROK_SUB', 'GROK_KEY']]) {
     const sb = sandbox();
     const both = creds(sb, { AGENT: agent, [sub]: '{"s":1}', [key]: 'k' });
     assert.strictEqual(both.status, 0, both.stdout + both.stderr);
@@ -81,17 +81,15 @@ test('credential choice: the subscription wins over an API key, for every agent 
   }
 });
 
-test('credential choice: sign-in files are named for codex, gemini and grok on a subscription only', () => {
+test('credential choice: sign-in files are named for codex and grok on a subscription only', () => {
   let sb = sandbox(); let r = creds(sb, { AGENT: 'codex', CODEX_SUB: '{"s":1}' });
   assert.strictEqual(r.outputs.signin, 'codex'); assert.strictEqual(r.outputs['signin-file'], `${sb.home}/.codex/auth.json`);
-  sb = sandbox(); r = creds(sb, { AGENT: 'gemini', GEMINI_SUB: '{"s":1}' });
-  assert.strictEqual(r.outputs['signin-file'], `${sb.home}/.gemini/oauth_creds.json`);
   sb = sandbox(); r = creds(sb, { AGENT: 'codex', CODEX_KEY: 'k' });
   assert.strictEqual(r.outputs.signin, undefined);
 });
 
 test('credential choice: missing credentials fail with the subscription option named first', () => {
-  const cases = { claude: /claude setup-token.*CLAUDE_CODE_OAUTH_TOKEN.*Without one: add ANTHROPIC_API_KEY/, codex: /ChatGPT subscription.*CODEX_AUTH_JSON.*Without one: add OPENAI_API_KEY/, gemini: /GEMINI_OAUTH_CREDS.*Without one: add GEMINI_API_KEY/, grok: /SuperGrok.*GROK_AUTH_JSON.*Without one: add XAI_API_KEY/, cursor: /CURSOR_API_KEY/, copilot: /COPILOT_GITHUB_TOKEN/, kimi: /KIMI_API_KEY/, qwen: /QWEN_CODING_PLAN_KEY/ };
+  const cases = { claude: /claude setup-token.*CLAUDE_CODE_OAUTH_TOKEN.*Without one: add ANTHROPIC_API_KEY/, codex: /ChatGPT subscription.*CODEX_AUTH_JSON.*Without one: add OPENAI_API_KEY/, grok: /SuperGrok.*GROK_AUTH_JSON.*Without one: add XAI_API_KEY/, copilot: /COPILOT_GITHUB_TOKEN/, kimi: /KIMI_API_KEY/, qwen: /QWEN_CODING_PLAN_KEY/ };
   for (const [agent, re] of Object.entries(cases)) {
     const r = creds(sandbox(), { AGENT: agent });
     assert.notStrictEqual(r.status, 0, agent);
@@ -110,7 +108,7 @@ test('claude: another provider needs its token, and then wins over the subscript
 
 test('claude on a subscription gets only the subscription token, never the API key', () => {
   const sb = sandbox();
-  const r = run(sb, 'claude', 'subscription', { IN_CLAUDE_SUB: 'oauth-fake', IN_CLAUDE_KEY: 'key-fake', IN_CURSOR_KEY: 'cursor-fake', MODEL: 'm1' });
+  const r = run(sb, 'claude', 'subscription', { IN_CLAUDE_SUB: 'oauth-fake', IN_CLAUDE_KEY: 'key-fake', MODEL: 'm1' });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   assert.strictEqual(r.rec.cmd, 'claude');
   assert.deepStrictEqual(r.rec.env, { CLAUDE_CODE_OAUTH_TOKEN: 'oauth-fake' });
@@ -141,13 +139,8 @@ test('codex with an API key leaves the run to openai/codex-action', () => {
   assert.strictEqual(r.status, 0); assert.strictEqual(r.rec, null);
 });
 
-test('gemini, copilot, grok, cursor: each gets its own credential and its own command allowlist', () => {
-  let r = run(sandbox(), 'gemini', 'subscription', { IN_GEMINI_KEY: 'gk' });
-  assert.deepStrictEqual(r.rec.env, { GOOGLE_GENAI_USE_GCA: 'true' });
-  assert.match(r.rec.argv[r.rec.argv.indexOf('--allowed-tools') + 1], /run_shell_command\(bin\/harold\)/);
-  r = run(sandbox(), 'gemini', 'api-key', { IN_GEMINI_KEY: 'gk' });
-  assert.deepStrictEqual(r.rec.env, { GEMINI_API_KEY: 'gk' });
-  r = run(sandbox(), 'copilot', 'subscription', { IN_COPILOT_SUB: 'pat-fake', IN_CLAUDE_KEY: 'x' });
+test('copilot and grok: each gets its own credential and its own command allowlist', () => {
+  let r = run(sandbox(), 'copilot', 'subscription', { IN_COPILOT_SUB: 'pat-fake', IN_CLAUDE_KEY: 'x' });
   assert.deepStrictEqual(r.rec.env, { COPILOT_GITHUB_TOKEN: 'pat-fake' });
   assert.ok(r.rec.argv.includes('shell(bin/harold:*)'), r.rec.argv.join(' '));
   r = run(sandbox(), 'grok', 'subscription', { IN_GROK_KEY: 'xk' });
@@ -155,8 +148,6 @@ test('gemini, copilot, grok, cursor: each gets its own credential and its own co
   assert.ok(r.rec.argv.includes('Bash(bin/harold *)'));
   r = run(sandbox(), 'grok', 'api-key', { IN_GROK_KEY: 'xk' });
   assert.deepStrictEqual(r.rec.env, { XAI_API_KEY: 'xk' });
-  r = run(sandbox(), 'cursor', 'subscription', { IN_CURSOR_KEY: 'ck' });
-  assert.deepStrictEqual(r.rec.env, { CURSOR_API_KEY: 'ck' });
 });
 
 test('kimi and qwen: provider config written as their docs show; the key only in the environment', () => {
@@ -202,7 +193,7 @@ test('a failing agent fails the step and shows the end of its log', () => {
 
 const needsStarter = SRC ? {} : { skip: 'the workflow files live in the starter commit, which is not in this clone (tests/fixture.js)' };
 test('credential choice: if-no-credential=skip ends green with a notice and auth=none (a job not set up yet)', needsStarter, () => {
-  for (const agent of ['claude', 'codex', 'cursor', 'gemini', 'copilot', 'grok', 'kimi', 'qwen']) {
+  for (const agent of ['claude', 'codex', 'copilot', 'grok', 'kimi', 'qwen']) {
     const r = creds(sandbox(), { AGENT: agent, ON_MISSING: 'skip' });
     assert.strictEqual(r.status, 0, agent + r.stdout);
     assert.strictEqual(r.outputs.auth, 'none', agent);
@@ -226,4 +217,16 @@ test('brief-notify.yml: off without NTFY_TOPIC, notices only for drafts a push a
   assert.strictEqual((y.match(/if: \$\{\{ env\.NTFY_TOPIC != '' \}\}/g) || []).length, 2);
   assert.match(y, /--diff-filter=A/);
   assert.match(y, /bin\/harold brief notify --date=/);
+});
+
+test('scheduled-job.yml: a generic optional job: cron and prompt file to edit, runs the agent action, fails loudly, saves changes', needsStarter, () => {
+  const y = fs.readFileSync(path.join(ROOT, '.github/workflows-optional/scheduled-job.yml'), 'utf8');
+  assert.match(y, /- cron: '[^']+'/);
+  assert.match(y, /PROMPT_FILE: tools\/jobs\/\S+\.md/);
+  assert.match(y, /uses: \.\/\.github\/actions\/harold-agent/);
+  assert.match(y, /prompt-file: \$\{\{ env\.PROMPT_FILE \}\}/);
+  assert.doesNotMatch(y, /if-no-credential: skip/);
+  for (const s of ['CLAUDE_CODE_OAUTH_TOKEN', 'CODEX_AUTH_JSON', 'COPILOT_GITHUB_TOKEN', 'GROK_AUTH_JSON', 'KIMI_API_KEY', 'QWEN_CODING_PLAN_KEY']) assert.match(y, new RegExp(s));
+  assert.match(y, /git push origin/);
+  assert.ok(fs.readFileSync(path.join(ROOT, '.github/workflows-optional/README.md'), 'utf8').includes('scheduled-job.yml'));
 });

@@ -57,16 +57,16 @@ Harold keeps tasks and contacts itself, as cards. Someone who already uses a tas
 
 Write the answers into `office/settings` yourself: uncomment `HAROLD_TASKS` and `HAROLD_CONTACTS` and set each to `"harold"` or to the tool's name (for example `HAROLD_TASKS="Asana"`). Everyone else leaves both on `"harold"`.
 
-- **A task manager** stays the only task list. Agents create, update and read tasks in it through the connector their AI tool has for it; Harold makes no task cards, nothing is synced, and meeting notes and records link to the tool's tasks instead.
+- **A task manager** stays the only task list. Agents create, update and read tasks in it through the connector their harness has for it; Harold makes no task cards, nothing is synced, and meeting notes and records link to the tool's tasks instead.
 - **A CRM** keeps contact details and deals. Harold's person and company cards still hold the context (how they met, what was said, what matters) and link to the CRM record.
 
-**For each tool they name, check it is connected** in the AI tool they are using now: look for that tool's connector or integration among the tools you have. If it is there, say so in one line. If not, tell them how to add it in their AI tool (its connectors or integrations settings) and that Harold cannot read or update that tool until it is added; carry on with the rest of setup.
+**For each tool they name, check it is connected** in the harness they are using now: look for that tool's connector or integration among the tools you have. If it is there, say so in one line. If not, tell them how to add it in their harness (its connectors or integrations settings) and that Harold cannot read or update that tool until it is added; carry on with the rest of setup.
 
 **Optional, once:** if they use a CRM and have exported their contacts (a CSV), offer to import it: file each row as a person card, and its company as a company card, through `playbooks/core/contacts.md` (duplicate check first), with the CRM record's link on each. Never import without being asked, and never repeat it later.
 
-## Step 5: Wire the Tool They Use
+## Step 5: Wire the Harness They Use
 
-Ask which AI tools the operator works in. Most are already wired by files in this repository (`playbooks/core/harness-wiring.md` lists each tool, its wiring file and any one-time step, such as trusting the hooks or approving them once). Do the one-time step for each tool they named, and for a tool with no hooks rely on the first instruction in `AGENTS.md`, which has the agent run `bin/harold boot` first and `bin/harold close` last. Tools that read user-level config (Kimi Code, Hermes Agent) or need a plugin install (OpenClaw) have their snippets in `tools/harnesses/`.
+Ask which AI harnesses the operator works in. The supported ones are Claude Code, Codex, Grok Build (formerly Cursor), Antigravity, GitHub Copilot (CLI), Amp, Qwen Code, Kimi Code, goose, Hermes Agent and OpenClaw. Most are already wired by files in this repository (`playbooks/core/harness-wiring.md` lists each harness, its wiring file and any one-time step, such as trusting the hooks or approving them once). Do the one-time step for each harness they named, and for any other harness rely on the first instruction in `AGENTS.md`, which has the agent run `bin/harold boot` first and `bin/harold close` last. Harnesses that read user-level config (Kimi Code, Hermes Agent) or need a plugin install (OpenClaw) have their snippets in `tools/harnesses/`. Harold lives in the operator's GitHub repository, so they can use it from any device their harness runs on.
 
 ## Step 6: Check It
 
@@ -88,7 +88,7 @@ Run `bin/harold close` once: it commits and pushes the setup to the operator's p
 - [ ] Git name and email set
 - [ ] `HAROLD_TZ` and the operator's name written to `office/settings`
 - [ ] `HAROLD_TASKS` and `HAROLD_CONTACTS` set, and any named tool's connector checked
-- [ ] The operator's tool wired, with its one-time step done
+- [ ] The operator's harness wired, with its one-time step done
 - [ ] `bin/harold check` ends in `RESULT: PASS` with no warning about the time zone or `origin`
 - [ ] First projects and people filed, example removed
 - [ ] First close pushed

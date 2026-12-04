@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Tests for bin/harold as a lifecycle hook in Claude Code, Codex and Cursor.
+ * Tests for bin/harold as a lifecycle hook in Claude Code, Codex and the Grok Build desktop app (formerly Cursor).
  *
  *   node --test tests/hooks.test.js
  *
@@ -9,7 +9,7 @@
  * hook input is what each tool documents sending on stdin; the assertions are on what each tool
  * documents accepting back:
  *   Claude Code, Codex  SessionStart: plain stdout. Stop: {} or {"decision":"block","reason"}.
- *   Cursor              sessionStart: {"additional_context"}. stop: {} or {"followup_message"}.
+ *   Grok Build desktop           sessionStart: {"additional_context"}. stop: {} or {"followup_message"}.
  * These tests prove the program's side of the contract. They do not run the tools themselves.
  */
 'use strict';

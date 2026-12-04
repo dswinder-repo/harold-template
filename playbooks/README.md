@@ -49,7 +49,7 @@ Run on every message the operator sends, in the same turn, with no trigger neede
 
 ## Time Triggers
 
-Timed jobs run as scheduled tasks in whatever scheduler your tools offer; the Chief of Staff's start-up prints the alerts it acts on and tells the operator about (`core/chief-of-staff.md` → Start-Up).
+Timed jobs run as scheduled tasks in your harness's own scheduler, cloud or local (or, as a fallback, the optional GitHub workflows); the Chief of Staff's start-up prints the alerts it acts on and tells the operator about (`core/chief-of-staff.md` → Start-Up).
 
 | Condition | Fires |
 |-----------|-------|
@@ -68,7 +68,7 @@ All paths resolve from the workspace root (`bin/harold root`).
 | Constitution | `AGENTS.md` |
 | Project map | `office/projects.md` (`bin/harold where <topic>`, `bin/harold pulse`) |
 | Who is running | the tool's live session list; each project page names its manager in `manager:` |
-| Scheduled work | tasks in your tool's scheduler, or the optional workflows in `.github/workflows-optional/` |
+| Scheduled work | tasks in your harness's own scheduler (cloud or local), or, as a fallback, the optional GitHub workflows in `.github/workflows-optional/` |
 | Harold's fix list | `office/fixes.md` |
 | Settings (non-secret) | `office/settings` (committed; the environment and `~/.harold/env` override it) |
 | Alerts | worked out from the cards, never saved: `bin/harold alerts`, `bin/harold cold` |

@@ -28,11 +28,9 @@ tools/harnesses/
 .claude-plugin/
 .codex/
 .cursor/
-.gemini/
+.agents/hooks.json
 .qwen/
 .grok/
-.clinerules/
-.opencode/
 .amp/
 .agents/plugins/
 .github/hooks/

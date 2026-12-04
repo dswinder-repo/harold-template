@@ -1,12 +1,13 @@
 # Optional workflows
 
-GitHub runs only the files in `.github/workflows/`. The files here are scheduled jobs that are off until you choose them. They run only once you copy them into `.github/workflows/` and commit.
+GitHub runs only the files in `.github/workflows/`. These are the fallback for a harness that cannot schedule in the cloud (a harness's own scheduler, such as Claude Code, Codex, GitHub Copilot or Grok Build cloud agents, can schedule any job itself). Each file is a scheduled job that runs any prompt with the computer off, using claude, codex, copilot, grok, kimi or qwen; they are off until you choose them. They run only once you copy them into `.github/workflows/` and commit.
 
 | File | What it does |
 |---|---|
 | `morning-brief.yml` | Writes Steps 1-2 of the morning brief to `office/briefs/` before you sit down, on weekdays at your time in your zone. |
 | `brief-notify.yml` | Sends a phone notice when a brief lands on the default branch (off until `NTFY_TOPIC` is set). Copy it too if you want it. |
 | `housekeeping.yml` | Runs the clean-up audit (the 1st and 15th) silently, once `tools/jobs/housekeeping.json` says `"cloud": true`. |
+| `scheduled-job.yml` | Runs any prompt file on a timer: edit its cron and `PROMPT_FILE`, copy it once per job. |
 
 To turn one on:
 

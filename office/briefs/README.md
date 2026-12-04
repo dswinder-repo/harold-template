@@ -4,7 +4,7 @@ One file per weekday lands here as `YYYY-MM-DD.md` (the date in your time zone):
 
 | Piece | What it does |
 |---|---|
-| A scheduler of your choice | A routine in your AI tool, or the workflow in `.github/workflows-optional/morning-brief.yml`. It runs `tools/jobs/brief-prompt.md`, which starts with `bin/harold brief start` (the scheduler's own schedule is the clock). |
+| A scheduler of your choice | The scheduler in your harness (cloud or local), or, as a fallback, the workflow in `.github/workflows-optional/morning-brief.yml`. It runs `tools/jobs/brief-prompt.md`, which starts with `bin/harold brief start` (the scheduler's own schedule is the clock). |
 | `bin/harold brief start` | The gate: due only on a weekday in `HAROLD_TZ` when today's file does not exist yet; it never judges the time of day, because the scheduler owns that. Otherwise it prints one `NOT DUE` line and exits 0. `--force` overrides it. |
 | `tools/jobs/brief-prompt.md` | What the model does: Steps 1-2, then `bin/harold brief finish`. The same prompt works as a Claude Code routine on its own schedule. |
 | `bin/harold brief finish` | Validates the file, stamps when the job fired and finished, commits only the brief paths and pushes. |
