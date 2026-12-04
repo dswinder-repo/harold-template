@@ -25,7 +25,7 @@ name: Harold morning brief
 # If a run fails, the next hourly run tries again, for up to 6 hours after the brief time
 # (repository variable HAROLD_BRIEF_WINDOW_HOURS changes that; 0 = no limit).
 #
-# WHICH AI TOOL WRITES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
+# WHICH HARNESS WRITES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
 # claude, codex, copilot, grok, kimi, qwen, or custom (any other headless agent CLI, through
 # HAROLD_AGENT_CMD). Every agent runs on your subscription if you have one; an API key is only for when you
 # don't, and when both secrets are present the subscription is used. The secrets, per agent:

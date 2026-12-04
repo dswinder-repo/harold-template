@@ -16,7 +16,7 @@ body:
   - type: input
     id: harness
     attributes:
-      label: AI tool and model
+      label: Harness and model
       description: The harness you ran Harold in (for example Codex, Antigravity, Grok Build, Claude Code), and the model if you know it.
   - type: input
     id: version

@@ -559,7 +559,7 @@ function sizeBudgets(root) {
 const STATE_DIR = `${L('run_state')}/.sessions`;
 function explicitSessionId(hook) { return (hook && (hook.session_id || hook.conversation_id)) || process.env.HAROLD_SESSION_ID || process.env.CLAUDE_SESSION_ID || null; }
 function sessionId(hook) { return explicitSessionId(hook) || `terminal-${process.ppid}`; }
-// harold/.last-boot (gitignored): the latest boot in this workspace (session id, HEAD, time). A tool without hooks runs
+// harold/.last-boot (gitignored): the latest boot in this workspace (session id, HEAD, time). A harness without hooks runs
 // each command in its own shell, so boot and close never share a parent process; close finds its session here.
 const LAST_BOOT = `${L('run_state')}/.last-boot`;
 function readLastBoot(root) {
@@ -844,7 +844,7 @@ function cmdBoot(root, today, opts, hook) {
     st = { id, bootedAt: new Date(nowMs).toISOString(), bootedAtMs: nowMs, head: gitHead(root), date: today.iso, blocks: 0, harness: hook ? `${H.label || hook._harness}-hook` : (process.env.CLAUDE_PLUGIN_ROOT ? 'cowork-plugin' : 'terminal') };
     saveState(root, id, st);
   }
-  // The latest boot in this workspace, for a close that arrives with no session id (a tool without hooks). Scheduled
+  // The latest boot in this workspace, for a close that arrives with no session id (a harness without hooks). Scheduled
   // jobs keep out of it: their boot is not a session anyone will close by hand.
   if (!process.env.HAROLD_HOUSEKEEPING_JOB && process.env.HAROLD_JOB !== '1' && !/^(brief-job|housekeeping)-/.test(id)) {
     const lbId = adopted ? adopted.id : id;

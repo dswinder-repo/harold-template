@@ -1,14 +1,14 @@
 # Playbook: Chief of Staff
 
-**Purpose:** Run the operator's management layer (a Chief of Staff, one project manager per project, and workers) the same way in any AI tool, with all state kept in Harold.
+**Purpose:** Run the operator's management layer (a Chief of Staff, one project manager per project, and workers) the same way in any harness, with all state kept in Harold.
 **Trigger:** A session named "Harold : Chief of Staff" boots; a project manager or worker is started, briefed or archived; "who is running what", "start a manager for [project]".
 
-A project manager's own duties, and the fixed brief that launches one, are in `playbooks/core/project-manager.md`. Use whichever session tools your AI tool offers (start, message, list, inspect, rename, archive); this playbook names the verbs, not a product's commands.
+A project manager's own duties, and the fixed brief that launches one, are in `playbooks/core/project-manager.md`. Use whichever session tools your harness offers (start, message, list, inspect, rename, archive); this playbook names the verbs, not a product's commands.
 
 ## Start-Up
 
 1. Run `bin/harold boot` (it normally runs on its own), which loads `AGENTS.md`; then read this playbook.
-2. Rebuild the picture from files and the live session list: who is running comes from the tool's session list, and each project page names its manager in `manager:`. Read new heartbeats on the project pages and messages from managers.
+2. Rebuild the picture from files and the live session list: who is running comes from the harness's session list, and each project page names its manager in `manager:`. Read new heartbeats on the project pages and messages from managers.
 3. Act on the alerts start-up prints: a Blocker task open more than 7 days is chased (The Check-In, step 5), and an event coming up without its prep starts `playbooks/core/event-prep.md`. Tell the operator in one line what you did about each.
 4. Read the desks' answers and notes before writing to any desk or telling the operator anything is open (`playbooks/core/desks.md`).
 5. Tell the operator where things stand, and only what waits on them.
@@ -40,7 +40,7 @@ Divisions work the same way: an organization with several projects may have a ma
 
 **Check on every helper you start.** Every worker's brief tells it to message its manager when it finishes or gets stuck. Workers sometimes stop without reporting, so when a worker has been quiet for over an hour a manager checks the state of all its running workers with one session-list call, and opens a single worker only when that list shows it stuck or failed (each check stays in the conversation and is re-read every turn, so a check of each worker every turn is expensive). Scheduled reminders are not used for check-ins: scheduled tasks are only for regular routines.
 
-**One conversation, no handovers.** The Chief of Staff and each manager keep one conversation for as long as it runs, relying on the tool's own compaction, and Harold's start-up reloads after one. Because the session was started in Harold, Harold's own settings (and any memory limit they set) apply to it. Nothing is handed to a replacement session; context stays small by dividing the work among workers. When a manager's context grows large (roughly a third of the tool's window), it stops and does a filing pass: every decision since its last pass is in its proper rule, project page or card, checked against the day's notes. A worker approaching the limit of what it can hold returns what it has, and its manager splits the rest into new workers. Never wake an idle manager whose project the operator is not working on; every message makes it work.
+**One conversation, no handovers.** The Chief of Staff and each manager keep one conversation for as long as it runs, relying on the harness's own compaction, and Harold's start-up reloads after one. Because the session was started in Harold, Harold's own settings (and any memory limit they set) apply to it. Nothing is handed to a replacement session; context stays small by dividing the work among workers. When a manager's context grows large (roughly a third of the tool's window), it stops and does a filing pass: every decision since its last pass is in its proper rule, project page or card, checked against the day's notes. A worker approaching the limit of what it can hold returns what it has, and its manager splits the rest into new workers. Never wake an idle manager whose project the operator is not working on; every message makes it work.
 
 **Tell the managers what you changed.** When the Chief of Staff changes anything a manager relies on (moves files, changes a repository, a rule, a shared record or a tool), it tells every affected manager in the same turn: what changed, where to look now, and what to do differently. It also updates the project page and project map.
 
@@ -62,30 +62,30 @@ Divisions work the same way: an organization with several projects may have a ma
 
 At each check-in (the start of a turn after a gap, and the end of any turn that started or archived a session), check the managers independently rather than trusting their reports:
 
-1. **Who is running.** The tool's session list is the source of truth. Every live session belongs to a manager named in a project page's `manager:`, or is that manager's worker; otherwise ask why it exists. Clear a `manager:` that names a session no longer live.
+1. **Who is running.** The harness's session list is the source of truth. Every live session belongs to a manager named in a project page's `manager:`, or is that manager's worker; otherwise ask why it exists. Clear a `manager:` that names a session no longer live.
 2. **Is it moving.** Inspect each live manager and worker, and flag any that is waiting on a permission prompt.
 3. **Do the records match the work.** For each live manager, compare its recent daily notes with its project page, desk, tracker and task cards (or the operator's own task manager, when `HAROLD_TASKS` names one). Every decision or finished piece of work in the notes but missing from the records is a gap: send it back to that manager to fix. The Chief of Staff fixes only gaps in its own records (rules, playbooks, the project map).
 4. **Models and usage.** Review the model of every running session and helper, each session's context use and the usage limits, and fix the cause of fast usage (wrong model, long contexts, a session doing work its helpers should do).
 5. **Blockers.** A blocker is a task titled "Blocker: waiting on <who or what> for <task>" (`playbooks/record-formats/task.md`). One open more than 7 days, measured from its `created` date, gets chased: its manager writes in the daily note whether it truly blocks, who owns it, what prevents it and what the delay costs, and drafts the chase (a reminder, then a direct conversation, then a workaround), filing each touch on the person's card. Past 14 days it goes to the operator on the desk with a recommendation: resolve, re-scope or accept. Every chase rewrites the Blocker task's body. Harold drafts and recommends; the operator decides and sends.
 6. **Weekly.** Once a week, a worker checks the Chief of Staff's own daily notes against the records the same way as step 3, and the Chief of Staff fixes every gap it finds. It also gives the operator one plain line on where the usage went.
 
-## 4. State Lives in Harold, Not in Any Tool
+## 4. State Lives in Harold, Not in Any Harness
 
-A Chief of Staff in any tool rebuilds its picture from files and the live session list, never from memory:
+A Chief of Staff in any harness rebuilds its picture from files and the live session list, never from memory:
 
-- The tool's live session list: who is running now.
+- The harness's live session list: who is running now.
 - `projects/<Project>/<Project>.md`: project pages, each naming its manager in `manager:` (blank when none), with heartbeats and paused-work notes.
 - `office/projects.md` (`bin/harold pulse`): which projects are active (a manager named on the page or recent activity) and which are quiet.
 - The daily notes: what each session did and decided.
 
 ## 5. Fallback: an Inbox Note per Manager
 
-Where a tool cannot message other agents, use `office/inbox/<project>.md`: the Chief of Staff appends a dated entry (`## <date> <time> UTC from CoS`, the message and any deadline); the manager reads its inbox at the same moments as its desk, acts, then clears what it handled. A manager that needs the Chief of Staff writes to `office/inbox/chief-of-staff.md` the same way. Messages are small and one-way; anything needing a live answer goes to the operator.
+Where a harness cannot message other agents, use `office/inbox/<project>.md`: the Chief of Staff appends a dated entry (`## <date> <time> UTC from CoS`, the message and any deadline); the manager reads its inbox at the same moments as its desk, acts, then clears what it handled. A manager that needs the Chief of Staff writes to `office/inbox/chief-of-staff.md` the same way. Messages are small and one-way; anything needing a live answer goes to the operator.
 
-## 6. Protections to Set Up Once per Tool
+## 6. Protections to Set Up Once per Harness
 
-- **Model rule.** Choose the model for every launch, pass it explicitly with a one-line reason, and check it at each check-in. Where a tool offers no model setting, state the model in every launch prompt.
-- **Session approvals.** Allow the tool's session-management actions in its settings, so managers are not prompted on every management call. Repository allow rules never clear live-site writes; those need the operator's own words in that session.
+- **Model rule.** Choose the model for every launch, pass it explicitly with a one-line reason, and check it at each check-in. Where a harness offers no model setting, state the model in every launch prompt.
+- **Session approvals.** Allow the harness's session-management actions in its settings, so managers are not prompted on every management call. Repository allow rules never clear live-site writes; those need the operator's own words in that session.
 
 ## Completion Checklist
 

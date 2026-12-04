@@ -18,7 +18,7 @@
 - When the operator approves a pull request, or asks for a fix, merge it yourself once checks pass (`gh pr merge`); never hand a merge or an open pull request back to them. After every merge to a project that deploys, confirm the deploy check passed and `curl` the live site; a passing GitHub workflow does not mean the host deployed. Keep a safety guard in its own commit so a revert cannot remove it.
 - A product gets its own repository (step 4), never a folder or branch inside another project's repo; it holds everything belonging to the product (code, design files, logos, assets, product docs), while the project's management stays in Harold. A repository is proposed to the operator only when the work becomes a product shipped or published on its own; scripts and one-off files for a project stay in Harold.
 
-**Procedures:** See the `push` and `done` skills (where your tool offers them) and the steps below for step-by-step workflows.
+**Procedures:** See the `push` and `done` skills (where your harness offers them) and the steps below for step-by-step workflows.
 
 ---
 

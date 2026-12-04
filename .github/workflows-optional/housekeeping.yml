@@ -23,7 +23,7 @@ name: Harold housekeeping
 #               or set it once in the committed office/settings, which bin/harold reads too
 # If a run fails (a missing secret, a model error), the next wake-up tries again, for the rest of that day.
 #
-# WHICH AI TOOL DOES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
+# WHICH HARNESS DOES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
 # claude, codex, copilot, grok, kimi, qwen, or custom (any other headless agent CLI, through
 # HAROLD_AGENT_CMD). Every agent runs on your subscription if you have one; an API key is only for when you
 # don't, and when both secrets are present the subscription is used. The secrets, per agent:
