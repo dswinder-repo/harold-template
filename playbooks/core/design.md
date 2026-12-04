@@ -9,7 +9,6 @@ The operator's design preferences live on their records, with their dates: a pro
 
 1. **Read the project page's design direction** (its Details) and the references it links.
 2. **State the brief in the operator's words**, with any touchstones they named. Touchstones are inspiration, not models to copy.
-3. **For a deck or film,** follow `playbooks/core/narrative-presentations.md` too: The operator's yes on the subject, chapter weights and tone comes before any build.
 
 ## Building and Checking
 
