@@ -29,7 +29,7 @@ Run on every message the operator sends, in the same turn, with no trigger neede
 | Playbook | Purpose | Trigger |
 |----------|---------|---------|
 | `core/analyst.md` | Cross-reference new intel against the whole knowledge base and apply it to every file it touches. | New intel from a morning brief, meeting, market data, news, strategy session or team update; "analyze this", "what does this mean for us", "implications". |
-| `core/chief-of-staff.md` | Run the Chief of Staff, PM and worker management layer in any AI tool, with state kept in Harold. | A session named "Harold : Chief of Staff" boots; starting, briefing, checking or archiving a PM or worker; the Chief of Staff's check-in, including Blocker tasks open more than 7 days; "start a PM for [project]". |
+| `core/chief-of-staff.md` | Run the Chief of Staff, PM and worker management layer in any harness, with state kept in Harold. | A session named "Harold : Chief of Staff" boots; starting, briefing, checking or archiving a PM or worker; the Chief of Staff's check-in, including Blocker tasks open more than 7 days; "start a PM for [project]". |
 | `core/compile.md` | Turn sources the operator points at into structured knowledge, or re-synthesize one topic from everything known. | "/compile", "compile", "process raw sources", "/compile [topic]", "recompile [topic]"; a dropped file. |
 | `core/contacts.md` | File every new or changed contact, and every interaction with one, on the person and company cards, with tasks, after a duplicate check. | A name with business significance appears; "add [name] to my contacts", "met [name]"; any interaction with a contact (meeting, call, email, message); any correction to a contact's details. |
 | `core/desks.md` | Questions, answers and notes between the operator and each manager, on the desk. | A manager has a question for the operator; the start of every manager turn; "I left notes"; a new manager starts. |
@@ -44,7 +44,7 @@ Run on every message the operator sends, in the same turn, with no trigger neede
 | `core/project-intake.md` | Give every new project a folder, a `office/projects.md` entry and a project page so sessions can find it. | A project, client, engagement, venture or workstream that `bin/harold where` cannot resolve: always on. |
 | `core/project-manager.md` | Run one project: start-up reading, the project page and its heartbeat, the operator's direction, the desk, tasks, the fix register and the PM's own workers. | A session named "<Project> : PM" boots, resumes or compacts; the Chief of Staff starts a PM for a project; a PM starts work after a gap of an hour or more. |
 | `core/ship-to-github.md` | Commit, push and (for live projects) open a PR at the end of every coding session without leaking secrets; preview every change and verify every deploy before calling it live. | End of any coding session; "push this", "ship it", "commit and push"; "deploy this", "ship to prod", "is it live"; a new product that needs a repository. |
-| `core/setup.md` | Walk a new operator through choosing where Harold lives, making a private copy, setting name and time zone, wiring their tool and a first clean session. | "set up Harold", a fresh copy of the starter, `bin/harold check` saying `origin` is still the starter. |
+| `core/setup.md` | Walk a new operator through choosing where Harold lives, making a private copy, setting name and time zone, wiring their harness and a first clean session. | "set up Harold", a fresh copy of the starter, `bin/harold check` saying `origin` is still the starter. |
 | `core/status.md` | Concise summary worked out from the cards: active projects, flags, stale relationships and upcoming deadlines. | "status", "what's happening", "where are we", "dashboard". |
 
 ## Time Triggers
@@ -67,7 +67,7 @@ All paths resolve from the workspace root (`bin/harold root`).
 |---------|------|
 | Constitution | `AGENTS.md` |
 | Project map | `office/projects.md` (`bin/harold where <topic>`, `bin/harold pulse`) |
-| Who is running | the tool's live session list; each project page names its manager in `manager:` |
+| Who is running | the harness's live session list; each project page names its manager in `manager:` |
 | Scheduled work | tasks in your harness's own scheduler (cloud or local), or, as a fallback, the optional GitHub workflows in `.github/workflows-optional/` |
 | Harold's fix list | `office/fixes.md` |
 | Settings (non-secret) | `office/settings` (committed; the environment and `~/.harold/env` override it) |

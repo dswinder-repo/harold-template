@@ -1,7 +1,7 @@
 # Playbook: Setup
 
-**Purpose:** Walk a new operator through choosing where Harold lives, making their own private copy, setting their name and time zone, saying where their tasks and contacts live, wiring their AI tool and running a first clean session, in conversation.
-**Trigger:** "set up Harold", "install Harold", "help me get started with Harold", a first run in a fresh copy of the starter, or `bin/harold check` or boot saying `origin` is still the public starter or `HAROLD_TZ` is not set. Also when the operator points their AI tool at the starter repository and asks for Harold.
+**Purpose:** Walk a new operator through choosing where Harold lives, making their own private copy, setting their name and time zone, saying where their tasks and contacts live, wiring their harness and running a first clean session, in conversation.
+**Trigger:** "set up Harold", "install Harold", "help me get started with Harold", a first run in a fresh copy of the starter, or `bin/harold check` or boot saying `origin` is still the public starter or `HAROLD_TZ` is not set. Also when the operator points their harness at the starter repository and asks for Harold.
 
 Harold is plain Markdown files in a git repository plus a small command-line program (`bin/harold`, Node, and `bin/harold-index`, Python standard library only). There is no database, no server and no account to create beyond git hosting.
 
@@ -13,7 +13,7 @@ Harold is plain Markdown files in a git repository plus a small command-line pro
 - **One step at a time, in order.** Say what the step is for in one sentence, ask what you need, do it, confirm it in one line, and move on.
 - **Say this early, in plain words:** Harold saves the operator's work by committing it with git and pushing it to their own private repository at the end of every turn. That repository will hold their working life (people, meetings, decisions), so it must be private, and it must be theirs.
 - **If the operator stops partway,** the next session picks up where this one left off: `bin/harold check` names what is still missing, and this playbook resumes at the first unfinished step.
-- **You need a shell.** Setup needs to run commands, on the operator's computer or in a cloud session. On a computer, git, Node 18 or newer and Python 3.8 or newer must be installed (help the operator install whichever is missing); cloud sessions usually have them. If your tool can only chat, say so and ask the operator to paste the same instruction into an AI tool that can run commands.
+- **You need a shell.** Setup needs to run commands, on the operator's computer or in a cloud session. On a computer, git, Node 18 or newer and Python 3.8 or newer must be installed (help the operator install whichever is missing); cloud sessions usually have them. If your tool can only chat, say so and ask the operator to paste the same instruction into a harness that can run commands.
 
 ---
 
@@ -21,9 +21,9 @@ Harold is plain Markdown files in a git repository plus a small command-line pro
 
 **First, ask where the operator wants to keep Harold.** Explain the two ways in plain words and let them choose. They can change their mind later: either way, everything is in their private repository.
 
-> **1. In the cloud.** Harold lives only in your private GitHub repository. You start a session in your AI tool's cloud from that repository, it copies Harold at the start and saves back at the end of every turn. Nothing stays on your computer, and you can pick up from any device. You need an AI tool that runs cloud sessions from a GitHub repository.
+> **1. In the cloud.** Harold lives only in your private GitHub repository. You start a session in your harness's cloud from that repository, it copies Harold at the start and saves back at the end of every turn. Nothing stays on your computer, and you can pick up from any device. You need a harness that runs cloud sessions from a GitHub repository.
 >
-> **2. On your own computer.** Harold is a folder on your computer, which you open in your AI tool there. It is still saved to your private GitHub repository at the end of every turn. Your computer needs git, Node and Python.
+> **2. On your own computer.** Harold is a folder on your computer, which you open in your harness there. It is still saved to your private GitHub repository at the end of every turn. Your computer needs git, Node and Python.
 
 Keep the folder out of synced folders (cloud drives) if you can: they can evict files.
 
@@ -78,7 +78,7 @@ Ask the operator which one to three projects they are working on now, and who th
 
 ## Step 8: Start the First Session
 
-Run `bin/harold close` once: it commits and pushes the setup to the operator's private repository. Tell them in one line what was set up, where Harold lives and how to start a session from now on (open the folder in their tool, or start a cloud session on the repository). Optional extras they can ask for later: a scheduled morning brief (`playbooks/core/morning-brief.md`, `.github/workflows-optional/`), and updates to Harold's own machinery (`bin/harold update --dry-run`).
+Run `bin/harold close` once: it commits and pushes the setup to the operator's private repository. Tell them in one line what was set up, where Harold lives and how to start a session from now on (open the folder in their harness, or start a cloud session on the repository). Optional extras they can ask for later: a scheduled morning brief (`playbooks/core/morning-brief.md`, `.github/workflows-optional/`), and updates to Harold's own machinery (`bin/harold update --dry-run`).
 
 ---
 

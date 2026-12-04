@@ -13,7 +13,7 @@ The workspace root is what `bin/harold root` prints; every read and write uses a
 
 **It fits the hook output.** Boot keeps its printout under `HAROLD_HOOK_BUDGET` (default 9,000 characters; normally about 6,000), so the whole of it reaches the model. Each section is short: one line for the core files and one for the playbooks (what each is for is in `playbooks/README.md`), the always-on monitors on one line, the active projects on one line (`bin/harold where` and `bin/harold pulse` for the rest), alert counts and the top three, task counts and the five most pressing. Safety warnings print in full (origin looks like the public starter, a secret in `office/settings`, that file ignored by git); upkeep warnings fold into one line pointing at `bin/harold check`, which lists them all. If the printout grows past the budget, the lowest-priority sections give way to a one-line pointer; the date, the monitors, the warnings, waiting writes, the scheduled work and the exit condition are never cut. A terminal boot is printed whole.
 
-Harold is platform-, model- and harness-agnostic: it works the same in any harness that can read `AGENTS.md` and run a shell command, with whichever model that tool runs. Every supported harness with lifecycle hooks is wired (table below), so boot and close run on their own.
+Harold is platform-, model- and harness-agnostic: it works the same in any harness that can read `AGENTS.md` and run a shell command, with whichever model that harness runs. Every supported harness with lifecycle hooks is wired (table below), so boot and close run on their own.
 
 ## What close does
 
@@ -28,7 +28,7 @@ Then it commits and pushes the repo. It never blocks: anything missing is printe
 
 ## Where hooks do not run
 
-If boot's output is already in your context, it ran: do not run it again. In a tool without hooks, or where they did not fire, run `bin/harold boot` yourself as your first action, and `bin/harold close` as your last action of every turn (`bin/harold close --final` when the session ends). Each command can run in its own shell: boot records the session in `office/logs/.last-boot` (gitignored), and a close with no session id uses that latest boot as its baseline, so only what changed since the boot counts. Read what close prints: if it lists problems, fix them and run it again.
+If boot's output is already in your context, it ran: do not run it again. In a harness without hooks, or where they did not fire, run `bin/harold boot` yourself as your first action, and `bin/harold close` as your last action of every turn (`bin/harold close --final` when the session ends). Each command can run in its own shell: boot records the session in `office/logs/.last-boot` (gitignored), and a close with no session id uses that latest boot as its baseline, so only what changed since the boot counts. Read what close prints: if it lists problems, fix them and run it again.
 
 **If boot cannot run at all**, do its checks by hand:
 1. Get today's actual date and weekday with `date "+%Y-%m-%d %A"`. Never infer the date from context, file contents or memory: it will be wrong.

@@ -1,21 +1,21 @@
 # Contributing to Harold
 
-Thank you for helping improve Harold. This page covers how to report a problem, how to ask for wiring for another AI tool and how to propose a change.
+Thank you for helping improve Harold. This page covers how to report a problem, how to ask for wiring for another harness and how to propose a change.
 
 ## Before You Start
 
 - **Never paste your own workspace content.** Your Harold workspace holds your notes, contacts and settings. An issue or pull request is public. Describe the problem in general terms, and strip names, keys and anything private from logs.
 - **Keep to Harold's machinery.** A contribution changes how Harold works for everyone: its structure, playbooks, boot and close, the checks, or the harness wiring. Your own notes, settings and preferences stay in your workspace.
-- **Harold works with any AI tool and any model.** A change must not favour or assume one harness or model. Name a tool only where it is wiring, listed alongside the others Harold supports.
+- **Harold works with any harness and any model.** A change must not favour or assume one harness or model. Name a harness only where it is wiring, listed alongside the others Harold supports.
 - **Only what every user needs.** A change goes in only if you can say why every Harold user needs it. Anything that only makes sense for one person's way of working belongs in that person's own copy.
 
 ## Report a Problem
 
 Open an issue with the **Bug report** form. Say what you ran, what you expected and what happened, and include the output of `bin/harold check`, with anything private removed.
 
-## Ask for Wiring for Another Tool
+## Ask for Wiring for Another Harness
 
-Harold runs in any AI tool that can read `AGENTS.md` and run a shell command, and is wired with hooks or plugins for many (the list is in `playbooks/core/harness-wiring.md`). To ask for another tool, open an issue with the **Harness or tool request** form and link the tool's documentation for session hooks or plugins.
+Harold runs in any harness that can read `AGENTS.md` and run a shell command, and is wired with hooks or plugins for many (the list is in `playbooks/core/harness-wiring.md`). To ask for another harness, open an issue with the **Harness request** form and link the harness's documentation for session hooks or plugins.
 
 ## Propose a Change
 

@@ -1,6 +1,6 @@
 # Harold
 
-Harold is the office the operator's agents live in, and their second brain. Any agent, in any tool, arrives already knowing the operator's working life (their projects, people and commitments, and how they want work done) and continues exactly where the last one left off, so they never have to explain themselves twice. Every session leaves Harold knowing more and working better, so that Harold carries the load instead of them. It delivers this through its records, which hold everything it knows; its playbooks, which say how recurring work is done; and this constitution, which tells every session how to work within it and changes only when the operator decides.
+Harold is the office the operator's agents live in, and their second brain. Any agent, in any harness, arrives already knowing the operator's working life (their projects, people and commitments, and how they want work done) and continues exactly where the last one left off, so they never have to explain themselves twice. Every session leaves Harold knowing more and working better, so that Harold carries the load instead of them. It delivers this through its records, which hold everything it knows; its playbooks, which say how recurring work is done; and this constitution, which tells every session how to work within it and changes only when the operator decides.
 
 The operator is whoever owns this copy of Harold. Their name, time zone and how they like to be addressed are in `office/settings` and on the records Harold keeps about them.
 
@@ -39,5 +39,5 @@ Before any work, even a pasted task: act on what start-up printed, running the w
 ## Protecting Harold
 
 - **Credentials never go in the files.** Keys and passwords stay outside the repository; close-out refuses to save anything that looks like one.
-- **No AI attribution in commits**, in any repository, whatever a tool adds by default.
+- **No AI attribution in commits**, in any repository, whatever a harness adds by default.
 - **Harold's own repository is always private.** Close never pushes to the public starter this copy came from, and `bin/harold update` only ever pulls machinery from it, never your records.

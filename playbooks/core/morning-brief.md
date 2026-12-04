@@ -175,7 +175,7 @@ Format:
 [Full prompt]
 ```
 
-The operator launches each prompt as a new session in their tool at the recommended tier. Parallel execution across sessions.
+The operator launches each prompt as a new session in their harness at the recommended tier. Parallel execution across sessions.
 
 ---
 
