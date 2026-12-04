@@ -52,8 +52,8 @@ Ask for the operator's name (as Harold should address them) and their time zone 
 
 Harold keeps tasks and contacts itself, as cards. Someone who already uses a task manager or a CRM should not end up with two lists, so ask once, in plain words:
 
-> **Where do your tasks live?** In Harold (it keeps one card per task), or in a task manager you already use, such as Asana, Linear or Todoist?
-> **Where do your contacts live?** In Harold (a card for each person and company), or in a CRM you already use, such as HubSpot?
+- whether they already use a task manager (such as Asana, Linear or Todoist), or want Harold to manage their tasks;
+- whether they already use a CRM (such as HubSpot), or want Harold to manage their contacts.
 
 Write the answers into `office/settings` yourself: uncomment `HAROLD_TASKS` and `HAROLD_CONTACTS` and set each to `"harold"` or to the tool's name (for example `HAROLD_TASKS="Asana"`). Everyone else leaves both on `"harold"`.
 
