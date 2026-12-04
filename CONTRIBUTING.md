@@ -1,29 +1,34 @@
 # Contributing to Harold
 
-Thank you for helping improve Harold. This page covers how to report a problem, how to ask for a new integration and how to propose a change.
+Thank you for helping improve Harold. This page covers how to report a problem, how to ask for wiring for another AI tool and how to propose a change.
 
-## Before you start
+## Before You Start
 
 - **Never paste your own workspace content.** Your Harold workspace holds your notes, contacts and settings. An issue or pull request is public. Describe the problem in general terms, and strip names, keys and anything private from logs.
-- **Keep to Harold's machinery.** A contribution changes how Harold works for everyone: its structure, playbooks, boot and close, the connector, harold-mcp, the CRM web app or the harness wiring. Your own notes, settings and preferences stay in your workspace.
+- **Keep to Harold's machinery.** A contribution changes how Harold works for everyone: its structure, playbooks, boot and close, the checks, or the harness wiring. Your own notes, settings and preferences stay in your workspace.
 - **Harold works with any AI tool and any model.** A change must not favour or assume one harness or model. Name a tool only where it is wiring, listed alongside the others Harold supports.
+- **Only what every user needs.** A change goes in only if you can say why every Harold user needs it. Anything that only makes sense for one person's way of working belongs in that person's own copy.
 
-## Report a problem
+## Report a Problem
 
 Open an issue with the **Bug report** form. Say what you ran, what you expected and what happened, and include the output of `bin/harold check`, with anything private removed.
 
-## Ask for a new integration
+## Ask for Wiring for Another Tool
 
-Harold has its own task list and its own CRM, and syncs the task list both ways with Linear, Todoist, Asana and Notion. To ask for another task tool or CRM, open an issue with the **Integration request** form. Say which tool, what you need it to do, and whether it has an API with webhooks.
+Harold runs in any AI tool that can read `AGENTS.md` and run a shell command, and is wired with hooks or plugins for many (the list is in `playbooks/core/harness-wiring.md`). To ask for another tool, open an issue with the **Harness or tool request** form and link the tool's documentation for session hooks or plugins.
 
-## Propose a change
+## Propose a Change
 
 1. Fork this repository and make the change on a branch of your fork. Never make it in your own workspace, which holds your private content.
-2. Run the tests: `node --test tests/*.test.js` (and `python3 -m pytest tests/` for the search index).
+2. Run the tests: `node --test tools/tests/*.test.js` and `python3 -m pytest tools/tests/`.
 3. Open a pull request against `main`. Say what the change does and why every Harold user needs it.
 
-Nothing reaches `main` except through a reviewed pull request. Changes to the docs at harold.works are made separately; mention in your pull request if the docs would need to change too.
+Nothing reaches `main` except through a reviewed pull request. Changes to the documentation site are made separately; mention in your pull request if the docs would need to change too.
 
-## Writing style
+## Maintaining the Starter
 
-Harold's playbooks and instructions are read by AI agents and by people. Write plain, short sentences, use the same name for the same thing every time (a playbook is a "playbook", a lesson is a "lesson"), and edit a rule where it lives instead of appending a dated note.
+The starter holds Harold's mechanism and an empty workspace, never anyone's content. Mechanism flows one way, from a working Harold into the starter, and a user's own records never flow back. When you update the starter: copy only machinery (`bin/`, `tools/`, `playbooks/`, the harness wiring and `AGENTS.md`), write rules for "the operator" rather than a named person, keep every model and tool choice a setting rather than a rule, add the new machinery paths to `tools/update-manifest.txt`, and run the whole test suite and `bin/harold check` from a fresh clone before merging.
+
+## Writing Style
+
+Harold's playbooks and instructions are read by AI agents and by people. Write plain, short sentences, use the same name for the same thing every time (a playbook is a "playbook"), and edit a rule where it lives instead of appending a dated note.

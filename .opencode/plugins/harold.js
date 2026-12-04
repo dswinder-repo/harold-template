@@ -5,6 +5,9 @@
 //   each turn session.idle runs `bin/harold close`; when filing is incomplete, the reason goes back into the session as
 //             a new message, so the agent keeps going (bin/harold stops asking after four attempts)
 //   end       a deleted session, or opencode shutting down, runs `bin/harold close --final` (detached)
+// UNCONFIRMED: experimental.chat.system.transform is contested (opencode's newer docs show a different plugin API,
+// Plugin.define with ctx.session.hook("context", ...)). Do not rely on the injected context: AGENTS.md tells the agent to
+// run bin/harold boot first, and that is the boot. The session.idle close below is the part to trust.
 // Source: sst/opencode, packages/plugin/src/index.ts (Hooks) and packages/web/src/content/docs/plugins.mdx.
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"

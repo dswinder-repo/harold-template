@@ -1,0 +1,7 @@
+{
+  "cloud": false,
+  "decided": "Off by default. Set \"cloud\": true to let a scheduler run the clean-up audit (1st and 15th) silently; the operator only hears about it in the morning brief, and only when something is worth their attention.",
+  "notes_file": "office/briefs/housekeeping-notes.md",
+  "prompt": "tools/jobs/housekeeping-prompt.md",
+  "size_budgets": {}
+}

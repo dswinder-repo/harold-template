@@ -1,21 +1,11 @@
-name: Integration request
-description: Ask for Harold to work with another task tool or CRM.
+name: Harness or tool request
+description: Ask for Harold to work with another AI tool.
 labels: ["integration"]
 body:
   - type: markdown
     attributes:
       value: |
-        Harold has its own task list and CRM, and already syncs the task list both ways with Linear, Todoist, Asana and Notion. Use this form to ask for another tool.
-  - type: dropdown
-    id: kind
-    attributes:
-      label: Kind of tool
-      options:
-        - Task tool
-        - CRM
-        - Other
-    validations:
-      required: true
+        Harold runs in any AI tool that can read AGENTS.md and run a shell command, and is wired for many with hooks. Use this form to ask for wiring for another tool.
   - type: input
     id: tool
     attributes:
@@ -26,15 +16,7 @@ body:
   - type: textarea
     id: need
     attributes:
-      label: What you need it to do
-      description: For example, keep tasks in step both ways, or import contacts and log interactions.
+      label: What it offers
+      description: Does it have lifecycle hooks or plugins (session start, end of turn, session end)? Link its documentation.
     validations:
       required: true
-  - type: dropdown
-    id: api
-    attributes:
-      label: Does the tool have an API with webhooks?
-      options:
-        - "Yes"
-        - "API, but no webhooks"
-        - "Not sure"

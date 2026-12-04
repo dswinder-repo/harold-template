@@ -1,5 +1,5 @@
 {
-  "description": "Harold: boot on session start, gate tools until an oversized boot is read, enforce filing on stop. Uses ${CLAUDE_PLUGIN_ROOT}, never relative paths.",
+  "description": "Harold: boot on session start, close (warn and save) on stop. Uses ${CLAUDE_PLUGIN_ROOT}, never relative paths.",
   "hooks": {
     "SessionStart": [
       {
@@ -31,17 +31,6 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/close.sh\" --final",
             "timeout": 240
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/gate.sh\"",
-            "timeout": 10
           }
         ]
       }

@@ -1,0 +1,58 @@
+# Harold-owned machinery: the files `bin/harold update` keeps in step with the public starter.
+#
+# Everything else in the workspace is the operator's and is never touched: people/, companies/, projects/, tasks/,
+# daily/, research/, archive/, office/ (settings, project map, briefs, fixes) and AGENTS.md. When the starter's AGENTS.md
+# changes, update writes AGENTS.md.upstream beside yours to merge by hand.
+#
+# A machinery file edited in the workspace is never overwritten: the starter's copy is written next to it as
+# <file>.upstream and listed, for a session to merge. To keep a path out of updates in one workspace, list it in
+# "skip" in tools/upstream.json.
+#
+# Syntax: one path per line; a trailing / means everything under that directory; * and ** are globs.
+#   seed <path>    added when missing, then the operator's (never updated)
+#   ! <pattern>    excluded
+# This file updates itself first: the starter's copy decides what the starter owns.
+
+tools/update-manifest.txt
+
+# The deterministic floor and its helpers
+bin/
+tools/tests/
+
+# Harold's own software
+tools/harold-plugin/
+tools/harnesses/
+
+# Hook and plugin wiring, one per harness
+.claude/settings.json
+.claude-plugin/
+.codex/
+.cursor/
+.gemini/
+.qwen/
+.grok/
+.clinerules/
+.opencode/
+.amp/
+.agents/plugins/
+.github/hooks/
+.github/actions/
+.github/workflows-optional/
+
+# Scheduled-job prompts
+tools/jobs/brief-prompt.md
+tools/jobs/housekeeping-prompt.md
+
+# Procedures and formats
+playbooks/README.md
+playbooks/core/
+playbooks/record-formats/
+
+.gitignore
+
+# Created when missing, then yours
+seed tools/jobs/housekeeping.json
+seed tools/jobs/sync-map.md
+seed office/settings
+seed office/fixes.md
+seed office/projects.md

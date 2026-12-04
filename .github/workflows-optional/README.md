@@ -4,8 +4,9 @@ GitHub runs only the files in `.github/workflows/`. The files here are scheduled
 
 | File | What it does |
 |---|---|
-| `morning-brief.yml` | Writes Steps 1-2 of the morning brief to `harold/briefs/` before you sit down, on weekdays at your time in your zone. |
-| `housekeeping.yml` | Runs the weekly scan, the monthly full audit and the month-end review silently, once `harold/housekeeping.json` says `"cloud": true`. |
+| `morning-brief.yml` | Writes Steps 1-2 of the morning brief to `office/briefs/` before you sit down, on weekdays at your time in your zone. |
+| `brief-notify.yml` | Sends a phone notice when a brief lands on the default branch (off until `NTFY_TOPIC` is set). Copy it too if you want it. |
+| `housekeeping.yml` | Runs the clean-up audit (the 1st and 15th) silently, once `tools/jobs/housekeeping.json` says `"cloud": true`. |
 
 To turn one on:
 
@@ -15,4 +16,4 @@ cp .github/workflows-optional/housekeeping.yml .github/workflows/
 git add .github/workflows && git commit -m "Turn on scheduled jobs" && git push
 ```
 
-Copy only the one you want. Then add the secrets and variables named at the top of each file (README, "Scheduled jobs in the cloud"). To turn one off, delete its copy from `.github/workflows/`.
+Copy only the one you want. Then add the secrets and variables named at the top of each file (see the documentation on scheduled jobs). To turn one off, delete its copy from `.github/workflows/`.

@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""
+harold-format-check — check records rewritten into the record formats (playbooks/record-formats/) against their
+originals, so no fact is lost.
+
+  bin/harold-format-check [--base <git-rev>] <file>...
+  bin/harold-format-check "people/Jane Doe.md<-research/jane-doe-dossier.md"   (a merged record)
+
+For each file, compares the working-tree version with the version at --base (default: the repository's first commit) plus any archive file for the record (archive/*/<slug>*.md).
+
+FAIL (must be fixed before committing):
+  - a wiki-link, task or decision reference (H-12, D-16, Q2) or URL in the original that is
+    in neither the new record nor its archive file
+  - a required section of the type's format missing or out of order; a leftover "### Heartbeat" section or a
+    copied FORMAT block; missing frontmatter
+WARN (a person reads these, the fact check decides):
+  - numbers, amounts, percentages and dates in the original not found in the new record or archive (often just
+    reworded, e.g. "Nov 18, 2026" -> "2026-11-18")
+  - over the format's length budget; extra "##" sections; a "##" title not in Title Case (the format's own titles are
+    Title Case and required exactly)
+
+Exit 0 when nothing FAILs, 1 otherwise.
+"""
+import os, re, subprocess, sys, glob
+import importlib.machinery, importlib.util
+
+ROOT = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip() or os.getcwd()
+# Every home comes from the layout table (bin/harold-layout.json); none is spelled here.
+_ll = importlib.machinery.SourceFileLoader('harold_layout', os.path.join(os.path.dirname(os.path.realpath(__file__)), 'harold_layout.py'))
+harold_layout = importlib.util.module_from_spec(importlib.util.spec_from_loader('harold_layout', _ll)); _ll.exec_module(harold_layout)
+LAYOUT = harold_layout.load(ROOT)
+def home(key): return LAYOUT[key]
+BASE_DEFAULT = None  # None: the repository's first commit
+TYPES = {  # folder -> (template, line budget)
+    home('people') + '/': ('person', 50), home('companies') + '/': ('company', 60),
+    home('intel') + '/': ('intel', 150), home('meetings') + '/': ('meeting', 80),
+}
+OPTIONAL = {}
+def project_pages():
+    """Project pages live in their project folders (folder plan, stage 3): every `- card:` in the project map is one."""
+    try: t = open(os.path.join(ROOT, home('projects_map')), encoding='utf-8', errors='replace').read()
+    except OSError: return set()
+    return set(re.findall(r'(?m)^-\s+card:[ \t]*(.+?)[ \t]*$', t))
+PAGES = project_pages()
+MONTHS = {m: i + 1 for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'])}
+
+def template_headings(t):
+    text = open(os.path.join(ROOT, home('templates'), t + '.md'), encoding='utf-8').read().split('<!-- FORMAT')[0]
+    return [h for h in re.findall(r'^## (.+?)\s*$', text, re.M) if '{{' not in h]
+
+SMALL_WORDS = {'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'vs', 'via', 'per', 'with'}
+
+def title_case(h):
+    """A section title in Title Case (Harold's rule): words keep any capitals they have; small words stay lower after the first."""
+    out = []
+    for i, w in enumerate(h.split(' ')):
+        if not re.search(r'[A-Za-z]', w) or any(c.isupper() for c in w) or re.search(r'[\d`\[\]_/@\\.:]|https?', w) or (i and w.lower() in SMALL_WORDS): out.append(w)
+        else: out.append('-'.join(p[:1].upper() + p[1:] for p in w.split('-')))
+    return ' '.join(out)
+
+def git_show(rev, rel):
+    r = subprocess.run(['git', '-C', ROOT, 'show', f'{rev}:{rel}'], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+def links(t): return {re.split(r'[|#]', m)[0].strip().lower().split('/')[-1] for m in re.findall(r'\[\[([^\]]+)\]\]', t)}
+def refs(t): return set(re.findall(r'\b(?:H|DUS|PRI|D|Q)-\d+\b', t)) | set(re.findall(r'\bL\d{2,}\b', t))
+def urls(t): return {u.rstrip('.,);*`') for u in re.findall(r'https?://[^\s)\]>`"]+', t)}
+
+def dates(t):
+    out = set(re.findall(r'\b\d{4}-\d{2}-\d{2}\b', t))
+    for m, d, y in re.findall(r'\b([A-Z][a-z]{2})[a-z]*\.? (\d{1,2}),? (\d{4})\b', t):
+        if m.lower() in MONTHS: out.add(f'{y}-{MONTHS[m.lower()]:02d}-{int(d):02d}')
+    for d, m, y in re.findall(r'\b(\d{1,2}) ([A-Z][a-z]{2})[a-z]* (\d{4})\b', t):
+        if m.lower() in MONTHS: out.add(f'{y}-{MONTHS[m.lower()]:02d}-{int(d):02d}')
+    return out
+
+def numbers(t):
+    t = re.sub(r'\b\d{4}-\d{2}-\d{2}\b', ' ', t)
+    t = re.sub(r'https?://\S+', ' ', t)
+    return {n.replace(',', '') for n in re.findall(r'\$?\d[\d,]*(?:\.\d+)?\s?(?:%|[KMB]\b|x\b)?', t) if len(re.sub(r'\D', '', n)) >= 2}
+
+FOLD_OVERRIDES = {}
+
+def folded_into(target, pool):
+    """A link to a retired decision note counts as kept when the record links the card the note was folded into."""
+    if any(l.startswith(target + '-20') for l in links(pool)): return True  # repointed to the record's archive copy
+    arch = glob.glob(os.path.join(ROOT, home('archive'), 'decisions', '*.md'))
+    hit = next((f for f in arch if os.path.basename(f)[:-3].lower().startswith(target)), None)
+    if not hit: return False
+    card = FOLD_OVERRIDES.get(target)
+    if not card:
+        m = re.search(r'^project:\s*\[?([^\],\n]+)', open(hit, encoding='utf-8', errors='replace').read(), re.M)
+        card = m.group(1).strip().lower() if m else ''
+    return bool(card) and card in links(pool)
+
+def archive_text(rel):
+    stem = os.path.splitext(os.path.basename(rel))[0]
+    keys = {stem.lower(), stem.lower().replace(' ', '-')}
+    out = []
+    for f in glob.glob(os.path.join(ROOT, home('archive'), '**', '*.md'), recursive=True):
+        b = os.path.basename(f).lower()
+        if any(b.startswith(k) for k in keys): out.append(open(f, encoding='utf-8', errors='replace').read())
+    return '\n'.join(out)
+
+def check(rel, base, src=None):
+    kind = None if os.path.basename(rel) == 'README.md' else ('project', 120) if rel in PAGES else next(((t, b) for p, (t, b) in sorted(TYPES.items(), key=lambda kv: -len(kv[0])) if rel.startswith(p)), None)
+    fails, warns = [], []
+    path = os.path.join(ROOT, rel)
+    if not os.path.exists(path):
+        return [f'file missing (merged into another record? check that record carries everything)'], warns
+    new = open(path, encoding='utf-8', errors='replace').read()
+    old = git_show(base, src or rel)
+    pool = new + '\n' + archive_text(rel)
+    if old is not None:
+        norm = lambda s: {x.lower() for x in s}
+        for name, fn in (('link', links), ('reference', refs), ('URL', urls)):
+            miss = sorted(norm(fn(old)) - norm(fn(pool)))
+            if name == 'link': miss = [m for m in miss if not folded_into(m, pool)]
+            if miss: fails.append(f'{name}s lost: {", ".join(miss[:15])}{" …" if len(miss) > 15 else ""}')
+        nd = sorted(dates(old) - dates(pool) - set(re.findall(r'\b\d{4}-\d{2}-\d{2}\b', pool)))
+        if nd: warns.append(f'dates not found: {", ".join(nd[:15])}')
+        nn = sorted(numbers(old) - numbers(pool))
+        if nn: warns.append(f'numbers not found: {", ".join(nn[:20])}{" …" if len(nn) > 20 else ""}')
+    else:
+        warns.append(f'not in {base}: new record, no original to compare')
+    if not new.startswith('---\n') and os.path.basename(rel) != 'README.md': fails.append('no frontmatter')
+    if re.search(r'^#{2,3} Heartbeat ', new, re.M): fails.append('leftover "Heartbeat" section')
+    if '<!-- FORMAT' in new: fails.append('FORMAT block copied into the record')
+    if kind and not rel.endswith('decision-log-2026.md'):
+        t, budget = kind
+        want = template_headings(t)
+        have = re.findall(r'^## (.+?)\s*$', new, re.M)
+        missing = [h for h in want if h not in have]
+        if missing: fails.append(f'sections missing: {", ".join(missing)}')
+        order = [h for h in have if h in want]
+        if order != [h for h in want if h in have]: fails.append(f'sections out of order: {" / ".join(order)}')
+        notitle = [h for h in have if h != title_case(h)]
+        if notitle: warns.append(f'section titles not in Title Case: {", ".join(notitle)}')
+        extra = [h for h in have if h not in want and h not in OPTIONAL.get(t, set())]
+        if extra: warns.append(f'extra sections: {", ".join(extra)}')
+        n = new.count('\n')
+        if n > budget: warns.append(f'{n} lines, budget about {budget}')
+    return fails, warns
+
+def main(argv):
+    base = BASE_DEFAULT
+    if argv[:1] == ['--base']: base, argv = argv[1], argv[2:]
+    if base is None:
+        roots = subprocess.run(['git', 'rev-list', '--max-parents=0', 'HEAD'], capture_output=True, text=True, cwd=ROOT).stdout.split()
+        base = roots[-1] if roots else 'HEAD'
+    bad = 0
+    for rel in argv:
+        src = None
+        if '<-' in rel: rel, src = rel.split('<-', 1); src = os.path.relpath(os.path.abspath(src), ROOT)
+        rel = os.path.relpath(os.path.abspath(rel), ROOT)
+        fails, warns = check(rel, base, src)
+        if src: rel = f'{rel} (facts from {src})'
+        print(('FAIL ' if fails else 'ok   ') + rel)
+        for f in fails: print('  FAIL ' + f)
+        for w in warns: print('  warn ' + w)
+        bad += bool(fails)
+    print(f'\n{len(argv) - bad} ok, {bad} failing')
+    return 1 if bad else 0
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
