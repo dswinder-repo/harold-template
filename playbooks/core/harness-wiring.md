@@ -60,7 +60,7 @@ The supported harnesses are Claude Code, Codex, Grok Build (formerly Cursor), An
 | Hermes Agent | `tools/harnesses/hermes-config.yaml` | first `pre_llm_call` | `pre_verify` and `on_session_end` | `on_session_finalize` (detached) | merge the `hooks:` block into `~/.hermes/config.yaml`, then approve each hook once, or start with `--accept-hooks`, set `HERMES_ACCEPT_HOOKS=1`, or set `hooks_auto_accept: true` | none |
 | Amp | `.amp/plugins/harold.ts` | first `agent.start` of a thread | `agent.end` | the plugin stops | run `plugins: reload` after adding or changing it | Amp has plugins only, no shell hooks |
 | OpenClaw | `tools/harnesses/openclaw/` | first `before_prompt_build` | `before_agent_finalize` and `agent_end` | `session_end` (detached) | install the plugin, and set `plugins.entries.harold.hooks.allowConversationAccess: true` (see `tools/harnesses/openclaw/README.md`) | none |
-| Any other tool | `AGENTS.md` alone | the agent runs `bin/harold boot` first | the agent runs `bin/harold close` last | `bin/harold close --final` | none | No hooks at all: nothing forces it, the agent follows `AGENTS.md` |
+| Any other harness | `AGENTS.md` alone | the agent runs `bin/harold boot` first | the agent runs `bin/harold close` last | `bin/harold close --final` | none | No hooks at all: nothing forces it, the agent follows `AGENTS.md` |
 
 **Assistant apps without hooks** (chat apps and bots that cannot run lifecycle hooks) have nothing that starts or closes Harold for them. They follow `AGENTS.md` by instruction only: they are asked to run `bin/harold boot` first and `bin/harold close` last, and nothing forces it.
 
