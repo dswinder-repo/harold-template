@@ -8,6 +8,7 @@ location:
 email:
 phone:
 website:
+crm:           # optional: the link to this person in the operator's own CRM, when contacts live there (HAROLD_CONTACTS)
 region:         # e.g. East Coast, Pacific Northwest
 investor_type:  # for investors: VC | PE | Family Office | Strategic | Other
 priority:       # high | medium | low

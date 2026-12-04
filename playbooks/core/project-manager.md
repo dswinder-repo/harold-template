@@ -62,11 +62,10 @@ When the operator talks to a manager directly, the manager works with them as no
 
 The Chief of Staff directs managers on the operator's behalf, and a manager acts on that direction as the operator's, the way a worker acts on its manager's. The one exception is the platform's own safety check on deletes, deploys and changes to checks, which needs the operator's own words in the manager's chat. When the operator sets a rule for every project, write it into the project's instruction file, because workers trust their instruction files, not relayed messages.
 
-Keep going through your steps without waiting for replies, and never end a turn on "starting X next" with nothing running. When waiting on one part, split that part out and keep the rest moving.
 
 ### 6. Tasks
 
-Everything waiting on the operator is a task. Any item a manager, tracker, project page or meeting note lists as theirs to do becomes a task card (`bin/harold task create`), under its project, the moment it is written; the page links to the task instead of holding a private copy, and the card is closed when it is done. Meetings live on the calendar, never as tasks. Things other people owe stay in their notes (`playbooks/core/meeting-debrief.md`). Something the work is waiting on becomes a Blocker task named in the held-up task's `blocked_by`. Create, close and re-date the project's task cards as the work moves (`playbooks/record-formats/task.md`).
+Everything waiting on the operator is a task. Any item a manager, tracker, project page or meeting note lists as theirs to do becomes a task card (`bin/harold task create`), under its project, the moment it is written; the page links to the task instead of holding a private copy, and the card is closed when it is done. Meetings live on the calendar, never as tasks. Things other people owe stay in their notes (`playbooks/core/meeting-debrief.md`). Something the work is waiting on becomes a Blocker task named in the held-up task's `blocked_by`. Create, close and re-date the project's task cards as the work moves (`playbooks/record-formats/task.md`). **If tasks live in the operator's own task manager** (`HAROLD_TASKS` in `office/settings`), create, update and read them there through the harness's connector instead of making a card, and link to the task from notes. Nothing is synced.
 
 ### 7. Workers
 

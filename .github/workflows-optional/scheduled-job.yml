@@ -1,0 +1,93 @@
+name: Harold scheduled job
+
+# NOT RUNNING BY DEFAULT. This file sits in .github/workflows-optional/, which GitHub never runs. It starts
+# running only once you copy it into .github/workflows/ and commit.
+#
+# OPTIONAL, AND A FALLBACK. Every harness with its own scheduler (Claude Code, Codex, GitHub Copilot and Grok
+# Build cloud agents, or a local one) can schedule any job itself; prefer that. This file is for a harness that
+# cannot schedule in the cloud. It runs ANY prompt on a timer on GitHub's machines (no computer of yours needs
+# to be on), with claude, codex, copilot, grok, kimi or qwen, signed in by a stored token or API key, then
+# commits and pushes whatever the prompt changed. The morning brief and the clean-up audit have their own
+# ready-made files (morning-brief.yml, housekeeping.yml); this one is the blank form for anything else.
+#
+# TO USE IT FOR YOUR OWN JOB:
+#   1. Write the job as a prompt file in your repository, e.g. tools/jobs/my-job-prompt.md. Tell it to start
+#      with bin/harold boot and to finish with bin/harold close.
+#   2. Edit the two lines marked EDIT below: the cron (UTC) and PROMPT_FILE. For several jobs, copy this file
+#      under another name, one per job.
+#   3. Copy it into .github/workflows/ and commit:  cp .github/workflows-optional/scheduled-job.yml .github/workflows/
+#   4. Add the model secret for your agent and, if it is not Claude, the variable HAROLD_AGENT. The secrets, per
+#      agent, are listed at the top of morning-brief.yml (for example CLAUDE_CODE_OAUTH_TOKEN, CODEX_AUTH_JSON,
+#      COPILOT_GITHUB_TOKEN, GROK_AUTH_JSON, KIMI_API_KEY, QWEN_CODING_PLAN_KEY, or an API key).
+#   5. Try it: Actions -> "Harold scheduled job" -> Run workflow.
+#
+# GitHub schedules run in UTC only. Codex and Grok on a subscription share one concurrency group with the other
+# jobs, so two runs never renew the same sign-in at once.
+on:
+  schedule:
+    - cron: '0 13 * * 1-5'   # EDIT: when to run, in UTC (this is 13:00 UTC on weekdays)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ contains(fromJSON('["codex","grok"]'), vars.HAROLD_AGENT) && 'harold-agent-signin' || format('scheduled-job-{0}', github.workflow) }}
+  cancel-in-progress: false
+
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PROMPT_FILE: tools/jobs/my-job-prompt.md   # EDIT: the prompt this job runs
+      HAROLD_TZ: ${{ vars.HAROLD_TZ }}
+      HAROLD_SESSION_ID: github-actions-${{ github.run_id }}
+      HAROLD_AGENT: ${{ vars.HAROLD_AGENT || 'claude' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Check the prompt file exists
+        run: |
+          test -f "$PROMPT_FILE" || { echo "::error::$PROMPT_FILE does not exist, so edit PROMPT_FILE in this workflow"; exit 1; }
+
+      - name: Run the prompt with the agent HAROLD_AGENT names
+        uses: ./.github/actions/harold-agent
+        with:
+          agent: ${{ env.HAROLD_AGENT }}
+          model: ${{ vars.HAROLD_AGENT_MODEL }}
+          base-url: ${{ vars.HAROLD_AGENT_BASE_URL }}
+          prompt-file: ${{ env.PROMPT_FILE }}
+          log-file: /tmp/scheduled-job.log
+          max-turns: 100
+          commands: "bin/harold,cat,date,ls,git log,git status,git diff"
+          # Subscription first; the API key is for when you have none (the secrets are listed at the top of this file).
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          anthropic-base-url: ${{ secrets.ANTHROPIC_BASE_URL }}
+          anthropic-auth-token: ${{ secrets.ANTHROPIC_AUTH_TOKEN }}
+          anthropic-model: ${{ secrets.ANTHROPIC_MODEL || vars.ANTHROPIC_MODEL }}
+          codex-auth-json: ${{ secrets.CODEX_AUTH_JSON }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          copilot-github-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          grok-auth-json: ${{ secrets.GROK_AUTH_JSON }}
+          xai-api-key: ${{ secrets.XAI_API_KEY }}
+          kimi-api-key: ${{ secrets.KIMI_API_KEY }}
+          qwen-coding-plan-key: ${{ secrets.QWEN_CODING_PLAN_KEY }}
+          custom-command: ${{ vars.HAROLD_AGENT_CMD }}
+          custom-install: ${{ vars.HAROLD_AGENT_INSTALL }}
+          custom-secrets: ${{ vars.HAROLD_AGENT_SECRETS }}
+          # Only a custom agent that names secrets gets them, and only the ones it names (bin/harold-agent-auth).
+          all-secrets: ${{ vars.HAROLD_AGENT == 'custom' && vars.HAROLD_AGENT_SECRETS != '' && toJSON(secrets) || '' }}
+
+      # The checkout is thrown away after this run, so save whatever the job changed.
+      - name: Save what the job changed (commit and push)
+        run: |
+          git config user.name "harold-bot"
+          git config user.email "harold-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed."; else
+            git commit -m "Scheduled job: $PROMPT_FILE"
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

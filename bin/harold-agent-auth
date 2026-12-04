@@ -7,7 +7,7 @@
  *   harold-agent-auth env       custom agents: export the secrets HAROLD_AGENT_SECRETS names (prints shell lines)
  *
  * SIGN-IN FILES (restore, save). Some agents sign in with your subscription through an OAuth session kept in
- * a file: Codex (~/.codex/auth.json), Gemini CLI (~/.gemini/oauth_creds.json), Grok Build (~/.grok/auth.json).
+ * a file: Codex (~/.codex/auth.json), Grok Build (~/.grok/auth.json).
  * You store that file as a repository secret. The agent renews the session by itself, and with Codex each
  * renewal hands back a new refresh token and retires the old one (its auth server rejects a reused one with
  * `refresh_token_reused`), so after the first renewal the secret is a stale snapshot. The workflow therefore
@@ -25,7 +25,7 @@
  * and whoever can decrypt the cache could already read the secret. AES-256-GCM authenticates the file: a
  * wrong key or an altered file is rejected, never half-used. Nothing here prints a credential.
  *
- *   HAROLD_SIGNIN_NAME    codex | gemini | grok | ... (names the cache file and binds the key)
+ *   HAROLD_SIGNIN_NAME    codex | grok | ... (names the cache file and binds the key)
  *   HAROLD_SIGNIN_FILE    where the agent reads the file (a leading ~/ is your home)
  *   HAROLD_SIGNIN_SECRET  the secret's contents
  *   RUNNER_TEMP           where the encrypted copy and the fingerprint live (default: the system temp dir)

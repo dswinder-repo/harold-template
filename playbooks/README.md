@@ -16,9 +16,9 @@ Run on every message the operator sends, in the same turn, with no trigger neede
 | What Harold detects | Action |
 |---------------------|--------|
 | Before any output | `core/pre-flight-verification.md` (names, dates, context, filing) |
-| A new name with business context (organization, title, deal, meeting, intro), or any interaction with a contact | `core/contacts.md`: the full chain (cards, task, research, downstream playbook) |
+| A new name with business context (organization, title, deal, meeting, intro), or any interaction with a contact | `core/contacts.md`: the full chain (cards, task, research, downstream playbook); the operator's own CRM when `HAROLD_CONTACTS` names one |
 | A new project, client, engagement, venture or workstream that `bin/harold where` cannot resolve | `core/project-intake.md`: folder, map entry, card, cross-links. The operator never announces a new project; they start working on it. |
-| A task signal ("done", "started", "blocked", a new task) | Update the task cards at once (`bin/harold task start|done|update|create`); when something holds a task up, create a Blocker task ("Blocker: waiting on <who or what> for <task>") and name it in the held-up task's `blocked_by`. Rules: `record-formats/task.md` |
+| A task signal ("done", "started", "blocked", a new task) | Update the task cards at once (`bin/harold task start|done|update|create`); when something holds a task up, create a Blocker task ("Blocker: waiting on <who or what> for <task>") and name it in the held-up task's `blocked_by`. Rules: `record-formats/task.md`. If tasks live in the operator's own task manager (`HAROLD_TASKS` in `office/settings`), do all of this there through the harness's connector instead of cards |
 | New intel (news, market data, meeting notes, a strategic insight) | `core/analyst.md`: apply it across the knowledge base, never just note it |
 | Research from 3+ sources, or analysis worth keeping | File it in `research/` or on the project card it belongs to |
 | A file dropped or source material pasted | Save it with its project first (`assets/` or `research/`, dated, original format), then process it the same turn (`core/compile.md`). Never ask what to do with it |
@@ -49,7 +49,7 @@ Run on every message the operator sends, in the same turn, with no trigger neede
 
 ## Time Triggers
 
-Timed jobs run as scheduled tasks in whatever scheduler your tools offer; the Chief of Staff's start-up prints the alerts it acts on and tells the operator about (`core/chief-of-staff.md` → Start-Up).
+Timed jobs run as scheduled tasks in your harness's own scheduler, cloud or local (or, as a fallback, the optional GitHub workflows); the Chief of Staff's start-up prints the alerts it acts on and tells the operator about (`core/chief-of-staff.md` → Start-Up).
 
 | Condition | Fires |
 |-----------|-------|
@@ -68,11 +68,11 @@ All paths resolve from the workspace root (`bin/harold root`).
 | Constitution | `AGENTS.md` |
 | Project map | `office/projects.md` (`bin/harold where <topic>`, `bin/harold pulse`) |
 | Who is running | the tool's live session list; each project page names its manager in `manager:` |
-| Scheduled work | tasks in your tool's scheduler, or the optional workflows in `.github/workflows-optional/` |
+| Scheduled work | tasks in your harness's own scheduler (cloud or local), or, as a fallback, the optional GitHub workflows in `.github/workflows-optional/` |
 | Harold's fix list | `office/fixes.md` |
 | Settings (non-secret) | `office/settings` (committed; the environment and `~/.harold/env` override it) |
 | Alerts | worked out from the cards, never saved: `bin/harold alerts`, `bin/harold cold` |
-| Tasks, including Blocker tasks | one card each in `tasks/` (`bin/harold task`) |
+| Tasks, including Blocker tasks | one card each in `tasks/` (`bin/harold task`), or in the operator's own task manager when `HAROLD_TASKS` names one |
 | Record formats | `playbooks/record-formats/` (one format per record type) |
 | Search index and link graph | `tools/index/search.db` (gitignored; `bin/harold search`, `related`, `backlinks`) and its committed copy `tools/index/graph.json` |
 | Cross-file cascade rules | `tools/jobs/sync-map.md` |

@@ -191,3 +191,13 @@ test('boot names the operator when HAROLD_OPERATOR is set, and prints nothing wh
   const off = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'op-2', HAROLD_OPERATOR: '' });
   assert.doesNotMatch(off.out, /^Operator:/m);
 });
+
+test('boot says when tasks or contacts live in the operator\'s own tool, and says nothing when Harold keeps them', () => {
+  const w = workspace();
+  const on = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'ext-1', HAROLD_TASKS: 'Asana', HAROLD_CONTACTS: 'HubSpot' });
+  assert.match(on.out, /^Tasks live in Asana \(through your harness's connector\); don't make task cards\./m);
+  assert.match(on.out, /^Contacts live in HubSpot /m);
+  const off = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'ext-2', HAROLD_TASKS: 'harold', HAROLD_CONTACTS: '' });
+  assert.doesNotMatch(off.out, /^Tasks live in /m);
+  assert.doesNotMatch(off.out, /^Contacts live in /m);
+});

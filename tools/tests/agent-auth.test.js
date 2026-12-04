@@ -93,15 +93,15 @@ test('the CLI writes changed=… to GITHUB_OUTPUT and never prints a credential'
 
 test('custom agents: named secrets become exports or files; others are never touched; missing ones are named', () => {
   const e = env('custom');
-  const all = JSON.stringify({ GEMINI_API_KEY: "k'ey-1", AGY_SIGNIN: '{"t":1}', UNRELATED_SECRET: 'nope', github_token: 'ghs_x' });
-  const out = aa.customEnv({ ...e, HAROLD_ALL_SECRETS: all, HAROLD_AGENT_SECRETS: 'GEMINI_API_KEY, AGY_SIGNIN:~/.agy/creds.json' });
-  assert.strictEqual(out, `export GEMINI_API_KEY='k'\\''ey-1'`);
+  const all = JSON.stringify({ XAI_API_KEY: "k'ey-1", AGY_SIGNIN: '{"t":1}', UNRELATED_SECRET: 'nope', github_token: 'ghs_x' });
+  const out = aa.customEnv({ ...e, HAROLD_ALL_SECRETS: all, HAROLD_AGENT_SECRETS: 'XAI_API_KEY, AGY_SIGNIN:~/.agy/creds.json' });
+  assert.strictEqual(out, `export XAI_API_KEY='k'\\''ey-1'`);
   assert.ok(!out.includes('nope') && !out.includes('ghs_x'));
   const f = path.join(e.dir, '.agy', 'creds.json');
   assert.strictEqual(fs.readFileSync(f, 'utf8'), '{"t":1}');
   assert.strictEqual(fs.statSync(f).mode & 0o777, 0o600);
   // The quoted export round-trips through a shell exactly.
-  const sh = spawnSync('bash', ['-c', `${out}; printf %s "$GEMINI_API_KEY"`], { encoding: 'utf8' });
+  const sh = spawnSync('bash', ['-c', `${out}; printf %s "$XAI_API_KEY"`], { encoding: 'utf8' });
   assert.strictEqual(sh.stdout, "k'ey-1");
   assert.throws(() => aa.customEnv({ ...e, HAROLD_ALL_SECRETS: all, HAROLD_AGENT_SECRETS: 'NOT_SET' }), /not set: NOT_SET/);
   assert.throws(() => aa.customEnv({ ...e, HAROLD_ALL_SECRETS: all, HAROLD_AGENT_SECRETS: 'bad name' }), /not a secret name/);
