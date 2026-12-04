@@ -26,14 +26,12 @@ name: Harold morning brief
 # (repository variable HAROLD_BRIEF_WINDOW_HOURS changes that; 0 = no limit).
 #
 # WHICH AI TOOL WRITES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
-# claude, codex, cursor, gemini, copilot, grok, kimi, qwen, or custom (any other headless agent CLI, through
+# claude, codex, copilot, grok, kimi, qwen, or custom (any other headless agent CLI, through
 # HAROLD_AGENT_CMD). Every agent runs on your subscription if you have one; an API key is only for when you
 # don't, and when both secrets are present the subscription is used. The secrets, per agent:
 #   claude   CLAUDE_CODE_OAUTH_TOKEN (Pro/Max, from `claude setup-token`) | ANTHROPIC_API_KEY
 #            or another provider's coding plan: ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN (+ ANTHROPIC_MODEL)
 #   codex    CODEX_AUTH_JSON (ChatGPT plan: auth.json of a separate `codex login`) | OPENAI_API_KEY
-#   cursor   CURSOR_API_KEY (a User API key from your Cursor account)
-#   gemini   GEMINI_OAUTH_CREDS (Google sign-in: ~/.gemini/oauth_creds.json) | GEMINI_API_KEY
 #   copilot  COPILOT_GITHUB_TOKEN (fine-grained token with "Copilot Requests"; needs a Copilot plan)
 #   grok     GROK_AUTH_JSON (SuperGrok: auth.json of a separate `grok login`) | XAI_API_KEY
 #   kimi     KIMI_API_KEY (a Kimi Code key)        qwen  QWEN_CODING_PLAN_KEY (Alibaba Cloud Coding Plan)
@@ -43,7 +41,7 @@ name: Harold morning brief
 # .github/actions/harold-agent runs whichever you pick; the gate, the prompt
 # (tools/jobs/brief-prompt.md) and the commit/push step are the same for all.
 #
-# ONE AT A TIME FOR SIGN-IN FILES. Codex, Gemini CLI and Grok keep a subscription sign-in in a file that the
+# ONE AT A TIME FOR SIGN-IN FILES. Codex and Grok keep a subscription sign-in in a file that the
 # agent renews by itself (a Codex renewal retires the previous token). The job keeps the renewed copy in the
 # Actions cache, encrypted (bin/harold-agent-auth), and with those agents this workflow and housekeeping.yml
 # share one concurrency group, so two runs never renew the same sign-in at once.
@@ -85,8 +83,8 @@ permissions:
   contents: write
 
 concurrency:
-  # Codex, Gemini CLI and Grok on a subscription: shared with housekeeping.yml (see above).
-  group: ${{ contains(fromJSON('["codex","gemini","grok"]'), vars.HAROLD_AGENT) && 'harold-agent-signin' || 'morning-brief' }}
+  # Codex and Grok on a subscription: shared with housekeeping.yml (see above).
+  group: ${{ contains(fromJSON('["codex","grok"]'), vars.HAROLD_AGENT) && 'harold-agent-signin' || 'morning-brief' }}
   cancel-in-progress: false
 
 jobs:
@@ -149,9 +147,6 @@ jobs:
           anthropic-model: ${{ secrets.ANTHROPIC_MODEL || vars.ANTHROPIC_MODEL }}
           codex-auth-json: ${{ secrets.CODEX_AUTH_JSON }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          cursor-api-key: ${{ secrets.CURSOR_API_KEY }}
-          gemini-oauth-creds: ${{ secrets.GEMINI_OAUTH_CREDS }}
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           copilot-github-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           grok-auth-json: ${{ secrets.GROK_AUTH_JSON }}
           xai-api-key: ${{ secrets.XAI_API_KEY }}

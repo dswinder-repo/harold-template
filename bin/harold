@@ -939,7 +939,7 @@ const MONITORS = [
 ];
 
 const SECRET_PATTERNS = [/sb_secret_[A-Za-z0-9_-]{10,}/, /sk-or-v1-[a-f0-9]{20,}/, /sk-ant-[A-Za-z0-9_-]{20,}/, /eyJhbGciOi[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, /ghp_[A-Za-z0-9]{30,}/, /github_pat_[A-Za-z0-9_]{30,}/, /AKIA[0-9A-Z]{16}/, /-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----/, /xox[bp]-[A-Za-z0-9-]{20,}/, /lin_api_[A-Za-z0-9]{20,}/, /OPENROUTER_API_KEY\s*[=:]\s*["']?sk-/,
-  // OpenAI keys, Cursor keys, and a pasted Codex/OAuth sign-in file (any agent the scheduled jobs can run).
+  // OpenAI keys, agent keys, and a pasted Codex/OAuth sign-in file (any agent the scheduled jobs can run).
   /sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}/, /crsr_[A-Za-z0-9_-]{20,}/, /"refresh_token"\s*:\s*"[^"\s]{20,}"/];
 function secretScan(root, files) {
   const hits = [];
