@@ -56,7 +56,7 @@ name: Harold housekeeping
 # Cost: about 240 short runs a month; on a private repository each counts as at least one Actions minute.
 # Only the audit days run a model.
 #
-# Prefer a Claude Code routine (or any other scheduler)? Skip this file (do not copy it) and schedule a daily run whose
+# Prefer your harness's own scheduler (cloud or local)? Skip this file (do not copy it) and schedule a daily run whose
 # prompt is the contents of tools/jobs/housekeeping-prompt.md, with HAROLD_TZ in its environment. The same gate
 # decides which job, if any, is due; harold close inside the routine saves the work.
 on:

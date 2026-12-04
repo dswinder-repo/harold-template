@@ -218,3 +218,15 @@ test('brief-notify.yml: off without NTFY_TOPIC, notices only for drafts a push a
   assert.match(y, /--diff-filter=A/);
   assert.match(y, /bin\/harold brief notify --date=/);
 });
+
+test('scheduled-job.yml: a generic optional job: cron and prompt file to edit, runs the agent action, fails loudly, saves changes', needsStarter, () => {
+  const y = fs.readFileSync(path.join(ROOT, '.github/workflows-optional/scheduled-job.yml'), 'utf8');
+  assert.match(y, /- cron: '[^']+'/);
+  assert.match(y, /PROMPT_FILE: tools\/jobs\/\S+\.md/);
+  assert.match(y, /uses: \.\/\.github\/actions\/harold-agent/);
+  assert.match(y, /prompt-file: \$\{\{ env\.PROMPT_FILE \}\}/);
+  assert.doesNotMatch(y, /if-no-credential: skip/);
+  for (const s of ['CLAUDE_CODE_OAUTH_TOKEN', 'CODEX_AUTH_JSON', 'COPILOT_GITHUB_TOKEN', 'GROK_AUTH_JSON', 'KIMI_API_KEY', 'QWEN_CODING_PLAN_KEY']) assert.match(y, new RegExp(s));
+  assert.match(y, /git push origin/);
+  assert.ok(fs.readFileSync(path.join(ROOT, '.github/workflows-optional/README.md'), 'utf8').includes('scheduled-job.yml'));
+});

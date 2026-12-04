@@ -42,6 +42,10 @@ Harold needs a harness (an AI coding tool or agent app) that can read `AGENTS.md
 
 Where a harness can't run a hook, or doesn't pass a hook's output to the AI, the AI runs `bin/harold boot` itself, as `AGENTS.md` tells it to. That is the case for Kimi Code and goose at the start of a session, and a fallback for Grok Build, whose start-of-session timing isn't guaranteed. The full table, with what runs at the start of a session, the end of every turn and the end of a session, is in `playbooks/core/harness-wiring.md`.
 
+## Scheduling Jobs
+
+Any recurring job (the morning brief, the twice-monthly upkeep, or anything you write) can be scheduled with your harness's own scheduler, in the cloud or on your computer; Claude Code, Codex, GitHub Copilot and Grok Build cloud agents, for example, run a prompt on a timer with your computer off. As a fallback for a harness that cannot schedule in the cloud, the starter includes a GitHub-hosted job that runs any prompt on a timer with your computer off, using claude, codex, copilot, grok, kimi or qwen with a stored sign-in token or API key; it ships ready-made for the brief and the upkeep and runs any other prompt too (`.github/workflows-optional/`, off until you copy a file into `.github/workflows/`).
+
 ## Updating
 
 `bin/harold update --dry-run` shows what newer machinery the starter has; `bin/harold update` applies it without touching your records or your edits.

@@ -64,7 +64,7 @@ name: Harold morning brief
 # minute (the Free plan includes 2,000 a month). To use fewer, narrow the cron hours to your morning in
 # UTC, wide enough to cover both daylight-saving offsets, e.g. '35 11-14 * * *' for 06:30 in Chicago.
 #
-# Prefer a Claude Code routine? Skip this file (do not copy it) and create a routine whose prompt is the contents of
+# Prefer your harness's own scheduler (cloud or local)? Skip this file (do not copy it) and create a schedule whose prompt is the contents of
 # tools/jobs/brief-prompt.md, scheduled for your brief time. Its own schedule is the clock; the same gate
 # still keeps it to weekdays and one brief a day.
 on:
