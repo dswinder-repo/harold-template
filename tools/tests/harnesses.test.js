@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * Tests for bin/harold as a lifecycle hook (or behind a small plugin) in every harness beyond Claude Code, Codex
- * and Cursor (those are in tests/hooks.test.js): Gemini CLI, Qwen Code, Copilot CLI, Grok Build, Kimi Code,
- * goose, Hermes Agent, Cline, opencode, Amp and OpenClaw.
+ * and the Grok Build desktop app (those are in tests/hooks.test.js): Antigravity, Qwen Code, Copilot CLI, Grok Build
+ * (desktop and terminal apps), Kimi Code, goose, Hermes Agent, Amp and OpenClaw.
  *
  *   node --test tests/harnesses.test.js
  *
@@ -26,7 +26,7 @@ const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
 
-const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'HAROLD_AGENT', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'CLAUDECODE', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'CURSOR_PROJECT_DIR', 'CURSOR_VERSION', 'GROK_WORKSPACE_ROOT', 'QWEN_PROJECT_DIR', 'GEMINI_PROJECT_DIR'];
+const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'HAROLD_AGENT', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'CLAUDECODE', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'CURSOR_PROJECT_DIR', 'CURSOR_VERSION', 'GROK_WORKSPACE_ROOT', 'QWEN_PROJECT_DIR'];
 function cleanEnv(w, extra = {}) {
   const env = { ...process.env };
   STRIP.forEach(k => delete env[k]);
@@ -60,7 +60,7 @@ const stateOf = (w, id) => JSON.parse(fs.readFileSync(path.join(w.ws, `office/lo
 async function until(fn, ms = 15000) { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; }
 
 // What each tool sends on stdin (field names from its documentation or source).
-const gemini = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/t.json', cwd: '/tmp', hook_event_name: event, timestamp: new Date().toISOString(), ...extra });
+const antigravity = (event, id, extra = {}) => ({ conversationId: id, workspacePaths: ['/tmp'], transcriptPath: '/tmp/t.json', artifactDirectoryPath: '/tmp/a', modelName: 'm', lastUserInput: 'hi', hookEventName: event, cwd: '/tmp', ...extra });
 const qwen = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: event, timestamp: new Date().toISOString(), permission_mode: 'default', ...extra });
 const copilot = (id, extra = {}) => ({ sessionId: id, timestamp: Date.now(), cwd: '/tmp', ...extra });                       // camelCase events
 const copilotVsc = (event, id, extra = {}) => ({ hook_event_name: event, session_id: id, timestamp: new Date().toISOString(), cwd: '/tmp', ...extra }); // PascalCase events
@@ -68,25 +68,42 @@ const grok = (event, id, extra = {}) => ({ hookEventName: event.replace(/[A-Z]/g
 const kimi = (event, id, extra = {}) => ({ hook_event_name: event, session_id: id, cwd: '/tmp', ...extra });
 const goose = (event, id, extra = {}) => ({ event, session_id: id, ...extra });
 const hermes = (event, id, extra = {}) => ({ hook_event_name: event, tool_name: null, tool_input: null, session_id: id, cwd: '/tmp', profile: 'default', extra });
-const cline = (hookName, id, extra = {}) => ({ taskId: id, hookName, clineVersion: '4.0.0', timestamp: String(Date.now()), workspaceRoots: ['/tmp'], ...extra });
 
-test('Gemini CLI: SessionStart answers hookSpecificOutput.additionalContext; AfterAgent warns (never blocks); SessionEnd detaches', () => {
+test('Antigravity: SessionStart answers injectSteps; Stop never continues for a plain warning; continuationActive and the session id (conversationId) are honoured', () => {
   const w = workspace();
-  const b = run(w, ['boot', '--via=gemini'], gemini('SessionStart', 'ge-1', { source: 'startup' }));
+  const b = run(w, ['boot', '--via=antigravity'], antigravity('SessionStart', 'ag-1'));
   assert.strictEqual(b.code, 0, b.err);
   const ctx = json(b);
-  assert.strictEqual(ctx.hookSpecificOutput.hookEventName, 'SessionStart');
-  assert.match(ctx.hookSpecificOutput.additionalContext, /^# HAROLD BOOTED/);
-  assert.match(ctx.hookSpecificOutput.additionalContext, /Harness: gemini-hook/);
+  assert.deepStrictEqual(Object.keys(ctx), ['injectSteps']);
+  assert.strictEqual(ctx.injectSteps.length, 1);
+  assert.deepStrictEqual(Object.keys(ctx.injectSteps[0]), ['systemMessage']);
+  assert.deepStrictEqual(Object.keys(ctx.injectSteps[0].systemMessage), ['systemMessage']);
+  assert.match(ctx.injectSteps[0].systemMessage.systemMessage, /^# HAROLD BOOTED[\s\S]*Harness: antigravity-hook/);
+  assert.ok(fs.existsSync(path.join(w.ws, 'office/logs/.sessions/ag-1.json')), 'conversationId is the session');
   dirty(w);
-  const blocked = json(run(w, ['close', '--via=gemini'], gemini('AfterAgent', 'ge-1', { prompt: 'p', prompt_response: 'r', stop_hook_active: false })));
-  assert.ok(blocked.systemMessage, 'close warns');
-  assert.match(blocked.systemMessage, /filing not complete/);
+  const warned = run(w, ['close', '--via=antigravity'], antigravity('Stop', 'ag-1', { executionNum: 1, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
+  assert.deepStrictEqual(json(warned), { decision: 'stop' }, 'a plain warning lets the agent stop');
+  assert.match(warned.err, /filing not complete/);
   daily(w);
-  assert.deepStrictEqual(json(run(w, ['close', '--via=gemini'], gemini('AfterAgent', 'ge-1', { stop_hook_active: true }))), {});
-  const t0 = Date.now();
-  assert.deepStrictEqual(json(run(w, ['close', '--final', '--via=gemini', '--detach'], gemini('SessionEnd', 'ge-1', { reason: 'exit' }))), {});
-  assert.ok(Date.now() - t0 < 5000);
+  assert.deepStrictEqual(json(run(w, ['close', '--via=antigravity'], antigravity('Stop', 'ag-1', { continuationActive: true, fullyIdle: true }))), { decision: 'stop' });
+});
+
+test('Antigravity input is not mistaken for Grok Build (both are camelCase), with or without --via', () => {
+  const w = workspace();
+  const b = run(w, ['boot'], antigravity('SessionStart', 'ag-2'));
+  assert.match(json(b).injectSteps[0].systemMessage.systemMessage, /Harness: antigravity-hook/);
+});
+
+test('Grok Build desktop app (formerly Cursor): .cursor/hooks.json sessionStart answers {additional_context} so start-up reaches the model', () => {
+  const w = workspace();
+  const hooks = JSON.parse(fs.readFileSync(path.join(w.ws, '.cursor/hooks.json'), 'utf8')).hooks;
+  assert.ok(hooks.sessionStart[0].command.endsWith('/bin/harold" boot --via=cursor'));
+  const input = { conversation_id: 'gd-1', session_id: 'gd-1', hook_event_name: 'sessionStart', workspace_roots: [w.ws], is_background_agent: false, composer_mode: 'agent' };
+  const b = run(w, ['boot', '--via=cursor'], input);
+  assert.strictEqual(b.code, 0, b.err);
+  const ctx = json(b);
+  assert.deepStrictEqual(Object.keys(ctx), ['additional_context']);
+  assert.match(ctx.additional_context, /^# HAROLD BOOTED/);
 });
 
 test('Qwen Code: plain stdout at SessionStart, Claude Code answers at Stop', () => {
@@ -214,23 +231,6 @@ test('Hermes Agent: first-turn pre_llm_call gets {context}; pre_verify warns; la
   assert.deepStrictEqual(json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-1', { is_first_turn: false }))), {});
 });
 
-test('Cline: TaskStart answers contextModification once per task; TaskComplete closes detached and the next TaskStart reports problems', async () => {
-  const w = workspace();
-  const start = json(run(w, ['boot', '--via=cline'], cline('TaskStart', 'cl-1', { taskStart: { taskMetadata: { taskId: 'cl-1', ulid: '', initialTask: 'hi' } } })));
-  assert.strictEqual(start.cancel, false);
-  assert.match(start.contextModification, /^# HAROLD BOOTED[\s\S]*Harness: cline-hook/);
-  assert.ok(start.contextModification.length < 50000, 'inside Cline\'s 50,000-character context limit');
-  dirty(w);
-  const t0 = Date.now();
-  const done = json(run(w, ['close', '--via=cline', '--detach'], cline('TaskComplete', 'cl-1', { taskComplete: { taskMetadata: { taskId: 'cl-1', result: 'ok' } } })));
-  assert.deepStrictEqual(done, { cancel: false, contextModification: '', errorMessage: '' });
-  assert.ok(Date.now() - t0 < 5000, 'inside Cline\'s 30-second hook limit');
-  assert.ok(await until(() => (stateOf(w, 'cl-1').lastProblems || []).length > 0), 'the detached close recorded what is unfiled');
-  const next = json(run(w, ['boot', '--via=cline'], cline('TaskStart', 'cl-1')));
-  assert.match(next.contextModification, /filing not complete[\s\S]*no daily note/);
-  assert.doesNotMatch(next.contextModification, /HAROLD BOOTED/, 'the full context only once per task');
-});
-
 test('The global (user-level) snippets for Kimi and Hermes do nothing outside a Harold workspace', () => {
   const w = workspace();
   const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'not-harold-')); dirs.push(elsewhere);
@@ -267,30 +267,6 @@ function withEnv(w, fn) {
   STRIP.forEach(k => delete process.env[k]);
   return Promise.resolve(fn()).finally(() => { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved); });
 }
-
-test('opencode plugin: boot output joins the system prompt; an idle session with incomplete filing is never nudged', async () => {
-  const w = workspace();
-  await withEnv(w, async () => {
-    const mod = await load(w, '.opencode/plugins/harold.js');
-    assert.deepStrictEqual(Object.keys(mod), ['HaroldPlugin'], 'opencode runs every export as a plugin');
-    const sent = [];
-    const hooks = await mod.HaroldPlugin({ client: { session: { promptAsync: async b => sent.push(b) } }, directory: w.ws, worktree: w.ws });
-    const out = { system: [] };
-    await hooks['experimental.chat.system.transform']({ sessionID: 'oc-1', model: {} }, out);
-    assert.match(out.system.join('\n'), /^# HAROLD BOOTED[\s\S]*Harness: opencode-hook/);
-    const again = { system: [] };
-    await hooks['experimental.chat.system.transform']({ sessionID: 'oc-1', model: {} }, again);
-    assert.strictEqual(again.system.join(), out.system.join(), 'every request of the session carries the same context; boot ran once');
-    dirty(w);
-    await hooks.event({ event: { type: 'session.idle', properties: { sessionID: 'oc-1' } } });
-    assert.strictEqual(sent.length, 0, 'close only warns: no follow-up message is sent');
-    daily(w);
-    await hooks.event({ event: { type: 'session.idle', properties: { sessionID: 'oc-1' } } });
-    assert.strictEqual(sent.length, 0, 'filed: no follow-up either');
-    const none = await mod.HaroldPlugin({ client: {}, directory: w.home, worktree: w.home });
-    assert.deepStrictEqual(none, {}, 'outside a Harold workspace the plugin does nothing');
-  });
-});
 
 test('Amp plugin: agent.start adds the context to the first prompt of a thread; agent.end never forces a continue', async () => {
   const w = workspace();
@@ -336,26 +312,24 @@ test('OpenClaw plugin: before_prompt_build prepends the context once; before_age
 // ───────── the shipped wiring ─────────
 test('Every shipped hook file parses and points each event at bin/harold with the right --via', () => {
   const read = rel => JSON.parse(fs.readFileSync(path.join(SRC, rel), 'utf8'));
-  const g = read('.gemini/settings.json');
-  assert.deepStrictEqual(g.context.fileName, ['AGENTS.md', 'GEMINI.md'], 'Gemini still reads AGENTS.md');
+  const ag = read('.agents/hooks.json').harold;
   const q = read('.qwen/settings.json').hooks, gk = read('.grok/hooks/harold.json').hooks, gs = read('.agents/plugins/harold/hooks/hooks.json').hooks;
   const cp = read('.github/hooks/harold.json').hooks;
   const cmd = (h, ev) => h[ev][0].hooks[0].command;
   const cases = [
-    [g.hooks, 'SessionStart', 'boot --via=gemini'], [g.hooks, 'AfterAgent', 'close --via=gemini'], [g.hooks, 'SessionEnd', 'close --final --via=gemini --detach'],
     [q, 'SessionStart', 'boot --via=qwen'], [q, 'Stop', 'close --via=qwen'], [q, 'SessionEnd', 'close --final --via=qwen'],
     [gk, 'SessionStart', 'boot --via=grok'], [gk, 'Stop', 'close --via=grok'], [gk, 'SessionEnd', 'close --final --via=grok --detach'],
     [gs, 'SessionStart', 'boot --via=goose'], [gs, 'Stop', 'close --via=goose'], [gs, 'SessionEnd', 'close --final --via=goose'],
   ];
+  for (const [ev, tail] of [['SessionStart', 'boot --via=antigravity'], ['Stop', 'close --via=antigravity']]) {
+    assert.strictEqual(ag[ev][0].type, 'command');
+    assert.ok(ag[ev][0].command.endsWith(`/bin/harold" ${tail}`), `${ev}: ${ag[ev][0].command}`);
+    assert.ok(ag[ev][0].timeout >= 1 && ag[ev][0].timeout <= 600, 'Antigravity timeouts are seconds');
+  }
+  assert.deepStrictEqual(Object.keys(ag).sort(), ['SessionStart', 'Stop'], 'Antigravity has no SessionEnd');
   for (const [h, ev, tail] of cases) assert.ok(cmd(h, ev).endsWith(`/bin/harold" ${tail}`), `${ev}: ${cmd(h, ev)}`);
-  assert.ok(g.hooks.SessionStart[0].hooks[0].timeout >= 1000, 'Gemini timeouts are milliseconds');
   for (const [ev, tail] of [['sessionStart', 'boot --via=copilot'], ['agentStop', 'close --via=copilot'], ['sessionEnd', 'close --final --via=copilot --detach']]) assert.ok(cp[ev][0].bash.endsWith(`/bin/harold" ${tail}`), ev);
   assert.strictEqual(read('.agents/plugins/harold/plugin.json').name, 'harold');
-  for (const [f, tail] of [['TaskStart', 'boot --via=cline'], ['TaskComplete', 'close --via=cline --detach'], ['TaskCancel', 'close --via=cline --detach'], ['TaskError', 'close --via=cline --detach'], ['SessionShutdown', 'close --final --via=cline --detach']]) {
-    const p = path.join(SRC, '.clinerules/hooks', f);
-    assert.ok(fs.statSync(p).mode & 0o111, `${f} is executable`);
-    assert.match(fs.readFileSync(p, 'utf8'), new RegExp(`^#!/bin/sh[\\s\\S]*bin/harold" ${tail}\\n$`));
-  }
 });
 
 test('The hook commands resolve the workspace from a subfolder', () => {
@@ -363,13 +337,12 @@ test('The hook commands resolve the workspace from a subfolder', () => {
   const sub = path.join(w.ws, 'people');
   const read = rel => JSON.parse(fs.readFileSync(path.join(w.ws, rel), 'utf8'));
   const cmds = [
-    ['gemini', read('.gemini/settings.json').hooks.SessionStart[0].hooks[0].command, gemini('SessionStart', 'sh-ge'), {}],
+    ['antigravity', read('.agents/hooks.json').harold.SessionStart[0].command, antigravity('SessionStart', 'sh-ag'), {}],
     ['qwen', read('.qwen/settings.json').hooks.SessionStart[0].hooks[0].command, qwen('SessionStart', 'sh-qw'), {}],
     ['copilot', read('.github/hooks/harold.json').hooks.sessionStart[0].bash, copilot('sh-cp'), {}],
     ['grok', read('.grok/hooks/harold.json').hooks.SessionStart[0].hooks[0].command, grok('SessionStart', 'sh-gk'), {}],
     ['grok+root', read('.grok/hooks/harold.json').hooks.SessionStart[0].hooks[0].command, grok('SessionStart', 'sh-gk2'), { GROK_WORKSPACE_ROOT: w.ws }],
     ['goose', read('.agents/plugins/harold/hooks/hooks.json').hooks.SessionStart[0].hooks[0].command.replace('${PLUGIN_ROOT}', path.join(w.ws, '.agents/plugins/harold')), goose('SessionStart', 'sh-gs'), {}],
-    ['cline', `"${path.join(w.ws, '.clinerules/hooks/TaskStart')}"`, cline('TaskStart', 'sh-cl'), {}],
   ];
   for (const [name, c, input, env] of cmds) {
     const r = spawnSync('/bin/sh', ['-c', c], { cwd: sub, encoding: 'utf8', input: JSON.stringify(input), env: cleanEnv(w, env) });

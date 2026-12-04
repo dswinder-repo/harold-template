@@ -17,7 +17,7 @@ body:
     id: harness
     attributes:
       label: AI tool and model
-      description: The harness you ran Harold in (for example Codex, Gemini CLI, Cursor, Claude Code), and the model if you know it.
+      description: The harness you ran Harold in (for example Codex, Antigravity, Grok Build, Claude Code), and the model if you know it.
   - type: input
     id: version
     attributes:

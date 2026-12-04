@@ -276,16 +276,15 @@ function readStdinJson() {
 //   start   how boot's context reaches the model        stop   how close says "filing not complete" (a warning; nothing keeps the agent going)
 //   claude   Claude Code   .claude/settings.json   SessionStart plain stdout | Stop {"decision":"block","reason"}
 //   codex    Codex         .codex/hooks.json       as Claude Code; Stop carries turn_id; SessionEnd ≤3 s → --detach
-//   cursor   Cursor        .cursor/hooks.json      {"additional_context"} | {"followup_message"}, only after a normal finish
-//   gemini   Gemini CLI    .gemini/settings.json   {"hookSpecificOutput":{"additionalContext"}} | AfterAgent {"decision":"block"}
+//   cursor   Grok Build desktop app (formerly Cursor)   .cursor/hooks.json   {"additional_context"} | {"followup_message"}, only after a normal finish
+//   antigravity  Antigravity   .agents/hooks.json   {"injectSteps":[{"systemMessage":{"systemMessage"}}]} | Stop {"decision":"continue","reason"}
 //   qwen     Qwen Code     .qwen/settings.json     plain stdout | as Claude Code
 //   copilot  Copilot CLI   .github/hooks/harold.json  {"additionalContext"} | agentStop {"decision":"block"}
-//   grok     Grok Build    .grok/hooks/harold.json SessionStart output is ignored (see below) | Stop as Claude Code
+//   grok     Grok Build terminal app   .grok/hooks/harold.json   whether SessionStart output reaches the model is not documented | Stop as Claude Code
 //   kimi     Kimi Code     ~/.kimi-code/config.toml    SessionStart output is ignored | Stop: exit 2, reason on stderr
 //   goose    goose         .agents/plugins/harold  SessionStart output is a banner for the person | Stop {"decision":"block"}
 //   hermes   Hermes Agent  ~/.hermes/config.yaml   pre_llm_call {"context"} | pre_verify {"decision":"block"}
-//   cline    Cline         .clinerules/hooks/      TaskStart {"contextModification"} | TaskComplete cannot block
-//   opencode, amp, openclaw: plugins (.opencode/plugins, .amp/plugins, tools/openclaw-plugin) that run bin/harold
+//   amp, openclaw: plugins (.amp/plugins, tools/harnesses/openclaw) that run bin/harold
 //            and translate: plain stdout at start, Claude Code's answers at the end of a turn.
 // noStartContext: the harness never shows session-start output to the model. The hook still registers the session;
 //   when the agent then runs `bin/harold boot` itself (AGENTS.md tells it to), that run adopts the hook's session
@@ -293,16 +292,19 @@ function readStdinJson() {
 // repeatStart: the start event fires on every turn. After the first, boot answers with nothing, or with what the
 //   last close found unfiled, because these harnesses cannot block at the end of a turn (or only sometimes can).
 const HARNESSES = {
-  claude: { label: 'claude-code' }, codex: {}, cursor: {}, gemini: {}, qwen: {}, copilot: {},
+  claude: { label: 'claude-code' }, codex: {}, cursor: {}, antigravity: {}, qwen: {}, copilot: {},
   grok: { noStartContext: true }, kimi: { noStartContext: true }, goose: { noStartContext: true },
-  hermes: { repeatStart: true }, cline: { repeatStart: true },
-  opencode: {}, amp: {}, openclaw: {},
+  hermes: { repeatStart: true },
+  amp: {}, openclaw: {},
 };
 // A harness that also loads another harness's hook file steps aside there when its own Harold wiring exists:
-// Cursor and Grok Build load .claude/settings.json, Grok Build also .cursor/hooks.json, Copilot CLI .claude/settings.json.
+// The Grok Build desktop app (formerly Cursor, key 'cursor') loads .claude/settings.json; the Grok Build terminal app also loads
+// .cursor/hooks.json, and Copilot CLI loads .claude/settings.json.
 const OWN_WIRING = { cursor: '.cursor/hooks.json', grok: '.grok/hooks/harold.json', copilot: '.github/hooks/harold.json' };
 const CURSOR_EVENTS = new Set(['sessionStart', 'stop', 'sessionEnd']);
 function isCursorInput(h) { return !!(h && (typeof h.cursor_version === 'string' || Array.isArray(h.workspace_roots) || CURSOR_EVENTS.has(h.hook_event_name))); }
+// Antigravity's envelope is camelCase too (conversationId, workspacePaths, hookEventName), so it is recognised first.
+function isAntigravityInput(h) { return !!(h && 'conversationId' in h && 'workspacePaths' in h); }
 // Grok Build's envelope is camelCase (hookEventName, sessionId, workspaceRoot, stopHookActive) with snake_case aliases.
 function isGrokInput(h) { return !!(h && ('workspaceRoot' in h || 'hookEventName' in h)); }
 // Copilot CLI runs .claude/settings.json hooks with its "VS Code compatible" payload, which carries an ISO timestamp
@@ -310,7 +312,7 @@ function isGrokInput(h) { return !!(h && ('workspaceRoot' in h || 'hookEventName
 function isCopilotInput(h, via) { return !!(h && via === 'claude' && typeof h.timestamp === 'string' && !('turn_id' in h) && process.env.CLAUDECODE !== '1'); }
 function hookContext(raw, via) {
   const h = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
-  const seen = isCursorInput(h) ? 'cursor' : isGrokInput(h) ? 'grok' : isCopilotInput(h, via) ? 'copilot' : null;
+  const seen = isAntigravityInput(h) ? 'antigravity' : isCursorInput(h) ? 'cursor' : isGrokInput(h) ? 'grok' : isCopilotInput(h, via) ? 'copilot' : null;
   let harness = seen || (via && HARNESSES[via] ? via : null);
   if (!harness && !via && h && h.hook_event_name) harness = 'turn_id' in h ? 'codex' : 'claude';
   if (!harness) return null;  // a terminal, a script, an agent running it by hand
@@ -319,8 +321,8 @@ function hookContext(raw, via) {
   return {
     ...(h || {}),
     hook_event_name: event,
-    session_id: (h && (h.session_id || h.sessionId || h.conversation_id || h.taskId)) || undefined,
-    stop_hook_active: !!(h && (h.stop_hook_active || h.stopHookActive || (typeof h.loop_count === 'number' && h.loop_count > 0) || extra.attempt > 0)),
+    session_id: (h && (h.session_id || h.sessionId || h.conversation_id || h.conversationId || h.taskId)) || undefined,
+    stop_hook_active: !!(h && (h.stop_hook_active || h.stopHookActive || h.continuationActive === true || (typeof h.loop_count === 'number' && h.loop_count > 0) || extra.attempt > 0)),
     first_turn: extra.is_first_turn,
     _harness: harness,
     _via: via || null,
@@ -331,10 +333,9 @@ function startReply(hook, text) {
   const out = o => console.log(JSON.stringify(o));
   switch (hook && hook._harness) {
     case 'cursor': return out({ additional_context: text });
-    case 'gemini': return out({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } });
+    case 'antigravity': return out(text ? { injectSteps: [{ systemMessage: { systemMessage: text } }] } : {});
     case 'copilot': return out({ additionalContext: text });
     case 'hermes': return out(text ? { context: text } : {});
-    case 'cline': return out({ cancel: false, contextModification: text, errorMessage: '' });
     case 'goose': return out({ banner: text.split('\n')[0] });  // shown to the person, never to the model
     case 'kimi': return;                                        // Kimi never reads it
     default: return text ? console.log(text) : undefined;
@@ -363,11 +364,13 @@ function closeReply(hook, kind, text) {
       if (kind === 'block' && hook.hook_event_name === 'pre_verify') { out({ decision: 'block', reason: text }); return 0; }
       if (text) console.error(text);
       out({}); return 0;
-    case 'cline':
-      // TaskComplete cannot keep Cline going: the problems are kept and the next TaskStart hands them to the model.
+    case 'antigravity':
+      // Stop keeps the agent going only with decision "continue" (its reason is injected as a system message);
+      // any other decision lets it stop.
+      if (kind === 'block') { out({ decision: 'continue', reason: text }); return 0; }
       if (text) console.error(text);
-      out({ cancel: false, contextModification: '', errorMessage: '' }); return 0;
-    default:  // Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, Grok Build and the plugins
+      out({ decision: 'stop' }); return 0;
+    default:  // Claude Code, Codex, Qwen Code, Copilot CLI, Grok Build and the plugins
       if (kind === 'block') out({ decision: 'block', reason: text });
       else if (kind === 'notice' && text) out({ systemMessage: text });
       else out({});
@@ -2900,7 +2903,7 @@ function main() {
     if (cmd === 'boot' && hook) { startReply(hook, msg); process.exit(0); }
     console.error(msg); process.exit(2);
   }
-  // Cursor, Grok Build and Copilot CLI also run another harness's hook file (.claude/settings.json; Grok Build also
+  // The Grok Build desktop app, Grok Build terminal app and Copilot CLI also run another harness's hook file (.claude/settings.json; Grok Build also
   // .cursor/hooks.json). Where the harness's own Harold wiring is present, the borrowed hook steps aside and the
   // harness's own hook does the work, once. Without it, the borrowed hook does the work in the harness's format.
   const own = hook && via && hook._harness !== via && OWN_WIRING[hook._harness];
@@ -2948,7 +2951,7 @@ function main() {
     case 'layout': code = cmdLayout(root, opts); break;
     case 'root': console.log(root); break;
     default:
-      console.log(`harold — deterministic floor under Harold (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, cursor, gemini, qwen,\n                     copilot, grok, kimi, goose, hermes, cline, opencode, amp, openclaw); close --detach returns at once\n  file daily|crm ...   (crm: log an interaction, upsert or follow up a contact card, or a contact's task;\n                     payload keys: log_interaction subject, type, occurred_at; upsert_contact warmth, status, priority, email, phone,\n                     location, website, role, region, stage, investor_type, last_contact, next_followup, category, org, labels, notes (new cards only);\n                     crm_task title, action, task_id, description, priority, due_date, project; other keys are ignored)\n  brief start|finish|status|notify   the scheduled morning brief (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (close does this)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print workspace root`);
+      console.log(`harold — deterministic floor under Harold (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, cursor (Grok Build desktop app), antigravity, qwen,\n                     copilot, grok, kimi, goose, hermes, amp, openclaw); close --detach returns at once\n  file daily|crm ...   (crm: log an interaction, upsert or follow up a contact card, or a contact's task;\n                     payload keys: log_interaction subject, type, occurred_at; upsert_contact warmth, status, priority, email, phone,\n                     location, website, role, region, stage, investor_type, last_contact, next_followup, category, org, labels, notes (new cards only);\n                     crm_task title, action, task_id, description, priority, due_date, project; other keys are ignored)\n  brief start|finish|status|notify   the scheduled morning brief (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (close does this)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print workspace root`);
       code = cmd ? 2 : 0;
   }
   process.exit(code);

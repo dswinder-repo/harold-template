@@ -48,9 +48,9 @@ Run `git config user.name` and `git config user.email`. If either is empty, ask 
 
 Ask for the operator's name (as Harold should address them) and their time zone (a name such as `America/Chicago` or `Europe/London`; work it out from their city if they do not know it). Write both into `office/settings` yourself: uncomment `HAROLD_TZ` and `HAROLD_OPERATOR` and fill them in. Without a zone, Harold uses the time zone of whatever machine runs it, which in the cloud is usually UTC.
 
-## Step 4: Wire the Tool They Use
+## Step 4: Wire the Harness They Use
 
-Ask which AI tools the operator works in. Most are already wired by files in this repository (`playbooks/core/harness-wiring.md` lists each tool, its wiring file and any one-time step, such as trusting the hooks or approving them once). Do the one-time step for each tool they named, and for a tool with no hooks rely on the first instruction in `AGENTS.md`, which has the agent run `bin/harold boot` first and `bin/harold close` last. Tools that read user-level config (Kimi Code, Hermes Agent) or need a plugin install (OpenClaw) have their snippets in `tools/harnesses/`.
+Ask which AI harnesses the operator works in. The supported ones are Claude Code, Codex, Grok Build (formerly Cursor), Antigravity, GitHub Copilot (CLI), Amp, Qwen Code, Kimi Code, goose, Hermes Agent and OpenClaw. Most are already wired by files in this repository (`playbooks/core/harness-wiring.md` lists each harness, its wiring file and any one-time step, such as trusting the hooks or approving them once). Do the one-time step for each harness they named, and for any other harness rely on the first instruction in `AGENTS.md`, which has the agent run `bin/harold boot` first and `bin/harold close` last. Harnesses that read user-level config (Kimi Code, Hermes Agent) or need a plugin install (OpenClaw) have their snippets in `tools/harnesses/`. Harold lives in the operator's GitHub repository, so they can work with it from any device where their harness can reach that repository.
 
 ## Step 5: Check It
 
@@ -71,7 +71,7 @@ Run `bin/harold close` once: it commits and pushes the setup to the operator's p
 - [ ] `origin` is the operator's own private repository, and a push to it worked
 - [ ] Git name and email set
 - [ ] `HAROLD_TZ` and the operator's name written to `office/settings`
-- [ ] The operator's tool wired, with its one-time step done
+- [ ] The operator's harness wired, with its one-time step done
 - [ ] `bin/harold check` ends in `RESULT: PASS` with no warning about the time zone or `origin`
 - [ ] First projects and people filed, example removed
 - [ ] First close pushed
