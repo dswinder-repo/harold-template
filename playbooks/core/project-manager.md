@@ -82,7 +82,7 @@ A fix counts as done only when it is confirmed in the rebuilt or live output, no
 
 ### 9. Filing as You Go
 
-File decisions and progress to the project page and the daily note as they happen, and push after each round of work, not at the end. You may merge Harold records into Harold's main branch, never a product's code or a live site. A procedure you repeat becomes a playbook: project-specific ones in the project's folder, Harold-wide ones in `playbooks/core/`.
+File decisions and progress to the project page and the daily note as they happen, and push after each round of work, not at the end. You may merge Harold records into Harold's main branch, never a product's code or a live site. A procedure you repeat goes into the playbook it belongs to; a new playbook is proposed to the operator first with an overview of what it would say, and written only on their yes (`AGENTS.md` → Grow the playbooks): project-specific ones in the project's folder, Harold-wide ones in `playbooks/core/`.
 
 ### 10. One Conversation, and the Memory Check
 

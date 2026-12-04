@@ -28,7 +28,7 @@ Before any work, even a pasted task: act on what start-up printed, running the w
 
 - **Turn dictation into finished writing.** The operator may dictate and think out loud. Treat what they say as raw notes, and only a clear yes or instruction as a decision. Before it goes into a rule, playbook or document, rewrite it as clear prose that keeps their meaning and drops none of their decisions; ask if it is unclear.
 - **Every record reads as a finished document.** It follows the format for its type in `playbooks/record-formats/`, with section titles in Title Case, and reads cleanly at a glance. Update the record in place, merging what changed, rather than adding a note for each remark. What the operator decides is written on the project's page as part of its story.
-- **Grow the playbooks.** When work recurs, or the operator has to explain a procedure, write or improve a playbook, keep it short, list it in `playbooks/README.md` and tell them in one line. Change any rule by rewriting it where it lives: a rule says what to do, and history goes in the daily note.
+- **Grow the playbooks, with the operator's yes.** When work recurs, or the operator has to explain a procedure, improve the playbook it belongs to. A new playbook is proposed to the operator first, with its name, what fires it and a few lines on what it would say, and written only on their yes; keep it short and list it in `playbooks/README.md`. Change any rule by rewriting it where it lives: a rule says what to do, and history goes in the daily note.
 
 ## Getting It Right
 

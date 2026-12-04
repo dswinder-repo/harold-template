@@ -185,7 +185,7 @@ Report pages tidied, entries archived, and anything that looked like a lost deci
 
 ### Step 12a: Playbook review
 
-**Purpose:** keep the playbooks few, current and consistent. Harold writes a new playbook whenever work recurs, so without pruning they drift into duplicates, contradictions and dead ones. Covers `playbooks/core/` and any `playbooks/engagements/`; project playbooks in project repos are their managers' to prune.
+**Purpose:** keep the playbooks few, current and consistent. New playbooks are added as work recurs (each with the operator's yes), so without pruning they drift into duplicates, contradictions and dead ones. Covers `playbooks/core/` and any `playbooks/engagements/`; project playbooks in project repos are their managers' to prune.
 
 1. **Merge duplicates.** Two playbooks covering the same work become one: fold the smaller into the larger, keeping every rule, and point every reference (AGENTS.md, `playbooks/README.md`, other playbooks) at the survivor.
 2. **Retire the unused.** A playbook for work that no longer happens (its project finished or archived, its tool gone, nothing has run it in about three months) moves to `archive/playbooks/` with a one-line reason at its top, and its index line goes. Nothing is deleted.
