@@ -20,7 +20,7 @@ It asks where Harold should live, makes your private copy of this starter, sets 
 
 ## Any AI Harness
 
-Harold lives in your GitHub repository, so you can work with it from any device where your harness can reach that repository.
+Harold lives in your GitHub repository, so you can use it from any device your harness runs on.
 
 Harold needs a harness (an AI coding tool or agent app) that can read `AGENTS.md` and run a shell command. Supported harnesses with hooks or plugins are wired by files in this repository, so Harold starts and closes by itself; any other harness follows `AGENTS.md`, whose first instruction runs `bin/harold boot`.
 
@@ -40,7 +40,7 @@ Harold needs a harness (an AI coding tool or agent app) that can read `AGENTS.md
 | Hermes Agent | `tools/harnesses/hermes-config.yaml` | merge into `~/.hermes/config.yaml`, approve hooks |
 | OpenClaw | `tools/harnesses/openclaw/` | install the plugin, allow conversation hooks |
 
-Where a harness can't run a hook, or doesn't pass a hook's output to the AI, the AI runs `bin/harold boot` itself, as `AGENTS.md` tells it to. That is the case for Kimi Code and goose at the start of a session, and a fallback for Grok Build, whose start-of-session timing isn't guaranteed. Antigravity has no end-of-session hook, which doesn't matter because every turn saves. The full table, with what runs at the start of a session, the end of every turn and the end of a session, is in `playbooks/core/harness-wiring.md`.
+Where a harness can't run a hook, or doesn't pass a hook's output to the AI, the AI runs `bin/harold boot` itself, as `AGENTS.md` tells it to. That is the case for Kimi Code and goose at the start of a session, and a fallback for Grok Build, whose start-of-session timing isn't guaranteed. The full table, with what runs at the start of a session, the end of every turn and the end of a session, is in `playbooks/core/harness-wiring.md`.
 
 ## Updating
 
