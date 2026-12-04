@@ -11,7 +11,7 @@ The calendar is the only list of events (read it through the calendar connector;
 
 - **Prep status:** `Not Started`, `In Progress` or `Complete`, written in the event's prep task (a task card, `bin/harold task create "Prep for <event>" --project <name> --due <date>`) and the project page's Current Status.
 - **Debrief due:** end date + 2 days, as the due date of a debrief task created when prep starts.
-- The event-prep and debrief tasks are the record: when the task is done, the step is done.
+- The event-prep and debrief tasks are the record: when the task is done, the step is done. **If tasks live in the operator's own task manager** (`HAROLD_TASKS` in `office/settings`), create, update and read them there through the harness's connector instead of making a card, and link to the task from notes. Nothing is synced.
 
 The Chief of Staff's start-up reads the calendar and the task list and alerts on an event less than 10 days out whose prep task is open or missing; the Chief of Staff acts on the alert (this playbook) and tells the operator. An event that has ended with its debrief task open prompts the debrief.
 
