@@ -40,7 +40,7 @@ Harold needs a harness (an AI coding tool or agent app) that can read `AGENTS.md
 | Hermes Agent | `tools/harnesses/hermes-config.yaml` | merge into `~/.hermes/config.yaml`, approve hooks |
 | OpenClaw | `tools/harnesses/openclaw/` | install the plugin, allow conversation hooks |
 
-Where a harness cannot run a hook at some point, or does not show a hook's output to the model, the agent runs `bin/harold boot` itself as `AGENTS.md` says (Grok Build's `sessionStart` timing is not guaranteed; Kimi and goose at the start of a session). Antigravity has no end-of-session hook, which is fine because every turn saves. The full table, with what runs at the start of a session, the end of every turn and the end of a session, is in `playbooks/core/harness-wiring.md`.
+Where a harness can't run a hook, or doesn't pass a hook's output to the AI, the AI runs `bin/harold boot` itself, as `AGENTS.md` tells it to. That is the case for Kimi Code and goose at the start of a session, and a fallback for Grok Build, whose start-of-session timing isn't guaranteed. Antigravity has no end-of-session hook, which doesn't matter because every turn saves. The full table, with what runs at the start of a session, the end of every turn and the end of a session, is in `playbooks/core/harness-wiring.md`.
 
 ## Updating
 
