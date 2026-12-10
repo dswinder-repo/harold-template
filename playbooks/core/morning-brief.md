@@ -9,12 +9,14 @@
 
 ## Context
 
-The brief is built around one reality: things change overnight. Emails and late messages arrive before the operator sits down, and Harold cannot see most of them. So the brief deliberately pauses twice:
+The brief is built around one reality: things change overnight. Emails and late messages arrive before the operator sits down. When a mail connector is available in the session, the brief reads overnight mail itself (Step 1, Overnight mail); the operator adds whatever Harold cannot see, such as an inbox with no connector, texts and calls. So the brief deliberately pauses twice:
 
-1. After the non-task intel, to ask **The operator** what came in overnight.
+1. After the intel and overnight mail, to ask **the operator** for anything else they should know today.
 2. After proposing priorities, to ask **them** to confirm them.
 
-Priority-setting is guided, not open-ended. Harold proposes; they confirm, corrects, or adds nuance.
+**Who does the work.** The Chief of Staff runs the brief but does not gather it in its own conversation. It hands the gathering to one worker on a lighter model with a self-contained brief: the memory consolidation, weather, calendar, overnight mail, configured intel and analyst callouts for Step 1, and the system-state pull for Step 2 (tasks, alerts, Blocker tasks, project pages). The worker returns the drafted Step 1 and the Step 2 material. The Chief of Staff presents Step 1, asks the question, sets the priorities with the operator and runs Step 3. When today's draft already exists (Step 0), no worker is needed. In a harness that cannot start workers, the Chief of Staff gathers it itself.
+
+Priority-setting is guided, not open-ended. Harold proposes; they confirm, correct or add nuance.
 
 **Configuration** (the operator's own choices; ask once at first use and write the answers on the operator's person card, then follow them):
 
@@ -45,7 +47,7 @@ The brief runs on demand: no scheduled job writes it unless the operator has swi
    - **UNKNOWN** (origin could not be reached) → retry once; if it still fails, run live and say why.
 2. **Put it on screen.** Present the draft's Step 1 and Step 2 content as written, headed by one line: when it was generated (frontmatter `generated`) and the ages of the sources the draft itself states. Do not re-run the web searches; the job already did them. Alerts are worked out from the cards each time (`bin/harold alerts`), so read them fresh. Only refresh something if the operator asks, or if an item is plainly overtaken (for example a meeting that has already happened).
    Also check `office/briefs/housekeeping-notes.md`: anything still under `## New` (left by unattended jobs after the draft was made) goes in one short **Housekeeping** line at the end; then move those lines under `## Shown`. Nothing there means say nothing.
-3. **Still ask the overnight question.** End with: "You got anything? What came in overnight?" and STOP, exactly as in Step 1. A draft written without the operator could not ask it.
+3. **Still read overnight mail and ask the question.** If a mail connector is available, run Step 1's Overnight mail for anything that arrived after the draft was written. End with: "Anything else I should know today?" and STOP, exactly as in Step 1. A draft written without the operator could not ask it.
 4. **Then Step 2's "First: process overnight updates".** Integrate what they say into the draft's picture, adjust the TOP 3 PRIORITIES if the overnight input changes them (say what changed and why), and ask "Does this look right?"
 5. **Then Step 3** as written below.
 
@@ -101,7 +103,9 @@ Everything below is the live procedure, used when there is no draft.
 
    - *If a news or markets source is unavailable:* drop that section with a one-line note. Analyst mode still runs on whatever intel you do have.
 
-### → End Step 1 with: "You got anything? What came in overnight?"
+5. **Overnight mail.** If a mail connector is available in the session (for example Gmail or Microsoft 365), read the mail that arrived since the last brief or since yesterday evening, and list only what is consequential by the test in `playbooks/core/email-triage.md`: a decision, a commitment, a deadline, a reply the operator is waiting on, or relationship news. One line each, with the sender and what changes; queue the triage playbook to file anything durable. Never list the whole inbox. Name each inbox that was read, and each one that could not be (no connector, or the connector failed), so the operator knows what to add. If no mail connector is available, say "Mail not connected" in one line and continue.
+
+### → End Step 1 with: "Anything else I should know today?"
 
 **STOP. Wait for the operator's answer. Do NOT start Step 2 until they reply** (even "nothing" is an answer).
 
@@ -112,7 +116,7 @@ Everything below is the live procedure, used when there is no draft.
 **Only begin Step 2 after the operator has given overnight context.**
 
 ### First: process overnight updates
-- Integrate what the operator shared (overnight emails, team updates).
+- Integrate the overnight mail Harold read in Step 1 and what the operator added (an inbox Harold cannot read, team updates, texts, calls).
 - Overnight updates add to the system state; they supersede it only where they specifically contradict it.
 - If the updates contain new people, run `playbooks/core/contacts.md`; new projects, `playbooks/core/project-intake.md`; new intel, `playbooks/core/analyst.md`. Do the filing after the brief is presented unless it changes a priority.
 
@@ -182,7 +186,7 @@ The operator launches each prompt as a new session in their tool at the recommen
 ## Rules
 
 1. **Run the 3 steps in order.** Never combine them.
-2. **Stop after Step 1.** Wait for the overnight answer.
+2. **Stop after Step 1.** Wait for the answer to "Anything else I should know today?"
 3. **Stop after the Step 2 priorities.** Wait for confirmation.
 4. **Never skip analyst mode.** The callouts are the whole point.
 5. **Never skip the alerts:** run `bin/harold alerts` and show it.
@@ -195,8 +199,8 @@ The operator launches each prompt as a new session in their tool at the recommen
 ## Completion checklist
 
 - [ ] Step 0: today's draft checked (boot's "Today's morning brief draft"); if READY, shown instead of re-running Steps 1-2
-- [ ] Step 1 presented (memory consolidation, calendar, configured intel sections, analyst callouts) and ended with the overnight question
-- [ ] Waited for the overnight answer
+- [ ] Step 1 presented (memory consolidation, calendar, configured intel sections, analyst callouts, overnight mail or "Mail not connected") and ended with "Anything else I should know today?"
+- [ ] Waited for the answer
 - [ ] Overnight updates integrated; intake/analyst playbooks queued for new people, projects, intel
 - [ ] `bin/harold alerts` read and shown; judgement items (clashes, risks, intel) written fresh with their sources
 - [ ] Pipeline health, blockers and housekeeping notes reported

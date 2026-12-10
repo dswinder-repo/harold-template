@@ -526,7 +526,7 @@ function briefDraftLines(root, today, opts = {}) {
   const stamp = b.fm ? [b.fm.fired && `job fired ${b.fm.fired}`, b.fm.generated && `generated ${b.fm.generated}`, b.fm.source && `source ${b.fm.source}`].filter(Boolean).join(', ') : '';
   const weekday = ![0, 6].includes(dateOf(today.iso).getUTCDay());
   const buf = [`## Today's morning brief draft — ${today.iso}`];
-  if (b.where === 'local') buf.push(`READY: ${path.join(root, b.rel)} (${b.bytes}b${stamp ? ', ' + stamp : ''}). On a start-of-day opener, put it on screen instead of re-running Steps 1-2, then continue per ${L('playbooks')}/core/morning-brief.md Step 0 (ask the overnight question, then Step 3).`);
+  if (b.where === 'local') buf.push(`READY: ${path.join(root, b.rel)} (${b.bytes}b${stamp ? ', ' + stamp : ''}). On a start-of-day opener, put it on screen instead of re-running Steps 1-2, then continue per ${L('playbooks')}/core/morning-brief.md Step 0 (read overnight mail if connected, ask "Anything else I should know today?", then Step 3).`);
   else if (b.where === 'origin') buf.push(`READY on origin/${b.branch}, not in this checkout yet (${b.bytes}b${stamp ? ', ' + stamp : ''}). On a start-of-day opener: git -C "${root}" pull --ff-only; if the pull refuses, read it with: git -C "${root}" show origin/${b.branch}:${b.rel}`);
   else if (b.where === 'unknown') buf.push(`UNKNOWN: not in this checkout and origin could not be checked (${b.err}). On a start-of-day opener, retry once; if it still fails, run the brief live.`);
   else if (!weekday) buf.push('NONE (weekend: no scheduled brief). Run the brief live if asked.');
@@ -1777,8 +1777,8 @@ function cmdClose(root, today, opts, hook) {
   try { return closeOnce(root, today, opts, hook, sess); } finally { try { fs.rmSync(lock, { recursive: true, force: true }); } catch (_) {} }
 }
 
-// Close pulls before it checks anything. The connector writes to origin during the turn (harold_capture daily notes,
-// cards, lessons); checking the local copy alone would miss them and report filing as missing that is done. Rebase
+// Close pulls before it checks anything. Other sessions and scheduled jobs write to origin during the turn (daily notes,
+// cards); checking the local copy alone would miss them and report filing as missing that is done. Rebase
 // onto origin with uncommitted work stashed, unless origin changed a file this session also changed: then the pull
 // waits for the save (which commits first and replays onto origin, aborting cleanly on a conflict), so close never
 // leaves conflict markers in the working tree. Offline or no upstream: it says so and checks the local copy.

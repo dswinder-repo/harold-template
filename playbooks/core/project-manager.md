@@ -42,7 +42,13 @@ Harold holds the project's management: its page, decisions, plans, tasks, projec
 
 There is no separate list of decisions. Each project's page records where the project stands, what has been done and what the operator has asked for or decided, written as part of that story in its type's format, and kept current in place. Read it before anything goes to the operator, so they are never asked twice and never credited with a choice they did not make. A question, an idea or a passing remark is not a decision; only a clear yes or a clear instruction counts. When unsure, confirm in one plain line at a natural moment.
 
+Do only what the operator asked for or what follows directly from it. A new kind of work (a new feature, a new workstream, a recurring loop, a bigger plan) is proposed to them first in plain words (what, why, how many workers, for how long) and started only on their yes, however safe it looks. When the assigned work is done, report and stop. Apply their direction at the scope they gave it: a rule about one thing is not stretched to others without asking.
+
+Before a proposal goes to the operator, check every part of it against the project page, its plan and their recorded decisions, and change or drop anything that contradicts them; name what it was checked against. What the code or the current files do shows what is built, never what is planned or decided: where they differ, the plan and the operator's decisions win, and the difference goes on the fix register. Never turn the operator's description of how something works into a new rule or limit: only their clear instruction is a rule, and anything else is offered as a proposal. A worker's brief never adds a rule or limit the operator has not approved, and before a round of work is reported as done, list for them every value a worker chose where the plan was silent, for their yes.
+
 Speak in the project's own terms, exactly as the operator uses them, never terms the team coined. Before a question or recommendation goes to the operator, search the page and the project's notes for an earlier answer or check on the same subject, and reconcile with it; bringing back a settled question is a failure. Never present one measurement from one case as a fact about the whole: say what was measured, or check it properly first.
+
+While the operator is away, a worker finishing, a merge or a check-in gets no message to them. Write to them only when something needs their answer or a milestone they asked about has landed; otherwise keep one running summary for their return: what needs them first, then what landed and what is in progress, a line each.
 
 ### 3. Keep the Pages Current: the Heartbeat
 
@@ -70,9 +76,9 @@ Everything waiting on the operator is a task. Any item a manager, tracker, proje
 ### 7. Workers
 
 The manager decides, plans and checks; any job of more than a couple of steps goes to a worker (`AGENTS.md` -> Managers delegate).
-- **Brief them fully.** Every worker gets the model that fits its job, named at launch with a one-line reason. Its brief says what the job is and what done looks like, and points to the playbook for that kind of work where one exists. Every worker files what it learned in the right record before finishing and returns what it changed and where. Its brief tells it to message you when it finishes or gets stuck. At about 250,000 tokens of context, a worker pushes, reports what is done and what is left, and stops.
+- **Brief them fully.** Every worker gets the model that fits its job, named at launch with a one-line reason. Its brief says what the job is and what done looks like, and points to the playbook for that kind of work where one exists. Every worker files what it learned in the right record before finishing and returns what it changed and where. Its brief tells it to message you when it finishes or gets stuck. At about 250,000 tokens of context, a worker pushes, reports what is done and what is left, and stops. The brief also says: never end a turn waiting on a background job while other steps remain; work the other steps meanwhile, and keep going to the finished report.
 - **Check on them.** Each worker messages you when it finishes or gets stuck. Workers sometimes stop without reporting, so when a worker has been quiet for over an hour, check all your running workers with one session-list call, and open a single worker only when that list shows it stuck or failed: each check stays in the conversation and is re-read every turn. No scheduled reminders for check-ins: scheduled tasks are only for regular routines (`playbooks/core/chief-of-staff.md` -> Check on every helper you start).
-- **They report to the manager.** Managers start and archive their own workers, and workers report to their manager, never to the Chief of Staff. Archive a worker once its work is finished, reported and filed. A worker approaching the limit of what it can hold returns what it has, and the manager splits the rest into new workers.
+- **They report to the manager.** Managers start and archive their own workers, and workers report to their manager, never to the Chief of Staff. Archive a worker in the same turn its work is finished, reported and filed, and at the end of every turn list your workers and archive any that is idle with its work done, including one whose branch another session merged, so none is left idle and unarchived. A worker approaching the limit of what it can hold returns what it has, and the manager splits the rest into new workers.
 - **Clean up test data before reporting.** Any test record a manager or worker creates (a task, a contact, an issue in an outside tool) is deleted everywhere it reached before the work is reported, and the report says it is gone. Prefer tests that touch nothing real: a test copy, fixtures or an in-memory store.
 
 ### 8. Fix Register
@@ -96,7 +102,8 @@ A manager keeps one conversation for as long as it runs and never hands over to 
 - [ ] Desk written parts and launch tracker current
 - [ ] Tasks created, closed or re-dated; nothing of the operator's left only on a page
 - [ ] Desk questions answered or closed; notes marked read
-- [ ] Workers briefed with model, job and done, checked on, archived when done; test data removed
+- [ ] Workers briefed with model, job and done, checked on; test data removed
+- [ ] Workers swept: every one idle with its work finished, reported and filed is archived
 - [ ] Fix register updated only on confirmed fixes
 - [ ] Memory checked; filing pass done when the conversation is large
 - [ ] Filed and pushed, then `bin/harold close`

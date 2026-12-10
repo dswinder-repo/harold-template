@@ -1,18 +1,24 @@
 # Harold: starter workspace
 
-Harold is an AI chief of staff that works with any AI harness and any model. It is plain Markdown records (people, companies, projects, tasks, daily notes, research) in a git repository, playbooks that say how recurring work is done, and a small program (`bin/harold`, Node, no dependencies) that runs at the start and end of every session so nothing is left unfiled. There is no database, no server and no account beyond git hosting. This repository is the empty starter: you fill in your own work.
+Harold is both the office your AI agents work in and the chief of staff who runs it. The office is your own private repository: plain Markdown records (people, companies, projects, tasks, daily notes, research), playbooks that say how recurring work is done, and a constitution (`AGENTS.md`) that every agent reads at the start of every session, in any AI harness and with any model. A small program (`bin/harold`, Node, no dependencies) loads that context when a session starts and, after every reply, checks that nothing was left unfiled and saves the work with git. This repository is the empty starter: you fill in your own work.
 
 Full documentation: [harold.works/docs](https://harold.works/docs). AI agents setting this up should read [`https://harold.works/llms-full.txt`](https://harold.works/llms-full.txt) as plain text.
 
 ## Quick Start
 
-Paste this line into an AI tool that can run commands (in a folder on your computer, or in a cloud session):
+Paste this line into an AI harness that can run commands (in a folder on your computer, or in a cloud session):
 
 ```text
 Set up Harold for me: follow the setup playbook at https://github.com/dswinder-repo/harold-template/blob/main/playbooks/core/setup.md, and read https://harold.works/llms-full.txt for anything it doesn't cover.
 ```
 
-It asks where Harold should live, makes your private copy of this starter, sets your name and time zone, wires your tool, runs `bin/harold check` and starts your first session. Close never pushes to this public starter: while `origin` points at it, close saves locally and says how to make your own private repository.
+It asks where Harold should live, makes your private copy of this starter, sets your name and time zone, wires your harness, runs `bin/harold check` and starts your first session. Close never pushes to this public starter: while `origin` points at it, close saves locally and says how to make your own private repository.
+
+## How It Works
+
+- **The chief of staff, managers and workers.** You talk to the chief of staff, or straight to any project's manager. Each project has one manager that keeps its page, tasks and decisions current. Managers hand every job of more than a couple of steps to a worker started for that job, on the lightest model that can do it well; workers report to their manager, and managers report to the chief of staff.
+- **Playbooks.** Plain Markdown files that say exactly how recurring work is done (a meeting debrief, a new contact, the morning brief) and what fires each one. They work like skills, but they live in your repo and work in any harness. When work recurs, Harold proposes a new playbook or an improvement, and writes it only with your yes.
+- **Saved every turn.** Start-up runs as each session begins; close-out runs after every reply, so Harold saves and pushes many times a day and the next session, in any harness, continues where the last one left off.
 
 ## Where Things Live
 
@@ -22,7 +28,7 @@ It asks where Harold should live, makes your private copy of this starter, sets 
 
 Harold lives in your GitHub repository, so you can use it from any device your harness runs on.
 
-Harold needs a harness (an AI coding tool or agent app) that can read `AGENTS.md` and run a shell command. Supported harnesses with hooks or plugins are wired by files in this repository, so Harold starts and closes by itself; any other harness follows `AGENTS.md`, whose first instruction runs `bin/harold boot`.
+Harold needs a harness (the AI agent program you work in, such as a coding agent or an agent app) that can read `AGENTS.md` and run a shell command. Supported harnesses with hooks or plugins are wired by files in this repository, so Harold starts and closes by itself; any other harness follows `AGENTS.md`, whose first instruction runs `bin/harold boot`.
 
 | Harness | Wiring file | One-time step |
 |---|---|---|

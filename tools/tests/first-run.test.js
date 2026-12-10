@@ -4,7 +4,7 @@
  *
  *   node --test tests/first-run.test.js
  *
- * The example content (Jane Doe, Acme Corp, the example event, the example alerts and lesson) must not
+ * The example content (Jane Doe, Acme Corp and the example event) must not
  * block the first close, whatever date it runs on.
  */
 'use strict';
