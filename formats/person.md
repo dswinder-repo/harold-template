@@ -50,7 +50,7 @@ Sections, in this order:
   if a conversation established one.
 - Timeline: one line per touchpoint, newest first, one sentence, linked to the meeting note where there is one.
   Detail lives in the meeting note, not here. Past about 15 lines, condense the oldest lines (one per week, then per month) and move the full lines word for
-  word to archive/people/<slug>-YYYY-MM.md, linked from the card.
+  word to archive/people/<Full Name> YYYY-MM.md, linked from the card.
 - Related: one line each, with a few words on why; no duplicates; projects and companies included.
 
 Frontmatter carries the contact facts (warmth, stage, last_contact, next_followup, company, projects); the Timeline

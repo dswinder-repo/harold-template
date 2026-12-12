@@ -8,19 +8,19 @@ Every record in Harold follows the format for its type, and every role and playb
 | Person | `people/<Full Name>.md` | `person.md` |
 | Company | `companies/<Name>.md` | `company.md` |
 | Task (a blocker is a task too) | `tasks/<Short title>.md` | `task.md` |
-| Meeting | `meetings/YYYY-MM-DD-<slug>.md`, unique; `project:` names the main project and `projects:` any others | `meeting.md` |
-| Research note | `research/<topic-slug>.md`; `project:` and `projects:` name the projects it serves | `intel.md` |
-| Daily note | `daily/YYYY-MM-DD-<slug>.md` | `daily.md` |
+| Meeting | `meetings/YYYY-MM-DD <Title>.md`, unique; `project:` names the main project and `projects:` any others | `meeting.md` |
+| Research note | `research/<Topic>.md`; `project:` and `projects:` name the projects it serves | `intel.md` |
+| Daily note | `daily/YYYY-MM-DD <Session Name>.md` | `daily.md` |
 | Role (a standing identity's job description and rules) | `roles/<name>.md` | `role.md` |
 | Playbook (how a kind of recurring work is done, whatever the role) | `playbooks/<name>/SKILL.md` | `playbook.md` |
 
-In these paths `<slug>` is a name in lowercase with hyphens ("Acme Launch" becomes `acme-launch`). Links to a project, person or company use the page's own name (`[[Acme Launch]]`); only archive and dated file names use the slug.
+Every file is named as written, the way a person would write its title (capitals, spaces and punctuation kept), with its date first where it has one: `meetings/2026-12-04 Northwind Pricing Call.md`, `research/Retention Benchmarks.md`, `daily/2026-12-04 Chief of Staff.md`. Never a lowercase-hyphen slug; files still under an old slug name are read the same.
 
 ## Rules for Every Record
 
 1. **One record per thing.** Search first (`bin/harold search`, `bin/harold where`). If the record exists, update it; never start a second note, a "-v2", an "update" file or a dossier beside it.
 2. **Update in place.** Rewrite the section so it states what is true now. Never append "Update:", "(replaced …)", dated sub-sections or a new paragraph per remark. A fact appears once, in the section whose job it is.
-3. **Current sections are replaced; history sections are merged.** Sections like *Current Status* or *Where Things Stand* are rewritten whole. *Timeline* and *History* get one line per event, newest first; when they pass their length budget, the oldest lines are condensed (one line per week, then per month) and the full text moves word for word to `archive/<type>/<slug>-YYYY-MM.md` (for a project page, to `archive/<Project> YYYY-MM.md` in the project's own folder), linked from the record. Nothing is deleted without being archived or recorded in the daily note.
+3. **Current sections are replaced; history sections are merged.** Sections like *Current Status* or *Where Things Stand* are rewritten whole. *Timeline* and *History* get one line per event, newest first; when they pass their length budget, the oldest lines are condensed (one line per week, then per month) and the full text moves word for word to `archive/<type>/<Name> YYYY-MM.md` (for a project page, to `archive/<Project> YYYY-MM.md` in the project's own folder), linked from the record. Nothing is deleted without being archived or recorded in the daily note.
 4. **Finished prose.** Plain, complete sentences, never pasted dictation, chat fragments or tool output. What the operator asked for or set keeps their meaning exactly, with its date and source written into the sentence ("The operator set a 20% annual discount on 24 Nov").
 5. **Stay within budget.** Each format gives section lengths. Detail beyond that lives in the project's own repo or files, linked by path; the record says where. A project page is measured in characters, per section (`project.md`: Current Status about 700 in seven bullets, Details up to 6,000, the whole page under 12,000), because a page packed into long lines passes a line count; close-out checks a changed page, sending the session back when a section is 50% over or lines were cut without first being archived, and the clean-up audit checks every active one (`bin/harold check --project-pages`).
 6. **Frontmatter is the index.** Fill every field the template has; set `last_updated` on every edit; `project:` names a project from `office/projects.md` or `global`.

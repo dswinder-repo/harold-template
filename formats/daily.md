@@ -1,10 +1,10 @@
 ---
 tags: [daily]
 date: {{date}}
-session: {{slug}}
+session: {{Session Name}}
 project:       # main project this session worked on, or global
 ---
-# {{date}} — {{slug}}
+# {{date}} — {{Session Name}}
 
 ## What Was Done
 
@@ -28,7 +28,9 @@ project:       # main project this session worked on, or global
 
 <!-- FORMAT: daily note. Copy only the skeleton above, never this block.
 
-One file per session: daily/YYYY-MM-DD-<slug>.md. bin/harold close requires one whenever knowledge changed.
+One file per session, named as written with the date first: daily/YYYY-MM-DD <Session Name>.md (for example
+`daily/2026-12-04 Chief of Staff.md`; `bin/harold file daily "<Session Name>" "<text>"` makes it). bin/harold close
+requires one whenever knowledge changed.
 
 This is the one record that is a log: it says what changed, so the other records can simply show the result.
 Still written as finished prose, and kept current during the session: rewrite a line when its work moves on,

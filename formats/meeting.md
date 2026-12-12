@@ -28,8 +28,8 @@ last_updated: {{date}}
 
 <!-- FORMAT: meeting note. Copy only the skeleton above, never this block.
 
-One note per meeting or event, in `meetings/`, named `YYYY-MM-DD-<slug>.md` (unique; on a collision add a clarifying word,
-never overwrite). A meeting is one record from prep to debrief: meeting prep creates the note with
+One note per meeting or event, in `meetings/`, named as written with the meeting's date first, `YYYY-MM-DD <Title>.md`
+(for example `2026-12-04 Northwind Pricing Call.md`; unique: on a collision add a clarifying word, never overwrite). A meeting is one record from prep to debrief: meeting prep creates the note with
 a Prep section before the meeting, and the debrief fills in the same note afterwards. A second debrief, transcript or
 follow-up email about the same meeting is merged into this note, never a new one. Before the debrief, Summary says why
 the meeting is happening and what the operator wants from it, and Action Items holds the prep and debrief tasks.

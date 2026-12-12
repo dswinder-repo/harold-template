@@ -4,7 +4,7 @@ description: "Prepare for meetings and events before they arrive by writing the 
 ---
 # Playbook: Meeting Prep
 
-A meeting is one record from prep to debrief: this playbook creates `meetings/YYYY-MM-DD-<slug>.md` with its Prep section, and `playbooks/meeting-debrief/SKILL.md` fills in the same note afterwards.
+A meeting is one record from prep to debrief: this playbook creates `meetings/YYYY-MM-DD <Title>.md` with its Prep section, and `playbooks/meeting-debrief/SKILL.md` fills in the same note afterwards.
 
 ## Steps
 
@@ -12,7 +12,7 @@ A meeting is one record from prep to debrief: this playbook creates `meetings/YY
 
 1. **Pull the event's context.** From the calendar (the only list of events): dates, location, format, attendees. From the event website or agenda when there is one; from the project (`bin/harold where <topic>`); and from the last edition's note if it is a repeat event (`bin/harold search "<event name>"`), including its Lessons for Next Time.
 2. **Create the tasks.** A prep task ("Prep for <event>", under its project, with its due date), marked started, and a debrief task due two days after the event ends, each in the operator's task manager if they use one, otherwise a task card (`bin/harold task create`; `formats/task.md`, "Where tasks live"). Prep status (Not Started, In Progress or Complete) is kept in one place, the note's Prep section; the prep task is simply open or done.
-3. **Write the meeting note** at `meetings/YYYY-MM-DD-<slug>.md` (the meeting's date) in the format of `formats/meeting.md`, with its Prep section: goals (business, content, relationships), agenda, people to find, logistics, content angles and, for a multi-day event, the daily rhythm. List what is not yet known under Gaps rather than waiting for it. Set `project:` and `projects:`, and link the note from the project page.
+3. **Write the meeting note** at `meetings/YYYY-MM-DD <Title>.md` (the meeting's date first, then its title as written) in the format of `formats/meeting.md`, with its Prep section: goals (business, content, relationships), agenda, people to find, logistics, content angles and, for a multi-day event, the daily rhythm. List what is not yet known under Gaps rather than waiting for it. Set `project:` and `projects:`, and link the note from the project page.
 4. **Check the people.** For each person to find or meet, read their card (`bin/harold search "<name>"`) for warmth, history and any pipeline entry, and put it in the People to Find table. Hand anyone without a card to `playbooks/contacts/SKILL.md`.
 5. **Hand what the prep found to `playbooks/analyst/SKILL.md`, every time**: the attendees' organizations, the agenda and any news or research gathered. The analyst decides what matters, writes the Talking Points into the note's Prep section and files any research.
 6. **Check logistics and capture.** Travel, lodging, ground transport, confirmed meetings and materials go in the Logistics list; flag anything unconfirmed to the operator and never book or pay for anything. Note the capture setup: note-taking method, a way to capture contacts, recording or photo permissions.
@@ -22,7 +22,7 @@ A meeting is one record from prep to debrief: this playbook creates `meetings/YY
 ### On the Day
 
 9. **Keep the note one search away** (`bin/harold search "<event name>"`).
-10. **Capture quick notes** the operator sends ("met Sam Lee from Globex, wants a follow-up on pricing") in today's daily note (`bin/harold file daily <event-slug> "<note>"`). Do not file them onto cards mid-event unless they ask; the debrief does that.
+10. **Capture quick notes** the operator sends ("met Sam Lee from Globex, wants a follow-up on pricing") in today's daily note (`bin/harold file daily "<Session Name>" "<note>"`). Do not file them onto cards mid-event unless they ask; the debrief does that.
 11. **Ask for the day's highlights** at the end of each event day, if the operator is in a session, and add them to the same daily note. Nothing runs this on a schedule.
 
 ### After

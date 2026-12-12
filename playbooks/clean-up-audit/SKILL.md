@@ -119,7 +119,7 @@ Covers `roles/` and `playbooks/`; a project's own working rules are its manager'
 
 ### Step 13: Report and Record
 
-Write the report into `daily/YYYY-MM-DD-full-audit.md` with the template in `playbooks/clean-up-audit/report-template.md`. If the audit could not run in full, say so and why.
+Write the report into `daily/YYYY-MM-DD Full Audit.md` with the template in `playbooks/clean-up-audit/report-template.md`. If the audit could not run in full, say so and why.
 
 ## Rules That Apply Throughout
 
@@ -140,4 +140,4 @@ When you finish, write this checklist into today's daily note under '## Playbook
 - [ ] Card corrections recorded; ambiguous ones sent to the operator as housekeeping notes (Step 9)
 - [ ] Start-up files within budget; `AGENTS.md` detail moved to its owner, never archived (Step 11)
 - [ ] `bin/harold check --project-pages` run; every page over budget rewritten to the format, its old text archived word for word, or handed to its manager through the Chief of Staff (Step 11a)
-- [ ] Report written to `daily/YYYY-MM-DD-full-audit.md`, stating any skipped or partial run (Step 13)
+- [ ] Report written to `daily/YYYY-MM-DD Full Audit.md`, stating any skipped or partial run (Step 13)

@@ -1,6 +1,6 @@
 # Clean-Up Audit Report Template
 
-Used by the clean-up audit, Step 13, written into `daily/YYYY-MM-DD-full-audit.md`.
+Used by the clean-up audit, Step 13, written into `daily/YYYY-MM-DD Full Audit.md`.
 
 ```
 ## Clean-Up Audit: [Month Year]

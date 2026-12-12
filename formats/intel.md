@@ -36,7 +36,8 @@ last_updated: {{date}}
 <!-- FORMAT: research note. "Intel" is the older name for a research note, kept in this file's name and the
 `tags: [intel]` line because the tooling reads them; the note lives in research/. Copy only the skeleton above, never this block.
 
-One note per topic. New information on a topic already covered is merged into the existing note (rewrite Summary,
+One note per topic, named after the topic as written: `research/<Topic>.md` (for example `research/Retention
+Benchmarks.md`), dated by `date:`. New information on a topic already covered is merged into the existing note (rewrite Summary,
 fold the new facts into Detail, add the source), never a new note per article or meeting. A dated comparison that
 is truly a separate snapshot may be its own note, linked from the earlier one.
 

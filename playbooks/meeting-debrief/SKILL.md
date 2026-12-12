@@ -8,7 +8,7 @@ The operator may give raw notes, a transcript from a meeting note-taker, a recor
 
 ## Steps
 
-1. **Find or open the meeting note.** One meeting is one record: if meeting prep wrote `meetings/YYYY-MM-DD-<slug>.md`, fill in that note; a second debrief, transcript or follow-up email about the same meeting merges into it. Otherwise create it in the format of `formats/meeting.md` (unique name; on a collision add a clarifying word).
+1. **Find or open the meeting note.** One meeting is one record: if meeting prep wrote `meetings/YYYY-MM-DD <Title>.md`, fill in that note; a second debrief, transcript or follow-up email about the same meeting merges into it. Otherwise create it in the format of `formats/meeting.md` (named as written, date first; unique: on a collision add a clarifying word).
 2. **Extract from the input.** Attendees, topics, decisions, action items and asks from both sides.
    - **Projects come from the conversation, never from who was on the call.** Read the whole conversation and list every project it actually discussed (`bin/harold where <topic>` for each topic, not each person). The main one is the note's `project:`; the rest are `projects:`.
    - **Reconcile every name and year** against the cards and human-written sources (emails, documents): AI transcription mangles product names, agency names and years.
@@ -20,7 +20,7 @@ The operator may give raw notes, a transcript from a meeting note-taker, a recor
 7. **Hand the meeting to `playbooks/analyst/SKILL.md`, every time**, with the list of projects from step 2. The analyst decides what changes and applies it, including each discussed project's page (direction, decisions, progress, next step) and any research.
 8. **Draft the follow-up, if one is owed.** Check first whether earlier outreach exists: a follow-up is built differently from a first contact. Use the templates in `playbooks/meeting-debrief/follow-up-emails.md`. Reference specific points from the conversation and the promised materials, end with a clear next step, use verified dates (never "last week"), follow the operator's style rules (on their person card) and use "we" only for who is actually attending. Run `playbooks/pre-flight-checks/SKILL.md` on it. **Draft only; the operator sends it.**
 9. **Schedule the next touch.** A meeting agreed → the calendar invite. A dated reminder or deadline → a task with its due date (contacts step 6 creates it). After an event, thank-you notes are due within 48 hours and meeting requests within a week. Mark the meeting's debrief task done.
-10. **Log the session** in today's `daily/YYYY-MM-DD-<slug>.md` (or `bin/harold file daily <slug> "<text>"`): who was met and what was filed where.
+10. **Log the session** in today's `daily/YYYY-MM-DD <Session Name>.md` (or `bin/harold file daily "<Session Name>" "<text>"`): who was met and what was filed where.
 
 ## Rules That Apply Throughout
 

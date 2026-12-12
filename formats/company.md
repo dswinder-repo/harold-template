@@ -42,7 +42,7 @@ Sections, in this order:
   owns the relationship, next step.
 - People: one line per person, linked to their card.
 - Timeline: one line per event, newest first; same condensing rule as person cards (archive at
-  archive/companies/<slug>-YYYY-MM.md).
+  archive/companies/<Name> YYYY-MM.md).
 - Related.
 
 Whole card: aim for under 60 lines. Deep research on the company goes in a research note linked from Related.
