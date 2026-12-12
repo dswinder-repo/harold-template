@@ -17,6 +17,6 @@
 - type: workstream
 - aliases: example, the sample project
 - keywords: sample, demo, getting started
-- routes: documents → plans and working documents; assets → files made elsewhere
+- routes: documents → plans, memos and documents; assets → files made elsewhere
 - card: projects/Example Project/Example Project.md
 - notes: A placeholder that shows the format. Delete this entry (and its folder) when your first real project is filed, or let the first intake replace it.

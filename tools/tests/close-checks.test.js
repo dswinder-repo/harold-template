@@ -502,7 +502,7 @@ test('block: a Current Status appended to is sent back in Claude Code with exit 
   assert.strictEqual(r.out, '', 'nothing on stdout: Claude Code reads stderr on exit 2');
   assert.match(r.err, /^⛔ HAROLD CLOSE: your work is saved and pushed, but these 2 must be fixed before this turn ends:/);
   assert.match(r.err, /  • projects\/Atlas\/Atlas\.md: Current Status has 8 bullets, the format names exactly 7/);
-  assert.match(r.err, /  • projects\/Atlas\/Atlas\.md: Current Status appended to, not replaced \(8 bullets, not 7; dated progress bullets .*"_Updated" stamp was left at 2026-12-01\): replace the section whole/);
+  assert.match(r.err, /  • projects\/Atlas\/Atlas\.md: Current Status appended to, not replaced \(8 bullets, not 7; dated progress bullets .*"_Updated" stamp was left at 2026-12-01 09:00\): replace the section whole/);
   assert.match(r.err, /attempt 1 of 3/);
   assert.match(originHas(w, 'projects/Atlas/Atlas.md'), /Merged 9 Dec/, 'pushed before the block');
   assert.deepStrictEqual(w.g('status', '--porcelain').stdout.split('\n').filter(l => l && !/\.sessions\//.test(l)), [], 'everything committed');
@@ -602,7 +602,7 @@ test('block: gross size (50% over) blocks; near the limit stays a warning; a pag
   assert.match(r.out, /Current Status is 1,\d{3} characters, over its limit of 900/);
 });
 
-test('block: lines cut from a project page must already be in its archive file or documents/ folder (archive before cutting)', () => {
+test("block: lines cut from a project page must already be in its folder's archive/ or documents/ (archive before cutting)", () => {
   const w = workspace();
   const details = '### Scope\n\nThe atlas covers twelve countries.\n\n### Money\n\nThe printer quoted $4,200 for the first run.\n';
   put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01', SEVEN, details, '- **1 Dec** — started.\n- **Week of 23 Nov** — planned.\n')); commit(w, 'page'); w.g('push', '-q');
@@ -612,10 +612,23 @@ test('block: lines cut from a project page must already be in its archive file o
   dailyToday(w);
   let r = run(w, ['close']);
   assert.strictEqual(r.code, 2, r.out);
-  assert.match(r.out, /  • projects\/Atlas\/Atlas\.md: lines removed with no archive copy \(2\): "The printer quoted \$4,200 for the first run\."; "- \*\*Week of 23 Nov\*\* — planned\.": copy each word for word to archive\/projects\/atlas-YYYY-MM\.md \(linked under History\) or into a file in the project's documents\/ folder, then close again/);
-  put(w, 'archive/projects/atlas-2026-12.md', '# Atlas archive\n\n- **Week of 23 Nov** — planned.\n');
+  assert.match(r.out, /  • projects\/Atlas\/Atlas\.md: lines removed with no archive copy \(2\): "The printer quoted \$4,200 for the first run\."; "- \*\*Week of 23 Nov\*\* — planned\.": copy each word for word to projects\/Atlas\/archive\/Atlas YYYY-MM\.md \(linked under History\), or into the document in projects\/Atlas\/documents\/ it now belongs to, then close again/);
+  put(w, 'projects/Atlas/archive/Atlas 2026-12.md', '# Atlas archive\n\n- **Week of 23 Nov** — planned.\n');
   put(w, 'projects/Atlas/documents/money.md', '# Money\n\nThe printer   quoted $4,200 for the first run.\n');
   r = run(w, ['close']);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /no archive copy/);
+});
+
+test('block: a copy already in the old top-level archive/projects/ still counts (repositories that kept them there)', () => {
+  const w = workspace();
+  const details = '### Scope\n\nThe atlas covers twelve countries.\n\n### Money\n\nThe printer quoted $4,200 for the first run.\n';
+  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01', SEVEN, details, '- **1 Dec** — started.\n')); commit(w, 'page'); w.g('push', '-q');
+  hookBoot(w, 'b-cut-old');
+  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN.replace('the first chapter.', 'the second chapter.'), '### Scope\n\nThe atlas covers twelve countries.\n', `- **${Number(w.today.slice(8))} Dec** — more.\n- **1 Dec** — started.\n`));
+  put(w, 'archive/projects/atlas-2026-12.md', '# Atlas archive\n\nThe printer quoted $4,200 for the first run.\n');
+  dailyToday(w);
+  const r = run(w, ['close']);
   assert.strictEqual(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /no archive copy/);
 });

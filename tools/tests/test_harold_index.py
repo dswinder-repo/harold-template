@@ -396,6 +396,8 @@ class PulseTest(unittest.TestCase):
         self.assertFalse(hi.commit_counts([('A', 'a/x'), ('A', 'b/x'), ('M', 'c/x'), ('M', 'd/x')], 'a', folders))  # 4 projects
         self.assertTrue(hi.commit_counts([('A', 'a/sub/x'), ('A', 'b/x')], 'a/sub', folders))                # nested: a/sub/x is in A and A2, plus B = 3
         self.assertFalse(hi.commit_counts([('A', 'a/sub/x'), ('A', 'b/x'), ('A', 'c/x')], 'a', folders))     # nested counts separately: A, A2, B, C = 4
+        self.assertFalse(hi.commit_counts([('A', 'a/documents/.gitkeep'), ('A', 'a/archive/.gitkeep')], 'a', folders))  # an empty part held open is not work
+        self.assertTrue(hi.commit_counts([('A', 'a/assets/.gitkeep'), ('A', 'a/a.md')], 'a', folders))
 
     def test_activity_sources_and_next_step_sources(self):
         d = {p['name']: p for p in hi.pulse_data(include_inactive=True)['projects']}

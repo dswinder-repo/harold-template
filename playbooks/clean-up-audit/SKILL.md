@@ -85,12 +85,12 @@ Boot and `bin/harold check` warn when a start-up file is over its character budg
 
 - For each file over budget, move clearly stale sections (superseded, finished, or older than 90 days and not referenced by an active project) into `<same folder>/<name>-archive.md`, leaving a one-line pointer. Never move rules, instructions or anything current; if it cannot get under budget without a judgment call, tell the operator in one line. Nothing is deleted.
 - **`AGENTS.md` is all rules: nothing in it is archived.** Move detail (procedures, tables, definitions, reasons, examples) into the playbook, role or reference file that owns it, leaving a one-line pointer; every rule moved must land somewhere, none dropped or reworded away.
-- **Heartbeats.** A heartbeat replaces its project page's Current Status and adds to the day's History line; its full text goes to `archive/projects/<slug>-YYYY-MM.md`.
+- **Heartbeats.** A heartbeat replaces its project page's Current Status and adds to the day's History line; its full text goes to `archive/<Project> YYYY-MM.md` in the project's own folder.
 
 ### Step 11a: Project Records
 
 **Size first.** Run `bin/harold check --project-pages`: it measures every active project's page (active as `bin/harold pulse` reads it) against the budgets in `formats/project.md` (Current Status about 700 characters in exactly its seven bullets, warned over 900; Details up to 6,000 characters; the whole page under 12,000 characters and about 120 lines; the numbers are set under `"size_budgets"` → `"project_page"` in `tools/jobs/housekeeping.json`). A finding it marks `block` (50% over budget, or Current Status not the seven bullets) is one close-out will refuse the next time the page changes, so those pages come first. Every page it warns about is rewritten to the format:
-- **The full old text goes word for word** to `archive/projects/<slug>-YYYY-MM.md`, linked under History, before anything is cut. Nothing is deleted.
+- **The full old text goes word for word** to `archive/<Project> YYYY-MM.md` in the project's own folder, linked under History, before anything is cut. Nothing is deleted.
 - **Current Status is replaced whole** with the seven bullets and a fresh `_Updated` stamp; dated progress moves to its day's History line.
 - **Deeper Details move** to a file in the project's `documents/` folder, which Details summarises in a few sentences and links.
 - **Every decision the operator made keeps its meaning and its date**, wherever it lands.
@@ -98,7 +98,7 @@ Boot and `bin/harold check` warn when a start-up file is over its character budg
 
 Then, for each active project's page:
 - **The top stays current:** what the project is, where it stands (the latest heartbeat), the next step, and the links line (`formats/project.md`).
-- **History older than 30 days** is condensed to one line per week (older than six months, one per month), covering what was achieved and every decision the operator made; the full lines move word for word to `archive/projects/<slug>-YYYY-MM.md`, linked from History. Nothing is deleted.
+- **History older than 30 days** is condensed to one line per week (older than six months, one per month), covering what was achieved and every decision the operator made; the full lines move word for word to `archive/<Project> YYYY-MM.md` in the project's own folder, linked from History. Nothing is deleted.
 - **The operator's decisions are never summarised away:** each keeps their meaning, its date and where they said it; one they later changed is rewritten in place, the old version moves to the archive file and the change goes on that day's History line (`formats/project.md`).
 - A finished project gets its status updated on the page and `status: archived` in `office/projects.md`; a project on hold needs no change.
 

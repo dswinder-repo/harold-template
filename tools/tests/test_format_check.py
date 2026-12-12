@@ -162,6 +162,15 @@ class ProjectPageBudgets(unittest.TestCase):
         older = project_page(SEVEN.replace('nothing.', 'the build.', 1), stamp='_Updated 2026-12-11 09:00 UTC by the PM_', last_updated='2026-12-12')
         self.assertIn("older than the page's last change (2026-12-12)", hfc.appended_status(old, older)[0])
 
+    def test_two_replacements_on_one_day_compare_the_whole_stamp(self):
+        morning = project_page(SEVEN.replace('the first draft.', 'the second draft.'), stamp='_Updated 2026-12-12 07:55 UTC by the PM_', last_updated='2026-12-12')
+        later = project_page(SEVEN.replace('the first draft.', 'the third draft.'), stamp='_Updated 2026-12-12 10:20 UTC by the PM_', last_updated='2026-12-12')
+        self.assertEqual(hfc.appended_status(morning, later), [], 'replaced whole twice in one day, each with its own time: not flagged')
+        same = project_page(SEVEN.replace('the first draft.', 'the third draft.'), stamp='_Updated 2026-12-12 07:55 UTC by the PM_', last_updated='2026-12-12')
+        w = hfc.appended_status(morning, same)
+        self.assertEqual(len(w), 1, w)
+        self.assertIn('"_Updated" stamp was left at 2026-12-12 07:55', w[0])
+
     def test_a_dated_waiting_item_under_its_own_label_is_not_appending(self):
         old = project_page()
         new = project_page(SEVEN.replace('- **Waiting on the operator:** nothing.', '- **Waiting on the operator:** the vendor choice (asked 9 Dec).'), stamp='_Updated 2026-12-12 10:00 UTC by the PM_', last_updated='2026-12-12')
@@ -213,7 +222,7 @@ class Severity(unittest.TestCase):
         self.assertEqual(hfc.severity(self.MSGS['page_appended'], {'page_appended': 'BLOCK'}), 'block')
 
 class ArchiveFirst(unittest.TestCase):
-    """Lines cut from a project page must already be in its archive file or documents/ folder."""
+    """Lines cut from a project page must already be in its project folder's archive/ or documents/ folder."""
     def setUp(self):
         import tempfile
         self.d = tempfile.mkdtemp(dir=os.path.join(ROOT, hfc.home('project_cards')) if os.path.isdir(os.path.join(ROOT, hfc.home('project_cards'))) else ROOT)
@@ -225,8 +234,14 @@ class ArchiveFirst(unittest.TestCase):
         new = project_page(SEVEN.replace('going well.', 'going better.'), details='### Scope\n\nThings.\n')
         w = hfc.archive_first(self.rel, old, new)
         self.assertEqual(len(w), 1, w)
-        self.assertIn('"The printer quoted $4,200."', w[0]); self.assertIn('archive/projects/zz-atlas-YYYY-MM.md', w[0])
+        self.assertIn('"The printer quoted $4,200."', w[0])
+        self.assertIn(os.path.relpath(self.d, ROOT) + '/archive/Zz Atlas YYYY-MM.md', w[0], "the page's own folder's archive/")
+        self.assertNotIn('archive/projects/', w[0])
         self.assertNotIn('going well', w[0], 'Current Status is replaced by design')
+        os.makedirs(os.path.join(self.d, 'archive'))
+        with open(os.path.join(self.d, 'archive', 'Zz Atlas 2026-12.md'), 'w') as fh: fh.write('- The printer quoted $4,200.\n')
+        self.assertEqual(hfc.archive_first(self.rel, old, new), [], "a copy in the project folder's archive/ counts")
+        os.remove(os.path.join(self.d, 'archive', 'Zz Atlas 2026-12.md'))
         os.makedirs(os.path.join(self.d, 'documents'))
         with open(os.path.join(self.d, 'documents', 'money.md'), 'w') as fh: fh.write('The printer\nquoted $4,200.\n')
         self.assertEqual(hfc.archive_first(self.rel, old, new), [], 'whitespace is normalised')

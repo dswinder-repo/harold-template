@@ -1028,10 +1028,12 @@ def commit_files(sha):
 def commit_counts(files, folder, folders):
     """Whether a commit counts as activity for the project whose folder is `folder`: it adds or changes (A, M, R, T)
     a file inside the folder, and the files it touches (any status) fall inside the folders of at most
-    PULSE_BULK_PROJECTS distinct projects (folders: project name -> folder; nested folders count separately)."""
+    PULSE_BULK_PROJECTS distinct projects (folders: project name -> folder; nested folders count separately). An empty
+    .gitkeep that holds a project folder's part open is never activity."""
     hit = False
     touched = set()
     for st, path in files:
+        if path.rsplit('/', 1)[-1] == '.gitkeep': continue
         for name, f in folders.items():
             if f and path.startswith(f + '/'): touched.add(name)
         if st != 'D' and folder and path.startswith(folder + '/'): hit = True

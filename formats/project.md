@@ -69,15 +69,19 @@ Sections, in this order, and nothing else:
   answer, the answer goes where it belongs (Details, or the day's History line) and the item leaves this list.
 - Details: how the project works now (scope, design, terms, money, roles, rules), under 3-8 ### topic headings,
   in plain sentences. Each fact once, rewritten in place when it changes (the old version goes to the archive
-  file, archive/projects/<slug>-YYYY-MM.md, the change to the day's History line); never "(replaced ...)" or dated update paragraphs. Up to about
+  file in the project folder's archive/, the change to the day's History line); never "(replaced ...)" or dated update paragraphs. Up to about
   60 lines and 6,000 characters; past that, the detail lives in a file in the project's documents/ folder and Details
   summarizes and links it.
 - People and Links: one line per person or company, with their role here. Merged; duplicates removed.
 - History: one line per working day for the last 30 days, newest first, max one sentence each. Each heartbeat
   rewrites TODAY's line (merging the day's finished work into one sentence), never adds a second line for the day.
   Lines older than 30 days are condensed to one line per week; older than 6 months, one per month. The full
-  heartbeats live word for word in archive/projects/<slug>-YYYY-MM.md (written with each heartbeat), linked
+  heartbeats live word for word in the project folder's archive/<Project> YYYY-MM.md (written with each heartbeat), linked
   under the History heading.
+
+The project's folder holds exactly four parts, all made when the project is filed: this page, documents/ (plans, memos
+and documents, whether in progress or finished), assets/ (files made elsewhere) and archive/ (the page's trimmed history
+and anything retired). Text cut from the page goes word for word to archive/<Project> YYYY-MM.md in that folder.
 
 Not on the page: test numbers, commit hashes, session IDs (other than `manager:`), branch names, long specs (they go in files in the project's folder;
 "Detail" and Details point there; code details stay with the code). Whole page: under 12,000 characters and about
@@ -89,7 +93,8 @@ in tools/jobs/housekeeping.json; change them there to suit you). Close-out check
 the session back to fix it, after the work is saved and pushed, when Current Status is not exactly the seven bullets or
 was appended to, when a section is 50% over its budget (Current Status over 1,400 characters, Details over 9,000, the
 page over 18,000), or when lines were cut from the page (outside Current Status) without first being copied word for
-word to archive/projects/<slug>-YYYY-MM.md or a file in the project's documents/ folder: archive before cutting. Near
+word to the project folder's archive/<Project> YYYY-MM.md, or into the document in its documents/ folder the text now
+belongs to: archive before cutting. Near
 the budget (900, 6,000 and 12,000) it only warns. Which findings block is set under "close_checks" in the same file.
 The clean-up audit runs `bin/harold check --project-pages` over every active page and has any page over budget
 rewritten to this format.
@@ -116,7 +121,7 @@ Plans are billed monthly or annually. The annual plan takes 20% off the monthly 
 
 ## History
 
-Full heartbeats: [[archive/projects/acme-launch-2026-11]]
+Full heartbeats: [[projects/Acme Launch/archive/Acme Launch 2026-11]]
 
 - **24 Nov** — Pricing page built and merged; discount fixed. The operator set a 20% annual discount and a 14-day trial.
 - **Week of 9 Nov** — Sign-up flow phases A, B and C released.
