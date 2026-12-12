@@ -36,4 +36,4 @@
 # HAROLD_CONTACTS="HubSpot"
 #
 # Top-level folders that are shared homes, not projects: close never asks for a project for them.
-HAROLD_SHARED_HOMES="research,archive,people,companies,daily,tasks"
+HAROLD_SHARED_HOMES="research,meetings,archive,people,companies,daily,tasks"

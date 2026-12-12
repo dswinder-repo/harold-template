@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-harold-format-check — check records rewritten into the record formats (playbooks/record-formats/) against their
-originals, so no fact is lost.
+harold-format-check — check records rewritten into the record formats (the templates home, formats/)
+against their originals, so no fact is lost; and check roles (roles/<name>.md)
+and playbooks (playbooks/<name>/SKILL.md) against formats/role.md and formats/playbook.md.
 
   bin/harold-format-check [--base <git-rev>] <file>...
   bin/harold-format-check "people/Jane Doe.md<-research/jane-doe-dossier.md"   (a merged record)
@@ -19,6 +20,11 @@ WARN (a person reads these, the fact check decides):
   - over the format's length budget; extra "##" sections; a "##" title not in Title Case (the format's own titles are
     Title Case and required exactly)
 
+Roles and playbooks are checked for structure only, never for lost facts, and only ever warned about:
+the sections of their format missing, out of order or not in Title Case, extra sections, the length budget, and for a
+playbook the SKILL.md frontmatter (name matching its folder, a description that says when to use it). Headings inside
+fenced code blocks are not sections.
+
 Exit 0 when nothing FAILs, 1 otherwise.
 """
 import os, re, subprocess, sys, glob
@@ -35,7 +41,53 @@ TYPES = {  # folder -> (template, line budget)
     home('people') + '/': ('person', 50), home('companies') + '/': ('company', 60),
     home('intel') + '/': ('intel', 150), home('meetings') + '/': ('meeting', 80),
 }
-OPTIONAL = {}
+OPTIONAL = {'meeting': {'Prep'}, 'role': {'Launch Brief'}}  # sections a format allows beyond its template headings (meeting prep writes ## Prep)
+ROLES, SKILLS = home('roles') + '/', home('playbooks') + '/'
+def procedure_kind(rel):
+    """('role'|'playbook', budget) for a role or playbook file whose format exists, else None."""
+    if rel.startswith(ROLES) and rel.count('/') == ROLES.count('/') and rel.endswith('.md') and os.path.basename(rel) != 'README.md': t = ('role', 200)
+    elif rel.startswith(SKILLS) and os.path.basename(rel) == 'SKILL.md': t = ('playbook', 250)
+    else: return None
+    return t if os.path.exists(os.path.join(ROOT, home('templates'), t[0] + '.md')) else None
+def strip_fences(text): return re.sub(r'(?ms)^(```|~~~).*?^\1[^\n]*$', '', text)
+def frontmatter(text):
+    m = re.match(r'---\n(.*?)\n---\n', text, re.S)
+    if not m: return None
+    return {k: v.strip().strip('"\'') for k, v in re.findall(r'(?m)^([A-Za-z_][\w-]*):[ \t]*(.*)$', m.group(1))}
+def check_procedure(rel, kind):
+    """Structure warnings for a role or playbook; never a FAIL."""
+    t, budget = kind
+    path = os.path.join(ROOT, rel)
+    if not os.path.exists(path): return [], ['file missing']
+    new = open(path, encoding='utf-8', errors='replace').read()
+    warns = []
+    if t == 'playbook':
+        fm = frontmatter(new)
+        if fm is None: warns.append('frontmatter missing: name, description (SKILL.md starts with --- name / description ---)')
+        else:
+            miss = [k for k in ('name', 'description') if not fm.get(k)]
+            if miss: warns.append(f'frontmatter missing: {", ".join(miss)}')
+            folder = os.path.basename(os.path.dirname(rel))
+            if fm.get('name') and fm['name'] != folder: warns.append(f'frontmatter name "{fm["name"]}" does not match its folder "{folder}"')
+            if fm.get('description') and not re.search(r'\b(use|run|fires?)\b.*\b(when|whenever|on|before|after)\b', fm['description'], re.I | re.S):
+                warns.append('frontmatter description does not say when to use it ("Use when ...")')
+    body = strip_fences(new)
+    if not re.search(r'^# (Role|Playbook): ', body, re.M): warns.append(f'title is not "# {t.title()}: <Title>"')
+    for line in ('Purpose', 'Trigger'):
+        if re.search(r'^\*\*' + line + r':\*\*', body, re.M): warns.append(f'**{line}:** line is not part of the format (the description says it)')
+    want = template_headings(t)
+    have = re.findall(r'^## (.+?)\s*$', body, re.M)
+    missing = [h for h in want if h not in have]
+    if missing: warns.append(f'sections missing: {", ".join(missing)}')
+    order = [h for h in have if h in want]
+    if order != [h for h in want if h in have]: warns.append(f'sections out of order: {" / ".join(order)}')
+    notitle = [h for h in have if h != title_case(h)]
+    if notitle: warns.append(f'section titles not in Title Case: {", ".join(notitle)}')
+    extra = [h for h in have if h not in want and h not in OPTIONAL.get(t, ())]
+    if extra: warns.append(f'extra sections: {", ".join(extra)}')
+    n = new.count('\n')
+    if n > budget: warns.append(f'{n} lines, budget about {budget}')
+    return [], warns
 def project_pages():
     """Project pages live in their project folders (folder plan, stage 3): every `- card:` in the project map is one."""
     try: t = open(os.path.join(ROOT, home('projects_map')), encoding='utf-8', errors='replace').read()
@@ -103,6 +155,8 @@ def archive_text(rel):
     return '\n'.join(out)
 
 def check(rel, base, src=None):
+    pk = procedure_kind(rel)
+    if pk: return check_procedure(rel, pk)
     kind = None if os.path.basename(rel) == 'README.md' else ('project', 120) if rel in PAGES else next(((t, b) for p, (t, b) in sorted(TYPES.items(), key=lambda kv: -len(kv[0])) if rel.startswith(p)), None)
     fails, warns = [], []
     path = os.path.join(ROOT, rel)
@@ -139,6 +193,8 @@ def check(rel, base, src=None):
         extra = [h for h in have if h not in want and h not in OPTIONAL.get(t, set())]
         if extra: warns.append(f'extra sections: {", ".join(extra)}')
         n = new.count('\n')
+        pm = re.search(r'(?ms)^## Prep\s*$.*?(?=^## |\Z)', new) if t == 'meeting' else None
+        if pm: n -= pm.group(0).count('\n')  # the Prep section is not counted against the budget
         if n > budget: warns.append(f'{n} lines, budget about {budget}')
     return fails, warns
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /*
- * Tests for bin/harold as a lifecycle hook in Claude Code, Codex and the Grok Build desktop app (formerly Cursor).
+ * Tests for bin/harold as a lifecycle hook in Claude Code, Codex and the Grok Build desktop app.
  *
  *   node --test tests/hooks.test.js
  *
  * Each workspace is a throwaway copy of this repository (its own git repo, no remote), with HOME
- * pointed at an empty directory so no real ~/.harold/env, CRM or Linear credentials are read. The
+ * pointed at an empty directory so no real ~/.harold/env credentials are read. The
  * hook input is what each tool documents sending on stdin; the assertions are on what each tool
  * documents accepting back:
  *   Claude Code, Codex  SessionStart: plain stdout. Stop: {} or {"decision":"block","reason"}.
@@ -21,7 +21,6 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -31,7 +30,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -84,7 +83,7 @@ test('Claude Code: boot prints plain context; close answers {} when filed, a war
   assert.match(log, /^chore\(session\)/, 'a clean close commits');
 });
 
-test('Claude Code input without --via is still recognised (plugin hooks, older settings)', () => {
+test('Claude Code input without --via is still recognised (older settings)', () => {
   const w = workspace();
   const b = run(w, ['boot'], claude('SessionStart', 'cc-2', { source: 'startup' }));
   assert.match(b.out, /^# HAROLD BOOTED/);
@@ -124,38 +123,38 @@ test('Codex SessionEnd: close --final --detach returns {} at once and finishes i
   assert.match(log, /harold close \(final\) OK/);
 });
 
-test('Cursor: sessionStart answers additional_context; stop answers {} or followup_message', () => {
+test('Grok Build desktop app: sessionStart answers additional_context; stop answers {} or followup_message', () => {
   const w = workspace();
-  const b = run(w, ['boot', '--via=cursor'], cursor('sessionStart', 'cu-1', { composer_mode: 'agent' }));
+  const b = run(w, ['boot', '--via=grok-desktop'], cursor('sessionStart', 'cu-1', { composer_mode: 'agent' }));
   assert.strictEqual(b.code, 0, b.err);
   const ctx = json(b);
   assert.deepStrictEqual(Object.keys(ctx), ['additional_context']);
   assert.match(ctx.additional_context, /^# HAROLD BOOTED/);
-  assert.match(ctx.additional_context, /Harness: cursor-hook/);
-  assert.match(json(run(w, ['boot', '--via=cursor'], cursor('sessionStart', 'cu-1'))).additional_context, /^Harold already booted/);
+  assert.match(ctx.additional_context, /Harness: grok-desktop-hook/);
+  assert.match(json(run(w, ['boot', '--via=grok-desktop'], cursor('sessionStart', 'cu-1'))).additional_context, /^Harold already booted/);
 
   dirty(w);
-  const warned = run(w, ['close', '--via=cursor'], cursor('stop', 'cu-1'));
+  const warned = run(w, ['close', '--via=grok-desktop'], cursor('stop', 'cu-1'));
   assert.deepStrictEqual(json(warned), {}, 'Cursor is never kept going');
   assert.match(warned.err, /HAROLD CLOSE: filing not complete/);
   // The operator aborted the turn: never restart the agent.
-  assert.deepStrictEqual(json(run(w, ['close', '--via=cursor'], cursor('stop', 'cu-1', { status: 'aborted', loop_count: 1 }))), {});
+  assert.deepStrictEqual(json(run(w, ['close', '--via=grok-desktop'], cursor('stop', 'cu-1', { status: 'aborted', loop_count: 1 }))), {});
   daily(w);
-  assert.deepStrictEqual(json(run(w, ['close', '--via=cursor'], cursor('stop', 'cu-1', { loop_count: 1 }))), {});
-  const end = run(w, ['close', '--final', '--via=cursor'], cursor('sessionEnd', 'cu-1', { reason: 'user_close', duration_ms: 1000, final_status: 'completed' }));
+  assert.deepStrictEqual(json(run(w, ['close', '--via=grok-desktop'], cursor('stop', 'cu-1', { loop_count: 1 }))), {});
+  const end = run(w, ['close', '--final', '--via=grok-desktop'], cursor('sessionEnd', 'cu-1', { reason: 'user_close', duration_ms: 1000, final_status: 'completed' }));
   assert.deepStrictEqual(json(end), {});
 });
 
-test('Cursor input is recognised without --via (stop carries conversation_id, not session_id)', () => {
+test('Grok Build desktop app input is recognised without --via (stop carries conversation_id, not session_id)', () => {
   const w = workspace();
   const b = run(w, ['boot'], cursor('sessionStart', 'cu-2'));
-  assert.match(json(b).additional_context, /Harness: cursor-hook/);
+  assert.match(json(b).additional_context, /Harness: grok-desktop-hook/);
   dirty(w);
   assert.match(run(w, ['close'], cursor('stop', 'cu-2')).err, /filing not complete/);
   assert.ok(fs.existsSync(path.join(w.ws, 'office/logs/.sessions/cu-2.json')), 'stop found the session booted under the same id');
 });
 
-test('Cursor running the Claude Code hook file steps aside when .cursor/hooks.json exists', () => {
+test('Grok Build desktop app running the Claude Code hook file steps aside when .cursor/hooks.json exists', () => {
   const w = workspace();
   const b = run(w, ['boot', '--via=claude'], cursor('sessionStart', 'cu-3'));
   assert.deepStrictEqual(json(b), {});
@@ -176,7 +175,7 @@ test('A second close for the same session while one is running steps aside', () 
   const lock = path.join(w.ws, 'office/logs/.sessions/lock-1.closing');
   fs.mkdirSync(lock, { recursive: true });
   assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], claude('Stop', 'lock-1'))), {}, 'Claude/Codex: {}');
-  assert.deepStrictEqual(json(run(w, ['close', '--via=cursor'], cursor('stop', 'lock-1'))), {}, 'Cursor: {}');
+  assert.deepStrictEqual(json(run(w, ['close', '--via=grok-desktop'], cursor('stop', 'lock-1'))), {}, 'Grok Build desktop app: {}');
   fs.rmSync(lock, { recursive: true });
   assert.ok(json(run(w, ['close', '--via=claude'], claude('Stop', 'lock-1'))).systemMessage, 'with the lock gone, close checks again');
   assert.ok(!fs.existsSync(lock), 'close releases its lock');
@@ -185,12 +184,12 @@ test('A second close for the same session while one is running steps aside', () 
 test('Close never loops: every attempt warns and returns, however many times the filing is left undone', () => {
   const w = workspace();
   run(w, ['boot', '--via=claude'], claude('SessionStart', 'loop-1'));
-  run(w, ['boot', '--via=cursor'], cursor('sessionStart', 'loop-2'));
+  run(w, ['boot', '--via=grok-desktop'], cursor('sessionStart', 'loop-2'));
   dirty(w);
   let last;
   for (let i = 0; i < 4; i++) last = json(run(w, ['close', '--via=claude'], claude('Stop', 'loop-1', { stop_hook_active: i > 0 })));
   assert.match(last.systemMessage, /filing not complete/);
-  for (let i = 0; i < 4; i++) last = json(run(w, ['close', '--via=cursor'], cursor('stop', 'loop-2', { loop_count: i })));
+  for (let i = 0; i < 4; i++) last = json(run(w, ['close', '--via=grok-desktop'], cursor('stop', 'loop-2', { loop_count: i })));
   assert.deepStrictEqual(last, {});
 });
 
@@ -200,7 +199,7 @@ test('Boot refusal reaches the model as a hook (exit 0 with the refusal), and ex
   const cc = run(w, ['boot', '--via=claude'], claude('SessionStart', 'ref-1'));
   assert.strictEqual(cc.code, 0);
   assert.match(cc.out, /HAROLD BOOT REFUSED/);
-  const cu = run(w, ['boot', '--via=cursor'], cursor('sessionStart', 'ref-2'));
+  const cu = run(w, ['boot', '--via=grok-desktop'], cursor('sessionStart', 'ref-2'));
   assert.strictEqual(cu.code, 0);
   assert.match(json(cu).additional_context, /HAROLD BOOT REFUSED/);
   const term = run(w, ['boot']);
@@ -219,7 +218,7 @@ test('The shipped hook files parse and point every event at bin/harold with the 
     assert.ok(cmd(cx, ev).includes(`/bin/harold" ${sub} --via=codex`), `codex ${ev}`);
   }
   assert.ok(cmd(cx, 'SessionEnd').endsWith('--detach') && cx.SessionEnd[0].hooks[0].timeout <= 3, 'Codex SessionEnd fits its 3-second limit');
-  for (const [ev, sub] of [['sessionStart', 'boot'], ['stop', 'close'], ['sessionEnd', 'close --final']]) assert.ok(cu.hooks[ev][0].command.includes(`/bin/harold" ${sub} --via=cursor`), `cursor ${ev}`);
+  for (const [ev, sub] of [['sessionStart', 'boot'], ['stop', 'close'], ['sessionEnd', 'close --final']]) assert.ok(cu.hooks[ev][0].command.includes(`/bin/harold" ${sub} --via=grok-desktop`), `cursor ${ev}`);
 });
 
 test('The hook commands resolve the workspace from a subfolder, with and without the tool’s project variable', () => {

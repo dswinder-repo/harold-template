@@ -3,6 +3,7 @@
 //   before_prompt_build    first turn of a session: `bin/harold boot`, its output as prependContext
 //   before_agent_finalize  `bin/harold close`; filing incomplete → {action: "revise"} with the reason (one more pass,
 //                          at most three per run)
+//   after_compaction       forgets the boot, so the next before_prompt_build boots again
 //   agent_end              `bin/harold close` again, for runtimes without a finalize step (it is a no-op right after a clean one)
 //   session_end            `bin/harold close --final`, detached (shutdown gives session_end two seconds in all)
 // Needs plugins.entries.harold.hooks.allowConversationAccess: true (see README.md).
@@ -51,6 +52,16 @@ export default {
       const text = await runHarold(root, ["boot"], input(root, id, "SessionStart"), 55000);
       return text ? { prependContext: text } : undefined;
     }, { timeoutMs: 60000 });
+
+    // after_compaction only observes (its return value is ignored), so it forgets that the session booted: the next
+    // before_prompt_build runs boot again and prepends the context to that prompt.
+    api.on("after_compaction", async (_event, ctx) => {
+      const id = ctx && (ctx.sessionId || ctx.sessionKey);
+      const root = id && sessions.get(id);
+      if (!id) return;
+      sessions.delete(id);
+      if (root) await runHarold(root, ["boot", "--compacted"], input(root, id, "PostCompact"), 4000);
+    }, { timeoutMs: 5000 });
 
     api.on("before_agent_finalize", async (event, ctx) => {
       const reply = await close(event.sessionId || (ctx && ctx.sessionId), ctx, { stop_hook_active: !!event.stopHookActive });

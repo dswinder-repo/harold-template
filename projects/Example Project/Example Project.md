@@ -13,10 +13,9 @@ next_step: Replace this example with your first real project.
 
 # Example Project
 
-A placeholder that shows how a project page reads. Harold writes a page like this for every project, in the format of `playbooks/record-formats/project.md`.
+A placeholder that shows how a project page reads. Harold writes a page like this for every project, in the format of `formats/project.md`.
 
 **Project home:** `projects/Example Project/` · **Repo:** none · **Map entry:** `office/projects.md` → `## Example Project`
-**Desk and tracker:** none
 
 ## Goal
 

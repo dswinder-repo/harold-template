@@ -6,7 +6,7 @@ Thank you for helping improve Harold. This page covers how to report a problem, 
 
 - **Never paste your own workspace content.** Your Harold workspace holds your notes, contacts and settings. An issue or pull request is public. Describe the problem in general terms, and strip names, keys and anything private from logs.
 - **Keep to Harold's machinery.** A contribution changes how Harold works for everyone: its structure, playbooks, boot and close, the checks, or the harness wiring. Your own notes, settings and preferences stay in your workspace.
-- **Harold works with any AI tool and any model.** A change must not favour or assume one harness or model. Name a tool only where it is wiring, listed alongside the others Harold supports.
+- **Harold works on any model and every supported harness.** A change must not favour or assume one harness or model. Name a tool only where it is wiring, listed alongside the others Harold supports.
 - **Only what every user needs.** A change goes in only if you can say why every Harold user needs it. Anything that only makes sense for one person's way of working belongs in that person's own copy.
 
 ## Report a Problem
@@ -15,7 +15,7 @@ Open an issue with the **Bug report** form. Say what you ran, what you expected 
 
 ## Ask for Wiring for Another Tool
 
-Harold runs in any AI tool that can read `AGENTS.md` and run a shell command, and is wired with hooks or plugins for many (the list is in `playbooks/core/harness-wiring.md`). To ask for another tool, open an issue with the **Harness or tool request** form and link the tool's documentation for session hooks or plugins.
+Harold is wired for nine harnesses: Claude Code, Codex, Antigravity, Grok Build, Qwen Code, Kimi Code, Amp, Hermes Agent and OpenClaw (the table is in `office/harness-wiring.md`). To ask for another tool, open an issue with the **Harness or tool request** form and link the tool's documentation for session hooks or plugins.
 
 ## Propose a Change
 
@@ -27,7 +27,7 @@ Nothing reaches `main` except through a reviewed pull request. Changes to the do
 
 ## Maintaining the Starter
 
-The starter holds Harold's mechanism and an empty workspace, never anyone's content. Mechanism flows one way, from a working Harold into the starter, and a user's own records never flow back. When you update the starter: copy only machinery (`bin/`, `tools/`, `playbooks/`, the harness wiring and `AGENTS.md`), write rules for "the operator" rather than a named person, keep every model and tool choice a setting rather than a rule, add the new machinery paths to `tools/update-manifest.txt`, and run the whole test suite and `bin/harold check` from a fresh clone before merging.
+The starter holds Harold's mechanism and an empty workspace, never anyone's content. Mechanism flows one way, from a working Harold into the starter, and a user's own records never flow back. When you update the starter: copy only machinery (`bin/`, `tools/`, `roles/`, `playbooks/`, `formats/`, the harness wiring and `AGENTS.md`), write rules for "the operator" rather than a named person, keep every model and tool choice a setting rather than a rule, add the new machinery paths to `tools/update-manifest.txt`, and run the whole test suite and `bin/harold check` from a fresh clone before merging.
 
 ## Writing Style
 

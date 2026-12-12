@@ -88,7 +88,7 @@ function workspace(extra = {}) {
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(ws); fs.mkdirSync(home);
   const w = { dir, ws, home, g: (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' }) };
-  for (const rel of ['bin', 'playbooks', 'AGENTS.md', 'CLAUDE.md', 'office/settings', 'office/fixes.md', 'tools/jobs', 'tools/upstream.json', 'tools/update-manifest.txt']) copy(rel, w);
+  for (const rel of ['bin', 'roles', 'playbooks', 'formats', 'AGENTS.md', 'CLAUDE.md', 'office/settings', 'office/fixes.md', 'tools/jobs', 'tools/upstream.json', 'tools/update-manifest.txt']) copy(rel, w);
   put(w, 'office/projects.md', PROJECTS);
   put(w, 'projects/Alpha/Alpha.md', ALPHA);
   put(w, 'projects/Beta/Beta.md', '---\ntags: [project]\nstatus: active\nmanager:\n---\n# Beta Studio\n\nBETA-MARKER\n');
@@ -159,11 +159,11 @@ test('an event under 10 days out with prep not complete is an alert', () => {
   assert.deepStrictEqual(al.alerts.filter(a => a.kind === 'event').map(a => [a.title, a.days_out]), [['Big Expo', 6]]);
 });
 
-test('boot --project prints that project only: Current Status, its tasks, desk questions, cold contacts; plain boot stays full', () => {
+test('boot --project prints that project only: Current Status, its tasks, open questions, cold contacts; plain boot stays full', () => {
   const w = workspace({
     'tasks/A1.md': T('H-1', 'Alpha work', { people: '[[Cold Carl]]' }),
     'tasks/A2.md': T('H-2', 'Blocker: waiting on Sam for Alpha work', { created: '2026-11-01' }),
-    'tasks/A3.md': T('H-3', '[desk-question] Which logo?'),
+    'tasks/A3.md': T('H-3', '[question] Which logo?'),
     'tasks/B1.md': T('H-4', 'Beta work', { project: 'Beta Studio' }),
     'tasks/A4.md': T('H-5', 'Alpha done', { status: 'done' }),
   });
@@ -177,7 +177,7 @@ test('boot --project prints that project only: Current Status, its tasks, desk q
   assert.doesNotMatch(b.out, /DETAILS-MARKER/, 'only Current Status when the page has one');
   assert.match(b.out, /### Open tasks \(2\)[\s\S]*- H-1 [^\n]*Alpha work[\s\S]*- H-2 [^\n]*Blocker: waiting on Sam/);
   assert.doesNotMatch(b.out, /Beta work|Alpha done/);
-  assert.match(b.out, /### Open desk questions \(1\)\n- H-3 Which logo\?/);
+  assert.match(b.out, /### Open questions \(1\)\n- H-3 Which logo\?/);
   assert.match(b.out, /### Contacts gone cold \(1\)\n- Cold Carl \[Hot\]/);
   assert.doesNotMatch(b.out.split('### Contacts gone cold')[1], /Fresh Fay|Other Olly/, 'only linked contacts that have gone cold');
   assert.doesNotMatch(b.out, /## Projects:|## Alerts|## Gone cold|Morning brief/, 'none of the full view');

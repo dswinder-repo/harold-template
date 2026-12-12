@@ -5,7 +5,7 @@ name: Harold housekeeping
 #
 # OPTIONAL. Runs Harold's clean-up audit (the 1st and 15th of the month) on GitHub's machines (no computer of
 # yours needs to be on), silently, and pushes the results:
-#   full-audit    the 1st and 15th   playbooks/core/knowledge-base-health.md (Part 2), plus the size slim-down
+#   full-audit    the 1st and 15th   playbooks/clean-up-audit/SKILL.md, plus the size slim-down
 # The prompt is tools/jobs/housekeeping-prompt.md. Anything worth your attention lands as one line in
 # office/briefs/housekeeping-notes.md, and the next morning brief shows it once.
 #
@@ -24,13 +24,12 @@ name: Harold housekeeping
 # If a run fails (a missing secret, a model error), the next wake-up tries again, for the rest of that day.
 #
 # WHICH AI TOOL DOES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
-# claude, codex, copilot, grok, kimi, qwen, or custom (any other headless agent CLI, through
+# claude, codex, grok, kimi, qwen, or custom (any other headless agent CLI, through
 # HAROLD_AGENT_CMD). Every agent runs on your subscription if you have one; an API key is only for when you
 # don't, and when both secrets are present the subscription is used. The secrets, per agent:
 #   claude   CLAUDE_CODE_OAUTH_TOKEN (Pro/Max, from `claude setup-token`) | ANTHROPIC_API_KEY
 #            or another provider's coding plan: ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN (+ ANTHROPIC_MODEL)
 #   codex    CODEX_AUTH_JSON (ChatGPT plan: auth.json of a separate `codex login`) | OPENAI_API_KEY
-#   copilot  COPILOT_GITHUB_TOKEN (fine-grained token with "Copilot Requests"; needs a Copilot plan)
 #   grok     GROK_AUTH_JSON (SuperGrok: auth.json of a separate `grok login`) | XAI_API_KEY
 #   kimi     KIMI_API_KEY (a Kimi Code key)        qwen  QWEN_CODING_PLAN_KEY (Alibaba Cloud Coding Plan)
 #   custom   HAROLD_AGENT_CMD, optional HAROLD_AGENT_INSTALL and HAROLD_AGENT_SECRETS (variables)
@@ -138,7 +137,6 @@ jobs:
           anthropic-model: ${{ secrets.ANTHROPIC_MODEL || vars.ANTHROPIC_MODEL }}
           codex-auth-json: ${{ secrets.CODEX_AUTH_JSON }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          copilot-github-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           grok-auth-json: ${{ secrets.GROK_AUTH_JSON }}
           xai-api-key: ${{ secrets.XAI_API_KEY }}
           kimi-api-key: ${{ secrets.KIMI_API_KEY }}

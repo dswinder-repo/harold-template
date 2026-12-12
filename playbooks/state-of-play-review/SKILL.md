@@ -1,0 +1,41 @@
+---
+name: state-of-play-review
+description: "A monthly check of Harold against the outside world: every supported harness against its maker's current documentation, new harnesses worth adding, Claude Code's own settings and the current model lineup, and Harold's folders and records against the standard layout and the public starter, ending in a short list of proposals for the operator. Use on the first Monday of each month (a scheduled task) and when the operator says 'review Harold'. Changes nothing without their yes."
+---
+# Playbook: State of Play Review
+
+Advice first: this playbook changes nothing in how Harold works until the operator says yes to a proposal. The Chief of Staff runs it; a research worker gathers the evidence.
+
+## Steps
+
+1. **Brief one research worker** on the model the manager chooses, named at launch with its reason (`AGENTS.md` → "The right model for every job"), with a self-contained brief covering steps 2-5 and these rules: every finding cites the maker's current documentation or release notes, with a link and its date; nothing from memory; it changes no file; it returns findings, not a report.
+2. **Each supported harness against its maker's current documentation.** For each harness on the operator's list (Claude Code, Codex, Antigravity, Grok Build, Qwen Code, Kimi Code, Amp, Hermes Agent, OpenClaw), compare `office/harness-wiring.md` with the maker's current documentation and release notes: where it reads settings and skills, how start-up and close-out connect (its hook events and whether their output reaches the model), and whether it was renamed, merged or retired. Each difference is a finding.
+3. **New harnesses.** Which agent harnesses individuals are adopting that are not on the list, each with evidence of adoption and a recommendation to add it or not, and why.
+4. **Claude Code itself.** Its current settings, hooks, skills and memory features against how Harold uses them (`.claude/settings.json`, the playbook wiring), and the models its harness currently offers, so the Chief of Staff can recommend the right model for each kind of job (`AGENTS.md`, "The right model for every job").
+5. **Harold against its own layout.** Its folders and records against the standard layout (`AGENTS.md`, "Where Things Live") and the formats in `formats/`, using `bin/harold check`; and anything newer in the public starter (`bin/harold update --dry-run`). A gap here is a proposal for their Harold, never applied without their yes.
+6. **Check the evidence.** The Chief of Staff reads every finding against its cited source and Harold's own records before anything reaches the operator; drops what does not hold, and drops anything that only restates a decision they have already made.
+7. **Write the proposals** into `research/YYYY-MM-DD-state-of-play.md` (project `global`): a short list, each proposal saying what changed, the evidence (source and date) and the fix. Then put each proposal that needs their call to them as a `[question]` task (`formats/task.md`), one question each, in plain words.
+8. **Act only on their yes.** Each approved fix goes to a worker, and the records it touches (`office/harness-wiring.md` first) are updated with the new facts and their dates.
+
+## Rules That Apply Throughout
+
+- **If data is missing:** a harness whose documentation cannot be reached, or is silent on a point, is reported as unchecked on that point, never assumed.
+- **Standing check:** Amp's documentation is silent on whether it follows the linked skills folder; the first run checks that, by the documentation or by trying it.
+- A proposal names the smallest change that removes the problem, and is judged on reliability and usage only.
+
+## What Done Looks Like
+
+The operator has a short, checked list of proposals, each with what changed, the evidence and the fix, and one `[question]` task per decision; nothing in Harold has changed without their yes; and the dated review sits in `research/`.
+
+## Completion Checklist
+
+When you finish, write this checklist into today's daily note under '## Playbook run: state-of-play-review', each item ticked or marked skipped with the reason, and where each result was filed.
+
+- [ ] Research worker briefed on a chosen model with its reason, sources required (step 1)
+- [ ] Every listed harness compared with its maker's current documentation (step 2)
+- [ ] New harnesses assessed, each with a recommendation (step 3)
+- [ ] Claude Code's settings, hooks, skills, memory and the model lineup checked (step 4)
+- [ ] Harold checked against its layout, formats and the public starter (step 5)
+- [ ] Every finding checked by the Chief of Staff before reaching the operator (step 6)
+- [ ] Proposals written and each decision put to them as a `[question]` task (step 7)
+- [ ] Nothing changed without their yes (step 8)

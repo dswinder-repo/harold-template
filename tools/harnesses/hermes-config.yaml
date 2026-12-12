@@ -4,6 +4,8 @@
 # unless Hermes runs in a Harold workspace (or HAROLD_ROOT names one), so they are safe in every other project.
 #   pre_llm_call         boot. On the first turn of a session its answer {"context": ...} is added to the prompt; on
 #                        later turns it adds nothing, or what the last close found unfiled.
+#   post_compaction      boot --compacted: an observer whose answer Hermes ignores, so it only marks the session; the
+#                        next pre_llm_call then carries the whole context again.
 #   pre_verify           close, blocking: it fires when the agent changed files in the turn, and {"decision": "block"}
 #                        keeps the agent going (at most agent.max_verify_nudges times, default 3).
 #   on_session_end       close at the end of every turn (commit and push; cannot block).
@@ -15,6 +17,12 @@ hooks:
         sh -c 'r="${HAROLD_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}";
         [ -x "$r/bin/harold" ] && [ -f "$r/AGENTS.md" ] || { echo "{}"; exit 0; };
         exec "$r/bin/harold" boot --via=hermes'
+      timeout: 60
+  post_compaction:
+    - command: >-
+        sh -c 'r="${HAROLD_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}";
+        [ -x "$r/bin/harold" ] && [ -f "$r/AGENTS.md" ] || { echo "{}"; exit 0; };
+        exec "$r/bin/harold" boot --via=hermes --compacted'
       timeout: 60
   pre_verify:
     - command: >-

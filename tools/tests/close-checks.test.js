@@ -4,9 +4,9 @@
  *   - the pull merges, not rebases, when local history holds a merge commit
  *   - a project with a live manager whose page is more than a day behind its newest daily note
  *   - a "Waiting on the operator" item on a project page with no open task card
- *   - a changed record whose headings do not match its format in playbooks/record-formats/
+ *   - a changed record whose headings do not match its format in formats/
  *
- * Each test builds a small workspace from this repository's own machinery (bin/, playbooks/, office settings),
+ * Each test builds a small workspace from this repository's own machinery (bin/, roles/, playbooks/, formats/, office settings),
  * with a local bare repository as origin and HOME pointed at an empty directory. Needs python3 for the format check.
  *
  *   node --test tools/tests/close-checks.test.js
@@ -80,10 +80,10 @@ function workspace() {
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home'), bare = path.join(dir, 'origin.git');
   fs.mkdirSync(ws); fs.mkdirSync(home);
   const w = { dir, ws, home, bare, g: (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' }) };
-  for (const rel of ['bin', 'playbooks', 'AGENTS.md', 'CLAUDE.md', 'office/settings', 'office/fixes.md', 'tools/jobs', 'tools/upstream.json', 'tools/update-manifest.txt']) copy(rel, w);
+  for (const rel of ['bin', 'roles', 'playbooks', 'formats', 'AGENTS.md', 'CLAUDE.md', 'office/settings', 'office/fixes.md', 'tools/jobs', 'tools/upstream.json', 'tools/update-manifest.txt']) copy(rel, w);
   put(w, 'office/projects.md', PROJECT_MAP);
   put(w, 'projects/Atlas/Atlas.md', page('2026-12-01'));
-  for (const d of ['tasks', 'people', 'companies', 'research/meetings']) put(w, `${d}/.gitkeep`, '');
+  for (const d of ['tasks', 'people', 'companies', 'meetings']) put(w, `${d}/.gitkeep`, '');
   put(w, 'daily/2026-11-20-atlas-start.md', '---\ntags: [daily]\ndate: 2026-11-20\nproject: Atlas\n---\n\n# Atlas start\n');
   w.g('init', '-q', '-b', 'main'); w.g('config', 'user.email', 'test@example.com'); w.g('config', 'user.name', 'Test');
   w.g('add', '-A'); w.g('commit', '-qm', 'init');
@@ -168,7 +168,7 @@ test('a changed record whose headings do not match its format is warned', () => 
   put(w, 'people/Pat Example.md', '---\ntags: [person]\nlast_updated: 2026-12-01\n---\n# Pat Example\n\n## random notes\n\nSomething.\n');
   dailyToday(w);
   const r = run(w, ['close']);
-  assert.match(r.out, /Record format \(playbooks\/record-formats\/\): people\/Pat Example\.md: sections missing: /);
+  assert.match(r.out, /Record format \(formats\/\): people\/Pat Example\.md: sections missing: /);
 });
 
 test('a rule rewritten after the session booted is listed once, so a long-running session re-reads it', () => {
@@ -178,10 +178,10 @@ test('a rule rewritten after the session booted is listed once, so a long-runnin
   spawnSync('git', ['clone', '-q', w.bare, other]);
   const og = (...a) => spawnSync('git', a, { cwd: other, encoding: 'utf8' });
   og('config', 'user.email', 'o@example.com'); og('config', 'user.name', 'Other');
-  fs.appendFileSync(path.join(other, 'playbooks/README.md'), '\nA new rule.\n'); og('add', '-A'); og('commit', '-qm', 'rule change'); og('push', '-q', 'origin', 'main');
+  fs.appendFileSync(path.join(other, 'playbooks/analyst/SKILL.md'), '\nA new rule.\n'); og('add', '-A'); og('commit', '-qm', 'rule change'); og('push', '-q', 'origin', 'main');
   dailyToday(w);
   const r = run(w, ['close']);
-  assert.match(r.out, /rules changed since you last read them: re-read playbooks\/README\.md/);
+  assert.match(r.out, /rules changed since you last read them: re-read playbooks\/analyst\/SKILL.md/);
   dailyToday(w); fs.appendFileSync(path.join(w.ws, `daily/${w.today}-checks.md`), '\nMore.\n');
   assert.doesNotMatch(run(w, ['close']).out, /rules changed since you last read them/, 'listed once, not on every close');
 });
@@ -199,4 +199,183 @@ test('close commits but never pushes while origin looks like the public starter,
   assert.match(r.out, /remote set-url origin <your private repo URL>/);
   assert.strictEqual(spawnSync('git', ['rev-parse', 'main'], { cwd: starter, encoding: 'utf8' }).stdout.trim(), before, 'nothing was pushed to the starter');
   assert.notStrictEqual(w.g('rev-parse', 'HEAD').stdout.trim(), before, 'the work was committed locally');
+});
+
+test('a role, playbook, format or AGENTS.md change by a session that is not the Chief of Staff is warned; a Chief of Staff session is not', () => {
+  const w = workspace();
+  fs.appendFileSync(path.join(w.ws, 'playbooks/analyst/SKILL.md'), '\nA sneaky rule.\n');
+  fs.appendFileSync(path.join(w.ws, 'roles/project-manager.md'), '\nA role rule.\n');
+  fs.appendFileSync(path.join(w.ws, 'formats/person.md'), '\nA format rule.\n');
+  fs.appendFileSync(path.join(w.ws, 'AGENTS.md'), '\nAnother rule.\n');
+  dailyToday(w);
+  const r = run(w, ['close']);
+  assert.match(r.out, /Role, playbook, format or constitution change\(s\): .*AGENTS\.md\. Only the Chief of Staff edits roles, playbooks, formats and AGENTS\.md; if this is not the Chief of Staff, revert and propose it/);
+  for (const f of ['playbooks/analyst/SKILL.md', 'roles/project-manager.md', 'formats/person.md']) assert.ok(r.out.includes(f), `${f} not named in the warning`);
+  assert.strictEqual(r.code, 0, 'a warning, not a block');
+  const w2 = workspace();
+  fs.appendFileSync(path.join(w2.ws, 'playbooks/analyst/SKILL.md'), '\nA rule.\n');
+  dailyToday(w2);
+  assert.doesNotMatch(run(w2, ['close'], { HAROLD_ROLE: 'chief-of-staff' }).out, /Role, playbook, format or constitution change/);
+  const w3 = workspace();   // no rule file touched: silent
+  dailyToday(w3);
+  assert.doesNotMatch(run(w3, ['close']).out, /Role, playbook, format or constitution change/);
+});
+
+test('a project manager session (boot --project) is named in the rule-change warning', () => {
+  const w = workspace();
+  const b = run(w, ['boot', '--project', 'Atlas']);
+  assert.strictEqual(b.code, 0, b.out);
+  fs.appendFileSync(path.join(w.ws, 'playbooks/analyst/SKILL.md'), '\nPM rule.\n');
+  dailyToday(w);
+  assert.match(run(w, ['close']).out, /This session is the Atlas project manager\. Role, playbook, format or constitution change/);
+});
+
+test('a new or changed playbook or role that does not match its format in formats/ is warned, never blocked', () => {
+  const w = workspace();
+  put(w, 'playbooks/zz-new/SKILL.md', '# A new playbook\n\n## Notes\n\nDo things.\n');
+  fs.appendFileSync(path.join(w.ws, 'roles/project-manager.md'), '\n## stray notes\n\nMore.\n');
+  dailyToday(w);
+  const r = run(w, ['close'], { HAROLD_ROLE: 'chief-of-staff' });
+  assert.strictEqual(r.code, 0, 'a warning, not a block');
+  assert.match(r.out, /Role and playbook format \(formats\/role\.md, formats\/playbook\.md\): .*playbooks\/zz-new\/SKILL\.md: frontmatter missing: name, description/);
+  assert.match(r.out, /playbooks\/zz-new\/SKILL\.md: [^|]*sections missing: Steps/);
+  assert.match(r.out, /roles\/project-manager\.md: [^|]*extra sections: [^|]*stray notes/);
+  const w2 = workspace();   // nothing touched: silent
+  dailyToday(w2);
+  assert.doesNotMatch(run(w2, ['close']).out, /Role and playbook format/);
+});
+
+test('roles and playbooks: check and boot read every role and SKILL.md from the folders, with no index, and refuse when none is found', () => {
+  const w = workspace();
+  assert.match(run(w, ['check']).out, /^roles and playbooks: (\d+)\/\1 readable$/m);
+  put(w, 'playbooks/zz-new/SKILL.md', '---\nname: zz-new\ndescription: "A test playbook. Use when testing."\n---\n# Playbook: New\n');
+  assert.doesNotMatch(run(w, ['check']).out, /README|not in the .* index/, 'no index is read or mentioned');
+  const ok = run(w, ['boot'], { HAROLD_SESSION_ID: 'boot-ok' });
+  assert.match(ok.out, /Roles and playbooks: all \d+ verified readable\./);
+  assert.doesNotMatch(ok.out, /playbooks\/README\.md/);
+  fs.rmSync(path.join(w.ws, 'roles'), { recursive: true }); fs.rmSync(path.join(w.ws, 'playbooks'), { recursive: true });
+  const c = run(w, ['check']);
+  assert.strictEqual(c.code, 1, c.out);
+  assert.match(c.out, /FAIL  no roles or playbooks found/);
+  const b = run(w, ['boot'], { HAROLD_SESSION_ID: 'fresh-boot' });
+  assert.strictEqual(b.code, 2, b.out);
+  assert.match(b.out, /HAROLD BOOT REFUSED/);
+});
+
+// "Never answer from memory": close reads the last reply from the hook's transcript_path and warns on memory-reliance wording.
+function closeWithTranscript(w, replyText, sid = 'mem-session') {
+  const tp = path.join(w.dir, `transcript-${Math.random().toString(36).slice(2)}.jsonl`);
+  const lines = [
+    { type: 'user', message: { role: 'user', content: 'how big is it?' } },
+    { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Checking.' }, { type: 'tool_use', name: 'Bash', input: {} }] } },
+    { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', content: 'x' }] } },
+    { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: replyText }] } },
+  ];
+  fs.writeFileSync(tp, lines.map(l => JSON.stringify(l)).join('\n') + '\n');
+  const clean = { ...process.env }; STRIP.forEach(k => delete clean[k]);
+  const r = spawnSync(process.execPath, [path.join(w.ws, 'bin/harold'), 'close'], {
+    cwd: w.ws, encoding: 'utf8', timeout: 120000,
+    input: JSON.stringify({ session_id: sid, transcript_path: tp, cwd: w.ws, hook_event_name: 'Stop', stop_hook_active: false }),
+    env: { ...clean, HOME: w.home, HAROLD_ENV_FILE: path.join(w.home, 'none'), HAROLD_TZ: 'UTC' },
+  });
+  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+}
+
+test('never answer from memory: a last reply with memory wording is warned; quoted text, code and clean replies are not; no transcript is silent', () => {
+  const w = workspace(); dailyToday(w);
+  const hit = closeWithTranscript(w, 'The factory is roughly $4B, if I recall.');
+  assert.strictEqual(hit.code, 0, 'a warning, not a block');
+  assert.match(hit.out, /Never answer from memory \(AGENTS\.md\): the last reply said \\?"if I recall\\?"\. Check the source and correct the reply\./);
+  const fig = closeWithTranscript(w, 'It was probably 40% of revenue.');
+  assert.match(fig.out, /the last reply said \\?"probably 40%\\?"/);
+  const clean = closeWithTranscript(w, 'Read from projects/Atlas/Atlas.md: the page is current.');
+  assert.doesNotMatch(clean.out, /Never answer from memory/);
+  const quoted = closeWithTranscript(w, 'The rule says "never answer from memory" and `if I recall` is flagged.\n```\nI believe this is code\n```\n> I think it was a quote');
+  assert.doesNotMatch(quoted.out, /Never answer from memory/);
+  const none = run(w, ['close']);   // no hook input, no transcript
+  assert.doesNotMatch(none.out, /Never answer from memory/);
+});
+
+// Follow-through: every playbook run leaves a "## Playbook run: <name>" record in a daily note (formats/playbook.md).
+const MEETING = '---\ntags: [meeting]\ndate: 2026-12-05\nproject: Atlas\n---\n# Atlas call\n\n## Action Items\n\n- None.\n';
+const RECORD = (name, tail = '') => `\n## Playbook run: ${name}\n\n- [x] Card found (step 1)\n- [ ] Follow-up drafted (step 9): skipped, nothing owed\n${tail}`;
+const dailyRecord = (w, date, body) => put(w, `daily/${date}-playbook-runs.md`, `---\ntags: [daily]\ndate: ${date}\nproject: Atlas\n---\n\n# Playbook runs\n${body}`);
+
+test('follow-through: a new meeting note with no debrief record is warned', () => {
+  const w = workspace();
+  put(w, 'meetings/2026-12-05-atlas-call.md', MEETING);
+  put(w, 'projects/Atlas/Atlas.md', page('2026-12-05'));
+  dailyToday(w);
+  const r = run(w, ['close']);
+  assert.match(r.out, /Follow-through: meetings\/2026-12-05-atlas-call\.md was filed on 2026-12-05 with no meeting-debrief record/);
+  assert.doesNotMatch(r.out, /project page/);
+  assert.strictEqual(r.code, 0, 'a warning, not a block');
+  assert.match(run(w, ['close']).out, /no meeting-debrief record/, 'still listed until resolved');
+});
+
+test('follow-through: a meeting note dated after today is a prep note, not a missed debrief', () => {
+  const w = workspace();
+  put(w, 'meetings/2099-01-05-atlas-call.md', MEETING.replace('2026-12-05', '2099-01-05'));
+  put(w, 'projects/Atlas/Atlas.md', page('2026-12-05'));
+  dailyToday(w);
+  const r = run(w, ['close']);
+  assert.doesNotMatch(r.out, /Follow-through/);
+  assert.strictEqual(r.code, 0);
+});
+
+test('follow-through: a meeting note with a complete record and an updated page is clean', () => {
+  const w = workspace();
+  put(w, 'meetings/2026-12-05-atlas-call.md', MEETING);
+  put(w, 'projects/Atlas/Atlas.md', page('2026-12-05'));
+  dailyRecord(w, '2026-12-06', RECORD('meeting-debrief'));
+  dailyToday(w);
+  assert.doesNotMatch(run(w, ['close']).out, /Follow-through/);
+});
+
+test('follow-through: a meeting note whose project page was not updated since the meeting is warned', () => {
+  const w = workspace();
+  put(w, 'meetings/2026-12-05-atlas-call.md', MEETING);
+  dailyRecord(w, '2026-12-05', RECORD('meeting-debrief'));
+  dailyToday(w);
+  const out = run(w, ['close']).out;
+  assert.match(out, /Follow-through: .*atlas-call\.md was filed on 2026-12-05 but project page projects\/Atlas\/Atlas\.md was not updated/);
+  assert.doesNotMatch(out, /no meeting-debrief record/);
+});
+
+test('follow-through: an unticked item with no reason, and a missing analyst record, are warned', () => {
+  const w = workspace();
+  put(w, 'meetings/2026-12-05-atlas-call.md', MEETING);
+  put(w, 'projects/Atlas/Atlas.md', page('2026-12-05'));
+  dailyRecord(w, '2026-12-05', '\n## Playbook run: meeting-debrief\n\n- [x] Card found (step 1)\n- [ ] Follow-up drafted (step 9)\n- [x] Analyst run on the intel (step 8)\n');
+  dailyToday(w);
+  const out = run(w, ['close']).out;
+  assert.match(out, /Playbook run: meeting-debrief" record with unticked item\(s\) and no reason/);
+  assert.match(out, /requires the Analyst, but there is no analyst record/);
+});
+
+test('follow-through: an item filed outside the session (by another clone, never closed) is caught by the next close', () => {
+  const w = workspace();
+  const other = path.join(w.dir, 'other');
+  spawnSync('git', ['clone', '-q', w.bare, other]);
+  const og = (...a) => spawnSync('git', a, { cwd: other, encoding: 'utf8' });
+  og('config', 'user.email', 'o@example.com'); og('config', 'user.name', 'Instinct');
+  fs.mkdirSync(path.join(other, 'meetings'), { recursive: true });
+  fs.writeFileSync(path.join(other, 'meetings/2026-12-04-instinct-call.md'), MEETING.replace('2026-12-05', '2026-12-04'));
+  fs.writeFileSync(path.join(other, 'people/Pat Example.md'), '---\ntags: [person]\ntype: contact\nlast_updated: 2026-12-04\n---\n# Pat Example\n');
+  og('add', '-A'); og('commit', '-qm', 'filed by an assistant app'); og('push', '-q', 'origin', 'main');
+  dailyToday(w);
+  const out = run(w, ['close']).out;
+  assert.match(out, /Follow-through: meetings\/2026-12-04-instinct-call\.md was filed on 2026-12-04 with no meeting-debrief record/);
+  assert.match(out, /Follow-through: people\/Pat Example\.md was filed on .* with no contacts record/);
+});
+
+test('follow-through: a card that only moved (renamed) is not a new card, and a clone with no history older than a week does not call every card new', () => {
+  const w = workspace();
+  put(w, 'people/Pat.md', '---\ntags: [person]\ntype: contact\nlast_updated: 2026-12-04\n---\n# Pat\n');
+  dailyToday(w); commit(w, 'add Pat');
+  assert.match(run(w, ['close']).out, /Follow-through: people\/Pat\.md was filed/, 'a genuinely new card is followed through');
+  assert.doesNotMatch(run(w, ['close']).out, /\.gitkeep|AGENTS|roles\//, 'the first commit\'s files are not new');
+  w.g('mv', 'people/Pat.md', 'people/Pat Example.md'); commit(w, 'move Pat');
+  const out = run(w, ['close']).out;
+  assert.doesNotMatch(out, /Pat Example\.md was filed/, 'a moved card is not a new card');
 });

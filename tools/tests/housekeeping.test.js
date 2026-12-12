@@ -34,7 +34,7 @@ function workspace({ cloud = true } = {}) {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\/office\/briefs\/housekeeping-notes\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\/office\/briefs\/housekeeping-notes\.md$/.test(s) });
   const cfg = path.join(ws, 'tools/jobs/housekeeping.json');
   fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), cloud }, null, 2));
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
@@ -236,16 +236,16 @@ test('size budgets: a startup file over budget is a warning; housekeeping.json c
   const x = workspace();
   const env = { HAROLD_TZ: 'UTC', HAROLD_NOW: '2026-10-01T09:00:00' };
   assert.ok(!JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => /over its/.test(m)), 'the starter is under budget');
-  // The operating manual (playbooks/README.md in the starter's layout) has a 15k budget.
-  const mem = 'playbooks/README.md';
-  fs.appendFileSync(path.join(x.ws, mem), '\n' + 'x'.repeat(16000) + '\n');
+  // The processes file (office/processes.md, when a workspace keeps one) has a 15k budget.
+  const mem = 'office/processes.md';
+  fs.writeFileSync(path.join(x.ws, mem), '# Processes\n\n' + 'x'.repeat(16000) + '\n');
   assert.ok(JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => m.startsWith(mem) && / is \d+k chars, over its 15k budget/.test(m)));
   const cfg = path.join(x.ws, 'tools/jobs/housekeeping.json');
-  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), size_budgets: { 'playbooks/README.md': 30000 } }));
+  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), size_budgets: { 'office/processes.md': 30000 } }));
   assert.ok(!JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => /over its/.test(m)));
 });
 
-test('size budgets: AGENTS.md over its budget warns to move detail into its owning playbook; HAROLD_AGENTS_BUDGET sets the budget', () => {
+test('size budgets: AGENTS.md over its budget warns to move detail into its owning playbook or role; HAROLD_AGENTS_BUDGET sets the budget', () => {
   const x = workspace();
   const env = { HAROLD_TZ: 'UTC', HAROLD_NOW: '2026-10-01T09:00:00' };
   const warns = e => JSON.parse(harold(x, ['check', '--json'], { ...env, ...e }).out).warnings.filter(m => m.startsWith('AGENTS.md '));
@@ -253,7 +253,7 @@ test('size budgets: AGENTS.md over its budget warns to move detail into its owni
   assert.deepStrictEqual(warns({ HAROLD_AGENTS_BUDGET: String(size + 1000) }), [], 'under its budget: no warning');
   const over = warns({ HAROLD_AGENTS_BUDGET: String(Math.max(1000, size - 2000)) });
   assert.strictEqual(over.length, 1, 'over its budget: one warning');
-  assert.match(over[0], /over its \d+k budget: move detail into the playbook or file that owns it/);
+  assert.match(over[0], /over its \d+k budget: move detail into the playbook, role or file that owns it/);
   assert.doesNotMatch(over[0], /archive file/, 'AGENTS.md is all rules: never archived');
   // The setting wins over housekeeping.json, and a bad value falls back to the budget without it.
   const cfg = path.join(x.ws, 'tools/jobs/housekeeping.json');

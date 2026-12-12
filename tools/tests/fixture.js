@@ -27,7 +27,7 @@ const REPO = (() => { let d = __dirname; while (!fs.existsSync(path.join(d, 'bin
 const layoutMod = require(path.join(REPO, 'bin', 'harold-layout.js'));
 const LAYOUT = layoutMod.load(REPO);
 const here = p => layoutMod.relocate(p, LAYOUT);
-const CONTENT_SHAPED = ['playbooks/', 'tools/jobs/brief-prompt.md', 'tools/jobs/housekeeping-prompt.md', 'office/briefs/'];
+const CONTENT_SHAPED = ['roles/', 'playbooks/', 'formats/', 'tools/jobs/brief-prompt.md', 'tools/jobs/housekeeping-prompt.md', 'office/briefs/'];
 
 function recordedCommit() {
   try { return JSON.parse(fs.readFileSync(path.join(REPO, LAYOUT.upstream), 'utf8')).commit || null; } catch (_) { return null; }
@@ -44,7 +44,7 @@ function exampleCopy() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-test-fixture-'));
   process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} });
   const skip = new Set(['.git', 'node_modules', 'search.db', '.sessions', '.last-boot']);
-  fs.cpSync(REPO, dir, { recursive: true, filter: s => !skip.has(path.basename(s)) });
+  fs.cpSync(REPO, dir, { recursive: true, verbatimSymlinks: true, filter: s => !skip.has(path.basename(s)) });
   fs.rmSync(path.join(dir, 'projects', 'Example Project'), { recursive: true, force: true });   // the test example replaces the starter's
   const ex = path.join(__dirname, 'example-content');
   if (fs.existsSync(ex)) fs.cpSync(ex, dir, { recursive: true });

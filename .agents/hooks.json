@@ -1,18 +1,10 @@
 {
   "harold": {
     "SessionStart": [
-      {
-        "type": "command",
-        "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/bin/harold\" boot --via=antigravity",
-        "timeout": 60
-      }
+      { "type": "command", "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/bin/harold\" boot --via=antigravity", "timeout": 60 }
     ],
     "Stop": [
-      {
-        "type": "command",
-        "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/bin/harold\" close --via=antigravity",
-        "timeout": 240
-      }
+      { "type": "command", "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/bin/harold\" close --via=antigravity", "timeout": 240 }
     ]
   }
 }

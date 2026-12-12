@@ -64,8 +64,8 @@ def set_root(root):
     LAYOUT = harold_layout.load(ROOT)
     DB = os.path.join(ROOT, home("search_db"))
     GRAPH_JSON = os.path.join(ROOT, home("graph"))
-    STANDARD_DIRS = [home(k) for k in ('state', 'memory', 'dashboard', 'playbooks', 'people', 'companies',
-                                        'meetings', 'intel', 'daily', 'templates', 'archive')]
+    STANDARD_DIRS = [home(k) for k in ('vault', 'state', 'memory', 'dashboard', 'roles', 'playbooks', 'inbox', 'people', 'companies', 'project_cards',
+                                        'meetings', 'intel', 'daily', 'decisions', 'priorities', 'templates', 'archive')]
     CALENDAR_PATH = home("calendar")
 
 # Typed homes: a note under one of these is that type (archive is checked first, by any `archive` folder in its path).
@@ -1066,7 +1066,7 @@ def heartbeat_rel(p):
     return home('heartbeats') + f'/{slug}.jsonl'
 
 HB_HEAD_RE = re.compile(r'^(#{2,3})\s+Heartbeat\s+(\d{4}-\d{2}-\d{2})(.*)$')
-# The record format's "## Current status" section (playbook/record-formats/project.md): its "_Updated <date> <time> UTC" line dates it.
+# The record format's "## Current status" section (the templates home's project.md, formats/project.md here): its "_Updated <date> <time> UTC" line dates it.
 CS_HEAD_RE = re.compile(r'^##\s+Current Status\s*$', re.I)
 CS_UPD_RE = re.compile(r'_?(U)pdated\s+(\d{4}-\d{2}-\d{2})(.*)$')
 HB_LABEL_RE = re.compile(r'^\s*[-*]\s+(?:\*\*([^*:]+):?\*\*:?|([A-Z][A-Za-z ]{1,30}):)\s*(.*)$')

@@ -41,13 +41,13 @@ function setup() {
   dirs.push(dir);
   const up = path.join(dir, 'starter'), bare = path.join(dir, 'starter.git'), ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, up, { recursive: true, filter: copyFilter });
+  fs.cpSync(SRC, up, { recursive: true, verbatimSymlinks: true, filter: copyFilter });
   const u = gitIn(up);
   u('init', '-q', '-b', 'main'); u('config', 'user.email', 't@example.com'); u('config', 'user.name', 'T');
   u('add', '-A'); u('commit', '-qm', 'v1');
   spawnSync('git', ['clone', '-q', '--bare', up, bare]);
   u('remote', 'add', 'origin', bare);
-  fs.cpSync(up, ws, { recursive: true, filter: s => path.basename(s) !== '.git' });
+  fs.cpSync(up, ws, { recursive: true, verbatimSymlinks: true, filter: s => path.basename(s) !== '.git' });
   const g = gitIn(ws);
   g('init', '-q'); g('config', 'user.email', 't@example.com'); g('config', 'user.name', 'T');
   g('add', '-A'); g('commit', '-qm', 'my workspace');
@@ -62,7 +62,7 @@ test('update: unedited machinery is updated, new files added, removed ones remov
   write(U('bin/harold-format-check'), read(U('bin/harold-format-check')) + '\n// v2\n');
   write(U('tools/harnesses/new-harness.json'), '{"v":2}\n');
   fs.rmSync(U('tools/harnesses/openclaw'), { recursive: true });
-  const pb = 'playbooks/core/' + fs.readdirSync(U('playbooks/core')).filter(f => f.endsWith('.md') && f !== 'README.md')[0];
+  const pb = 'playbooks/' + fs.readdirSync(U('playbooks'))[0] + '/SKILL.md';
   write(U(pb), read(U(pb)) + '\nStarter v2 step.\n');
   write(U('AGENTS.md'), read(U('AGENTS.md')) + '\nStarter v2 rule.\n');
   // The operator's own content: the project map.
@@ -125,7 +125,7 @@ test('update with a recorded base: local edits to files the starter did not chan
   // Edited here; the starter changes something else.
   write(P('bin/harold-format-check'), read(P('bin/harold-format-check')) + '\n# mine\n');
   write(U('bin/harold-agent-auth'), read(U('bin/harold-agent-auth')) + '\n# v3\n');
-  write(U('playbooks/record-formats/daily.md'), read(U('playbooks/record-formats/daily.md')) + '\nv3 line\n');
+  write(U('formats/daily.md'), read(U('formats/daily.md')) + '\nv3 line\n');
   const v3 = s.commitUp('v3');
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 0, r.err);
@@ -133,7 +133,7 @@ test('update with a recorded base: local edits to files the starter did not chan
   assert.match(read(P('bin/harold-format-check')), /# mine/);
   assert.ok(!fs.existsSync(P('bin/harold-format-check.upstream')));
   assert.match(read(P('bin/harold-agent-auth')), /# v3/);
-  assert.match(read(P('playbooks/record-formats/daily.md')), /v3 line/);
+  assert.match(read(P('formats/daily.md')), /v3 line/);
   assert.ok(!fs.existsSync(P('AGENTS.md.upstream')), 'AGENTS.md unchanged in the starter: no copy');
   assert.strictEqual(JSON.parse(read(P('tools/upstream.json'))).commit, v3);
   // Never backwards: updating from a ref the recorded update already contains changes nothing.
@@ -219,7 +219,7 @@ function plainWorkspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: copyFilter });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: copyFilter });
   const g = gitIn(ws);
   g('init', '-q'); g('config', 'user.email', 't@example.com'); g('config', 'user.name', 'T'); g('add', '-A'); g('commit', '-qm', 'init');
   return { dir, ws, home, g };
@@ -252,7 +252,7 @@ test('the manifest never claims the operator\'s content, and every path it names
   const man = read(path.join(SRC, 'tools/update-manifest.txt')).split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(Boolean);
   const own = man.filter(l => !l.startsWith('!') && !l.startsWith('seed '));
   for (const p of own) {
-    assert.ok(!/^(people\/|companies\/|projects\/|tasks\/|daily\/|research\/|archive\/|office\/|AGENTS\.md$|tools\/upstream\.json$)/.test(p), `manifest claims content: ${p}`);
+    assert.ok(!/^(people\/|companies\/|projects\/|tasks\/|daily\/|research\/|archive\/|meetings\/|office\/(?!harness-wiring\.md$)|AGENTS\.md$|tools\/upstream\.json$)/.test(p), `manifest claims content: ${p}`);
     assert.ok(fs.existsSync(path.join(SRC, p.replace(/\*.*$/, ''))), `manifest names a path the starter does not have: ${p}`);
   }
   const rec = JSON.parse(read(path.join(SRC, 'tools/upstream.json')));

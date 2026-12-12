@@ -36,7 +36,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -60,9 +60,9 @@ test('boot fits under the 9,000-character hook budget on the example workspace, 
   const hook = run(w, ['boot', '--via=claude'], claude('SessionStart', 'sz-1', { source: 'startup' }));
   assert.strictEqual(hook.code, 0, hook.err);
   assert.ok(hook.out.length < 9000, `hook boot is ${hook.out.length} characters`);
-  for (const must of [/# HAROLD BOOTED/, /Core files: all \d+ verified readable/, /Playbooks: all \d+ verified readable/, /Always on, every operator message/, /## Exit condition: filing/])
+  for (const must of [/# HAROLD BOOTED/, /Core files: all \d+ verified readable/, /Roles and playbooks: all \d+ verified readable/, /## Exit condition: filing/])
     assert.match(hook.out, must);
-  assert.doesNotMatch(hook.out, /CONTEXT GATE|Session file/);
+  assert.doesNotMatch(hook.out, /CONTEXT GATE|Session file|Always on, every operator message|README\.md now/);
   assert.ok(!fs.readdirSync(path.join(w.ws, 'office/logs/.sessions')).some(f => /\.context-\d+\.md$/.test(f)), 'no context parts are written');
   const term = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'sz-2' });
   assert.ok(term.out.length < 9000, `terminal boot is ${term.out.length} characters`);
@@ -89,25 +89,23 @@ test('over budget, boot cuts its lowest-priority sections to a pointer line, nev
 
 test('maintenance warnings fold into one line in boot; check lists them; safety warnings stay in full', () => {
   const w = workspace();
-  fs.appendFileSync(path.join(w.ws, 'playbooks/README.md'), 'z'.repeat(16000));
-  fs.appendFileSync(path.join(w.ws, 'office/settings'), '\nEXAMPLE_SERVICE_KEY="sb_secret_abcdefghijklmnop"\n');
+  fs.appendFileSync(path.join(w.ws, 'AGENTS.md'), 'z'.repeat(40000));
+  fs.appendFileSync(path.join(w.ws, 'office/settings'), '\nEXAMPLE_SERVICE_KEY="sb_' + 'secret_abcdefghijklmnop"\n');
   const b = run(w, ['boot']);
   assert.match(b.out, /\d+ maintenance warnings?, listed in full by: .*bin\/harold check/);
   assert.doesNotMatch(b.out, /over its \d+k budget/, 'the size budget is in check, not boot');
   assert.match(b.out, /## Warnings[\s\S]*office\/settings looks like it holds a credential/);
   const chk = run(w, ['check']);
-  assert.match(chk.out, /WARN  playbooks\/README\.md is \d+k chars, over its/);
+  assert.match(chk.out, /WARN  AGENTS\.md is \d+k chars, over its/);
 });
 
-test('boot still refuses on a playbook missing from the index, exactly as before', () => {
+test('boot still refuses when no role or playbook can be found (it reads the folders, not an index)', () => {
   const w = workspace();
-  const readme = fs.readFileSync(path.join(w.ws, 'playbooks/README.md'), 'utf8');
-  const listed = (readme.match(/^\|\s*`([a-z0-9\/-]+\.md)`/m) || [])[1];
-  assert.ok(listed, 'the index lists a playbook');
-  fs.rmSync(path.join(w.ws, 'playbooks', listed));
+  fs.rmSync(path.join(w.ws, 'roles'), { recursive: true });
+  fs.rmSync(path.join(w.ws, 'playbooks'), { recursive: true });
   const b = run(w, ['boot']);
   assert.strictEqual(b.code, 2, b.out);
-  assert.match(b.out, /HAROLD BOOT REFUSED[\s\S]*missing on disk/);
+  assert.match(b.out, /HAROLD BOOT REFUSED[\s\S]*no roles or playbooks found/);
 });
 
 // ── close pulls before it checks ──

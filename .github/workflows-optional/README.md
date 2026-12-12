@@ -1,6 +1,6 @@
 # Optional workflows
 
-GitHub runs only the files in `.github/workflows/`. These are the fallback for a harness that cannot schedule in the cloud (a harness's own scheduler, such as Claude Code, Codex, GitHub Copilot or Grok Build cloud agents, can schedule any job itself). Each file is a scheduled job that runs any prompt with the computer off, using claude, codex, copilot, grok, kimi or qwen; they are off until you choose them. They run only once you copy them into `.github/workflows/` and commit.
+GitHub runs only the files in `.github/workflows/`. These are the fallback for a harness that cannot schedule in the cloud (a harness's own scheduler, such as Claude Code, Codex or Grok Build cloud agents, can schedule any job itself). Each file is a scheduled job that runs any prompt with the computer off, using claude, codex, grok, kimi or qwen; they are off until you choose them. They run only once you copy them into `.github/workflows/` and commit.
 
 | File | What it does |
 |---|---|

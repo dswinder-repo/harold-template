@@ -1,7 +1,7 @@
 # Harold-owned machinery: the files `bin/harold update` keeps in step with the public starter.
 #
 # Everything else in the workspace is the operator's and is never touched: people/, companies/, projects/, tasks/,
-# daily/, research/, archive/, office/ (settings, project map, briefs, fixes) and AGENTS.md. When the starter's AGENTS.md
+# daily/, research/, archive/, meetings/, office/ (settings, project map, briefs, fixes) and AGENTS.md. When the starter's AGENTS.md
 # changes, update writes AGENTS.md.upstream beside yours to merge by hand.
 #
 # A machinery file edited in the workspace is never overwritten: the starter's copy is written next to it as
@@ -20,20 +20,16 @@ bin/
 tools/tests/
 
 # Harold's own software
-tools/harold-plugin/
 tools/harnesses/
 
 # Hook and plugin wiring, one per harness
 .claude/settings.json
-.claude-plugin/
 .codex/
 .cursor/
 .agents/hooks.json
 .qwen/
 .grok/
 .amp/
-.agents/plugins/
-.github/hooks/
 .github/actions/
 .github/workflows-optional/
 
@@ -41,10 +37,12 @@ tools/harnesses/
 tools/jobs/brief-prompt.md
 tools/jobs/housekeeping-prompt.md
 
-# Procedures and formats
-playbooks/README.md
-playbooks/core/
-playbooks/record-formats/
+# Roles, playbooks and formats. The harness skills folders (.claude/skills, .agents/skills and the stub folders) are not
+# listed: bin/harold-playbook-wiring.js sync generates them from playbooks/, and update runs it.
+roles/
+playbooks/
+formats/
+office/harness-wiring.md
 
 .gitignore
 

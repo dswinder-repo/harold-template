@@ -3,7 +3,7 @@ name: Harold morning brief
 # NOT RUNNING BY DEFAULT. This file sits in .github/workflows-optional/, which GitHub never runs. It starts
 # running only once you copy it into .github/workflows/ and commit (step 1 of "To enable" below).
 #
-# OPTIONAL. Writes Steps 1-2 of playbooks/core/morning-brief.md to office/briefs/YYYY-MM-DD.md before
+# OPTIONAL. Writes Steps 1-2 of playbooks/morning-brief/SKILL.md to office/briefs/YYYY-MM-DD.md before
 # you sit down, on GitHub's machines (no computer of yours needs to be on), and pushes it. When you
 # next say good morning, `bin/harold boot` finds it and Harold shows it instead of re-running those
 # steps. Step 3 needs you, so it never runs here. The prompt is tools/jobs/brief-prompt.md.
@@ -26,13 +26,12 @@ name: Harold morning brief
 # (repository variable HAROLD_BRIEF_WINDOW_HOURS changes that; 0 = no limit).
 #
 # WHICH AI TOOL WRITES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
-# claude, codex, copilot, grok, kimi, qwen, or custom (any other headless agent CLI, through
+# claude, codex, grok, kimi, qwen, or custom (any other headless agent CLI, through
 # HAROLD_AGENT_CMD). Every agent runs on your subscription if you have one; an API key is only for when you
 # don't, and when both secrets are present the subscription is used. The secrets, per agent:
 #   claude   CLAUDE_CODE_OAUTH_TOKEN (Pro/Max, from `claude setup-token`) | ANTHROPIC_API_KEY
 #            or another provider's coding plan: ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN (+ ANTHROPIC_MODEL)
 #   codex    CODEX_AUTH_JSON (ChatGPT plan: auth.json of a separate `codex login`) | OPENAI_API_KEY
-#   copilot  COPILOT_GITHUB_TOKEN (fine-grained token with "Copilot Requests"; needs a Copilot plan)
 #   grok     GROK_AUTH_JSON (SuperGrok: auth.json of a separate `grok login`) | XAI_API_KEY
 #   kimi     KIMI_API_KEY (a Kimi Code key)        qwen  QWEN_CODING_PLAN_KEY (Alibaba Cloud Coding Plan)
 #   custom   HAROLD_AGENT_CMD, optional HAROLD_AGENT_INSTALL and HAROLD_AGENT_SECRETS (variables)
@@ -147,7 +146,6 @@ jobs:
           anthropic-model: ${{ secrets.ANTHROPIC_MODEL || vars.ANTHROPIC_MODEL }}
           codex-auth-json: ${{ secrets.CODEX_AUTH_JSON }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          copilot-github-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           grok-auth-json: ${{ secrets.GROK_AUTH_JSON }}
           xai-api-key: ${{ secrets.XAI_API_KEY }}
           kimi-api-key: ${{ secrets.KIMI_API_KEY }}

@@ -26,8 +26,8 @@ When editing **any** of the files below, check the cascade column. If the field 
 
 | Field | Authoritative Source | Also Appears In | Cascade |
 |-------|---------------------|-----------------|---------|
-| Upcoming events | the calendar | the morning brief | The calendar is the source → the morning brief flags proximity |
-| Event prep status | the event's prep task | the morning brief | If the prep task is open or missing and the event is <10 days out, the `event-prep` playbook fires |
+| Upcoming events | the calendar (connector) | the morning brief | The calendar is the source → the morning brief flags proximity |
+| Event prep status | the event's prep task | the morning brief | If the prep task is open or missing and the event is <10 days out, the `meeting-prep` playbook fires |
 | Event debrief status | the event's debrief task | the morning brief | If the event is over and the debrief task is still open after 3 days, the brief offers the debrief |
 
 **Validation rule:** No ended event should have an open debrief task for more than 3 days.
@@ -39,7 +39,7 @@ When editing **any** of the files below, check the cascade column. If the field 
 | Field | Authoritative Source | Also Appears In | Cascade |
 |-------|---------------------|-----------------|---------|
 | Contact names & roles | the person and company cards (`people/`, `companies/`) | Project pages, task list | The cards are the master roster. Project pages reference relevant contacts. |
-| Contact spelling | `playbooks/core/knowledge-base-health.md` (Step 2 error table) | All files | When misspelling found → fix everywhere → add pattern to health check Step 2 |
+| Contact spelling | `playbooks/clean-up-audit/SKILL.md` (Step 2 error table) | All files | When misspelling found → fix everywhere → add pattern to health check Step 2 |
 | New contacts | the person card (`people/`) | The company card, relevant project page | Create the person card → add to the company card → add to the project page if project-specific |
 
 **Validation rule:** Names on project pages should match the person card's spelling exactly.
@@ -73,7 +73,7 @@ When editing **any** of the files below, check the cascade column. If the field 
 | Alert | Source | Rule |
 |-------|--------|------|
 | Task overdue or due within 2 days | `tasks/` | open task with a `due` date on or before today + 2 |
-| Decision waiting on the operator | `tasks/` | open task titled `[desk-question]` |
+| Decision waiting on the operator | `tasks/` | open task titled `[question]` |
 | Follow-up past its date | `people/` | `next_followup` before today, person not archived |
 | Blocker open over 7 days | `tasks/` | open Blocker task created more than 7 days ago, with the tasks whose `blocked_by` names it |
 
@@ -89,5 +89,5 @@ Blocker task — add/clear blocker | → `blocked_by` on the tasks it holds up (
 the calendar — add/complete event | → prep and debrief tasks, project page if project-specific
 person or company card — add/change contact | → Relevant project page
 project page — change deadline or priority | → the calendar if date-specific
-New spelling error found | → Fix all files → add to `playbooks/core/knowledge-base-health.md` Step 2
+New spelling error found | → Fix all files → add to `playbooks/clean-up-audit/SKILL.md` Step 2
 

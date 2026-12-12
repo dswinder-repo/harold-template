@@ -61,7 +61,7 @@ NOTES = {
 
         For [[Rocket]].
         ''',
-    'research/meetings/2026-01-01-kickoff.md': '''
+    'meetings/2026-01-01-kickoff.md': '''
         ---
         date: 2026-01-01
         attendees: [Jane Doe, Bob Smith]   # who was there
@@ -166,12 +166,12 @@ class IndexTest(unittest.TestCase):
     def test_frontmatter_fields(self):
         e = self.edges()
         self.assertIn(('people/Jane Doe.md', 'companies/Acme Corp.md', 'frontmatter:company'), e)
-        self.assertIn(('research/meetings/2026-01-01-kickoff.md', 'people/Jane Doe.md', 'frontmatter:attendees'), e)
-        self.assertIn(('research/meetings/2026-01-01-kickoff.md', 'people/Bob Smith.md', 'frontmatter:attendees'), e)
+        self.assertIn(('meetings/2026-01-01-kickoff.md', 'people/Jane Doe.md', 'frontmatter:attendees'), e)
+        self.assertIn(('meetings/2026-01-01-kickoff.md', 'people/Bob Smith.md', 'frontmatter:attendees'), e)
 
     def test_inline_code_is_not_a_link(self):
         g = self.graph()
-        self.assertNotIn('research/meetings/2026-01-01-kickoff.md', g.broken)
+        self.assertNotIn('meetings/2026-01-01-kickoff.md', g.broken)
 
     # ── backlinks and traversal ──
     def test_backlinks(self):
@@ -220,7 +220,7 @@ class IndexTest(unittest.TestCase):
         g = self.graph()
         self.assertTrue(hi.is_stale(g.node('companies/Acme Corp.md')))       # 60 days
         self.assertFalse(hi.is_stale(g.node('people/Jane Doe.md')))          # 5 days
-        self.assertFalse(hi.is_stale(g.node('research/meetings/2026-01-01-kickoff.md')))  # dated record, never stale
+        self.assertFalse(hi.is_stale(g.node('meetings/2026-01-01-kickoff.md')))  # dated record, never stale
         os.environ['HAROLD_STALE_DAYS'] = '90'
         self.assertFalse(hi.is_stale(g.node('companies/Acme Corp.md')))
 
@@ -399,7 +399,7 @@ class PulseTest(unittest.TestCase):
 
     def test_activity_sources_and_next_step_sources(self):
         d = {p['name']: p for p in hi.pulse_data(include_inactive=True)['projects']}
-        self.assertEqual(d['Pilot Program']['last']['path'], 'research/meetings/2026-09-18-acme-kickoff.md')  # the 2026-11-20 meeting is beyond the window
+        self.assertEqual(d['Pilot Program']['last']['path'], 'meetings/2026-09-18-acme-kickoff.md')  # the 2026-11-20 meeting is beyond the window
         self.assertEqual(d['Pilot Program']['next_step_source'], 'projects/pilot/pilot.md (frontmatter)')
         self.assertEqual((d['Beta Launch']['last']['kind'], d['Beta Launch']['last']['date']), ('commit', '2026-10-03'))
         self.assertEqual(d['Beta Launch']['next_step_source'], 'projects/beta/README.md')  # the card's next_step is a placeholder comment
@@ -604,12 +604,12 @@ class PulseTest(unittest.TestCase):
 
     def test_a_meeting_note_dated_ahead_makes_it_active_inside_the_window_only(self):
         self.put('projects/delta/delta.md', '---\ntags: [project]\nlast_updated: 2026-10-01\n---\n# Delta\n')
-        self.put('research/meetings/2026-10-12-delta-planning.md', '---\ndate: 2026-10-12\n---\n# Delta planning\n\nWith [[Delta]].\n')
-        self.put('research/meetings/2026-11-12-delta-later.md', '---\ndate: 2026-11-12\n---\n# Delta later\n\nWith [[Delta]].\n')
+        self.put('meetings/2026-10-12-delta-planning.md', '---\ndate: 2026-10-12\n---\n# Delta planning\n\nWith [[Delta]].\n')
+        self.put('meetings/2026-11-12-delta-later.md', '---\ndate: 2026-11-12\n---\n# Delta later\n\nWith [[Delta]].\n')
         hi.build(quiet=True)
         d = self.delta()
         self.assertEqual((d['status'], d['days'], d['last']['label'], d['last']['date']), ('active', -5, 'upcoming meeting', '2026-10-12'))
-        os.remove(os.path.join(self.root, 'research/meetings/2026-10-12-delta-planning.md')); hi.build(quiet=True)
+        os.remove(os.path.join(self.root, 'meetings/2026-10-12-delta-planning.md')); hi.build(quiet=True)
         self.assertEqual(self.delta()['status'], 'quiet')   # the one in November is beyond 14 days
 
     def test_past_activity_in_the_window_beats_a_future_item(self):

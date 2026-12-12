@@ -42,7 +42,7 @@ function workspace(origin = 'bare') {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home'), bare = path.join(dir, 'origin.git');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -163,6 +163,57 @@ test('cloud runner on a feature branch that moved on origin replays onto it and 
 test('cloud runner on the default branch still pushes to it', () => {
   const env = { CLAUDE_CODE_REMOTE: 'true' };
   const w = workspace();
+  work(w, env);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /pushed \d+ commit\(s\) to main/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w));
+});
+
+// 11 Dec: a cloud session started on a feature branch's revision sat on a detached HEAD at that branch's commit;
+// close treated it as the default branch and pushed the branch's untested commit to main.
+function featureOnOrigin(w, name, from = 'main') {
+  w.g('checkout', '-q', '-b', name, from);
+  fs.writeFileSync(path.join(w.ws, `${name.replace(/\W/g, '-')}.txt`), 'untested branch work\n');
+  w.g('add', '-A'); w.g('commit', '-qm', `work on ${name}`);
+  w.g('push', '-q', 'origin', name);
+  return head(w);
+}
+
+test('cloud runner: a detached HEAD on a feature branch commit pushes to that branch, never to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const mainBefore = onOrigin(w, 'refs/heads/main');
+  const tip = featureOnOrigin(w, 'startup-by-constitution');
+  w.g('checkout', '-q', '--detach', tip);
+  work(w, env);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), mainBefore, 'the default branch on origin must not move');
+  assert.strictEqual(onOrigin(w, 'refs/heads/startup-by-constitution'), head(w), 'the session\'s save goes to the branch it sits on');
+  assert.match(r.out, /to startup-by-constitution \(a feature branch/);
+});
+
+test('cloud runner: a detached HEAD whose commits sit on two branches is NOT PUSHED and main does not move', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const mainBefore = onOrigin(w, 'refs/heads/main');
+  const tip = featureOnOrigin(w, 'feature/a');
+  w.g('push', '-q', 'origin', `${tip}:refs/heads/feature/b`);
+  w.g('checkout', '-q', '--detach', tip);
+  work(w, env);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 1, r.out + r.err);
+  assert.match(r.out, /NOT PUSHED: detached HEAD holds commits from another branch/);
+  assert.match(r.out, /run: git -C/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), mainBefore);
+});
+
+test('cloud runner: a detached HEAD on origin/main plus only its own commits still pushes to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  featureOnOrigin(w, 'feature/elsewhere');   // another branch exists but HEAD is not on it
+  w.g('checkout', '-q', '--detach', 'origin/main');
   work(w, env);
   const r = run(w, ['close'], env);
   assert.strictEqual(r.code, 0, r.out + r.err);

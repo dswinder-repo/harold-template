@@ -9,12 +9,12 @@ description: >-
 # note says so. The agent's sandbox may block git and the network; the workflow's Finish step commits and
 # pushes outside the agent either way.
 #
-# Sign-in files (codex, grok on a subscription): restored from the secret, or from the renewed copy
+# Sign-in files (codex and grok on a subscription): restored from the secret, or from the renewed copy
 # an earlier run kept in the Actions cache, encrypted; a renewed copy is saved after the run
 # (bin/harold-agent-auth explains why and how).
 
 inputs:
-  agent: { description: "claude | codex | copilot | grok | kimi | qwen | custom", default: claude }
+  agent: { description: "claude | codex | grok | kimi | qwen | custom", default: claude }
   model: { description: "Optional model name for the agent (HAROLD_AGENT_MODEL)", default: "" }
   base-url: { description: "Optional endpoint for kimi or qwen (HAROLD_AGENT_BASE_URL)", default: "" }
   prompt-file: { description: "The prompt", required: true }
@@ -27,7 +27,6 @@ inputs:
   anthropic-api-key: { default: "" }
   codex-auth-json: { default: "" }
   openai-api-key: { default: "" }
-  copilot-github-token: { default: "" }
   grok-auth-json: { default: "" }
   xai-api-key: { default: "" }
   kimi-api-key: { default: "" }
@@ -57,7 +56,6 @@ runs:
         CLAUDE_KEY: ${{ inputs.anthropic-api-key }}
         CODEX_SUB: ${{ inputs.codex-auth-json }}
         CODEX_KEY: ${{ inputs.openai-api-key }}
-        COPILOT_SUB: ${{ inputs.copilot-github-token }}
         GROK_SUB: ${{ inputs.grok-auth-json }}
         GROK_KEY: ${{ inputs.xai-api-key }}
         KIMI_KEY: ${{ inputs.kimi-api-key }}
@@ -78,8 +76,6 @@ runs:
                    how="With a Claude subscription (Pro, Max): run 'claude setup-token' and add the token as repository secret CLAUDE_CODE_OAUTH_TOKEN. Without one: add ANTHROPIC_API_KEY." ;;
           codex)   sub="$CODEX_SUB"; key="$CODEX_KEY"; signin=codex; file="$HOME/.codex/auth.json"
                    how="With a ChatGPT subscription: sign in once with 'codex login' into a separate folder and add that auth.json as repository secret CODEX_AUTH_JSON. Without one: add OPENAI_API_KEY." ;;
-          copilot) sub="$COPILOT_SUB"; key=""
-                   how="Add repository secret COPILOT_GITHUB_TOKEN, a fine-grained personal access token with the 'Copilot Requests' permission (Copilot CLI needs a Copilot plan)." ;;
           grok)    sub="$GROK_SUB"; key="$GROK_KEY"; signin=grok; file="$HOME/.grok/auth.json"
                    how="With SuperGrok: sign in once with 'grok login' into a separate GROK_HOME and add its auth.json as repository secret GROK_AUTH_JSON. Without one: add XAI_API_KEY." ;;
           kimi)    sub="$KIMI_KEY"; key=""
@@ -88,7 +84,7 @@ runs:
                    how="With an Alibaba Cloud Coding Plan: add its key (sk-sp-...) as repository secret QWEN_CODING_PLAN_KEY. Without one: use HAROLD_AGENT=custom with your provider's key." ;;
           custom)  if [ -z "$CUSTOM_CMD" ]; then echo "::error::HAROLD_AGENT is custom but repository variable HAROLD_AGENT_CMD is empty. Set it to the command that reads the prompt on stdin (see the header of morning-brief.yml)."; exit 1; fi
                    echo "auth=custom" >> "$GITHUB_OUTPUT"; echo "Agent: custom ($CUSTOM_CMD)"; exit 0 ;;
-          *) echo "::error::Repository variable HAROLD_AGENT is '$AGENT'. Use claude, codex, copilot, grok, kimi, qwen or custom (or delete it for claude)."; exit 1 ;;
+          *) echo "::error::Repository variable HAROLD_AGENT is '$AGENT'. Use claude, codex, grok, kimi, qwen or custom (or delete it for claude)."; exit 1 ;;
         esac
         if [ -n "$sub" ]; then auth=subscription; elif [ -n "$key" ]; then auth=api-key
         elif [ "$ON_MISSING" = skip ]; then
@@ -135,7 +131,6 @@ runs:
         COMMANDS: ${{ inputs.commands }}
         IN_CLAUDE_SUB: ${{ inputs.claude-code-oauth-token }}
         IN_CLAUDE_KEY: ${{ inputs.anthropic-api-key }}
-        IN_COPILOT_SUB: ${{ inputs.copilot-github-token }}
         IN_GROK_KEY: ${{ inputs.xai-api-key }}
         IN_KIMI_KEY: ${{ inputs.kimi-api-key }}
         IN_QWEN_SUB: ${{ inputs.qwen-coding-plan-key }}
@@ -149,14 +144,14 @@ runs:
       run: |
         # Each agent's process gets only its own credential: keep them in unexported shell variables, then
         # export the one the chosen agent needs.
-        export -n IN_CLAUDE_SUB IN_CLAUDE_KEY IN_COPILOT_SUB IN_GROK_KEY IN_KIMI_KEY IN_QWEN_SUB \
+        export -n IN_CLAUDE_SUB IN_CLAUDE_KEY IN_GROK_KEY IN_KIMI_KEY IN_QWEN_SUB \
           IN_PROVIDER_URL IN_PROVIDER_TOKEN IN_PROVIDER_MODEL IN_CUSTOM_CMD IN_CUSTOM_INSTALL HAROLD_ALL_SECRETS
         # The command allowlist, in each CLI's own rule syntax.
         IFS=',' read -ra CMDS <<< "$COMMANDS"
-        allow_claude="Read,Glob,Grep,Write,Edit,WebSearch,WebFetch"; allow_qwen="web_fetch"; copilot_args=(); grok_args=()
+        allow_claude="Read,Glob,Grep,Write,Edit,WebSearch,WebFetch"; allow_qwen="web_fetch"; grok_args=()
         for c in "${CMDS[@]}"; do c="$(echo "$c" | xargs)"; [ -n "$c" ] || continue
           allow_claude+=",Bash($c *)"; allow_qwen+=",Bash($c *)"
-          copilot_args+=(--allow-tool "shell($c:*)"); grok_args+=(--allow "Bash($c *)")
+          grok_args+=(--allow "Bash($c *)")
         done
         fail() { tail -40 "$LOG"; echo "::error::the $AGENT run failed"; exit 1; }
         case "$AGENT" in
@@ -180,10 +175,6 @@ runs:
             [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 0 ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
             # The workspace-write sandbox, not a command list, is what limits Codex here.
             codex exec --skip-git-repo-check --sandbox workspace-write -c 'web_search="live"' ${MODEL:+--model "$MODEL"} - < "$PROMPT_FILE" > "$LOG" 2>&1 || fail ;;
-          copilot)
-            export COPILOT_GITHUB_TOKEN="$IN_COPILOT_SUB"
-            npm install -g @github/copilot >/dev/null 2>&1
-            copilot -p "$(cat "$PROMPT_FILE")" --allow-tool write "${copilot_args[@]}" --allow-all-urls ${MODEL:+--model "$MODEL"} > "$LOG" 2>&1 || fail ;;
           grok)
             [ "$AUTH" = subscription ] || export XAI_API_KEY="$IN_GROK_KEY"
             curl -fsSL https://x.ai/cli/install.sh | bash >/dev/null 2>&1
