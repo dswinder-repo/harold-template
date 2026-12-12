@@ -19,7 +19,8 @@ completed:     # YYYY-MM-DD when done or cancelled, else blank
 <!-- FORMAT: task card. Copy only the skeleton above, never this block.
 
 One card per task in `tasks/`, named after a short readable title; the `id` in the frontmatter is the key.
-- Frontmatter is the whole record: change status, due, urgency and completed there.
+- **Where tasks live.** Every task goes in the operator's task manager if they use one (`HAROLD_TASKS` in `office/settings` names it), otherwise it is a task card. That holds for every kind of task: ordinary tasks, `[question]` tasks and Blocker tasks alike. With a task manager, agents create, update, read and close tasks there through the harness's connector, Harold makes no task cards, nothing is synced, and notes link to the tool's tasks (a meeting note's action item carries the tool's task link or key). Everything below describes task cards; with a task manager the same rules apply to its tasks, as far as the tool allows. Wherever a role or playbook says "a task" or names `bin/harold task`, this rule decides where it goes.
+- Frontmatter is the whole record: change status, due, urgency and completed there. `bin/harold task` sets `urgency` with `--priority` and `people` with `--contact`; the flags keep their older names.
 - Body: one to three plain sentences, rewritten when the task changes. Not a log.
 - A meeting is never a task: meetings live on the operator's calendar. Prep or follow-up work that comes out of a meeting can be a task.
 - A task always names its project (the most specific one) or `global`.
@@ -37,7 +38,7 @@ One card per task in `tasks/`, named after a short readable title; the `id` in t
   Options: First option || Second option (recommended) || Third option
   Asked by: <Project> : PM
   ```
-- When a milestone is done, close the cascade: close the task, change *Pending* to the completion date in the project page's milestones, close any Blocker task it was behind and clear `blocked_by` on the tasks that named it, and confirm briefly. Triggers: "done", "finished", "we got [X]", "[X] is live", or the clean-up audit finding closed tasks with trailing context.
+- When a milestone is done, close the cascade: close the task, record the completion on the day's History line of the project page (and in its Current Status), close any Blocker task it was behind and clear `blocked_by` on the tasks that named it, and confirm briefly. Triggers: "done", "finished", "we got [X]", "[X] is live", or the clean-up audit finding closed tasks with trailing context.
 
 Example:
 

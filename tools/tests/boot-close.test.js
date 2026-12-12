@@ -195,7 +195,9 @@ test('boot says when tasks or contacts live in the operator\'s own tool, and say
   const on = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'ext-1', HAROLD_TASKS: 'Asana', HAROLD_CONTACTS: 'HubSpot' });
   assert.match(on.out, /^Tasks live in Asana \(through your harness's connector\); don't make task cards\./m);
   assert.match(on.out, /^Contacts live in HubSpot /m);
+  assert.match(on.out, /every task, \[question\] and Blocker tasks included, lives in Asana/);
   const off = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'ext-2', HAROLD_TASKS: 'harold', HAROLD_CONTACTS: '' });
   assert.doesNotMatch(off.out, /^Tasks live in /m);
   assert.doesNotMatch(off.out, /^Contacts live in /m);
+  assert.match(off.out, /every task, \[question\] and Blocker tasks included, is a card in tasks\//);
 });

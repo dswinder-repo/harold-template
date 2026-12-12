@@ -3,7 +3,7 @@
     "Where each of Harold's homes lives, relative to the workspace root. This is the one table bin/harold, bin/harold-index, bin/harold-format-check and the tests read: no path is spelled anywhere else.",
     "A workspace moves a home by setting HAROLD_PATH_<KEY> (key in capitals) in office/settings, e.g. HAROLD_PATH_ALERTS=\"office/alerts.md\", then git mv-ing the file. The environment overrides the settings file.",
     "settings lists where the committed settings file may be; the first that exists is read (it cannot be moved by itself, since it holds the overrides).",
-    "vault, project_cards, inbox, learnings, decisions, priorities, site_facts, connector_rules, key_files and processes are older homes that bin/harold still reads where a workspace has them; this layout has none of them, so they name folders and files that do not exist here. roles (a standing session's job description) and playbooks (one folder per kind of work, each holding SKILL.md, written in the standard skill format) are the homes for procedures."
+    "A few keys near the end name homes this layout does not use; bin/harold reads them only where a workspace has them, so they name folders and files that do not exist here. roles (a standing session's job description) and playbooks (one folder per kind of work, each holding SKILL.md, written in the standard skill format) are the homes for procedures."
   ],
   "settings": [
     "office/settings"

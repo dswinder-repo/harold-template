@@ -6,13 +6,15 @@ The pieces fit together like this:
 
 - **Records.** Plain Markdown in your own private repository: `people/`, `companies/`, `tasks/`, `meetings/`, `research/` and `daily/` are shared by everything, and `projects/` holds one folder per project (its page, `documents/`, `assets/` and `archive/`). `office/` holds your settings and the project map. Everything Harold knows is in these files.
 - **Roles.** `roles/` says what each standing session is and does. The **Chief of Staff** is your single point of contact: it keeps the whole picture, starts a **project manager** for each project, and checks their work. Each manager keeps its project's page and tasks current and hands any job of more than a couple of steps to a **worker**, which does one piece of work from a self-contained brief and reports back.
-- **Playbooks.** `playbooks/<name>/SKILL.md` says how each kind of recurring work is done (a meeting debrief, a new contact, the morning brief). They are examples to start from: edit them, delete them, add your own. Every harness's skills folder points at them.
+- **Playbooks.** `playbooks/<name>/SKILL.md` says how each kind of recurring work is done (a meeting debrief, a new contact, the morning brief). They are examples to start from: edit them, delete them, add your own (Updating, below, says what an update does with your changes). Every harness's skills folder points at them.
 - **Formats.** `formats/` gives each kind of record, role and playbook its shape, so any agent can read any record at a glance.
 - **The constitution.** `AGENTS.md` is what every agent reads at the start of every session, whichever harness and model you use. It says how to work within Harold, and it changes only when you decide.
 
 You run it by talking to the Chief of Staff (or straight to a project's manager). Work is saved at the end of every turn, so the next session, in whichever harness you open, continues where the last one left off.
 
 `bin/harold` (Node, no dependencies) is supporting tooling that helps run the framework: it loads the context when a session starts, checks that nothing was left unfiled after every reply, and saves the work with git. The framework is the structure above; the tooling keeps it honest, and you can change it too.
+
+**Requirements.** A harness that can run shell commands, a private git repository of your own, and, on your own computer, git, Node 18 or newer and Python 3.8 or newer (cloud sessions usually have them; setup helps install what is missing).
 
 Full documentation: [harold.works/docs](https://harold.works/docs). AI agents setting this up should read [`https://harold.works/llms-full.txt`](https://harold.works/llms-full.txt) as plain text.
 
@@ -63,7 +65,7 @@ Any recurring job (the morning brief, the clean-up audit on the 1st and 15th, or
 
 ## Updating
 
-`bin/harold update --dry-run` shows what newer machinery the starter has; `bin/harold update` applies it without touching your records or your edits.
+Harold's machinery is the tooling, roles, playbooks, formats and harness wiring (the list is `tools/update-manifest.txt`). `bin/harold update --dry-run` shows what newer machinery the starter has; `bin/harold update` applies it without touching your records or your edits. A file you edited is never overwritten: the starter's copy is written beside it as `<file>.upstream` for a session to merge. A playbook or role you deleted is never restored; one you renamed or added yourself is left alone; and one the starter removes is deleted only if you never edited it. `AGENTS.md` is yours: when the starter's changes, it is written beside yours as `AGENTS.md.upstream`.
 
 ## Tests
 

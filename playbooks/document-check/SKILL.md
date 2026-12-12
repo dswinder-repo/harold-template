@@ -1,10 +1,10 @@
 ---
 name: document-check
-description: "Fact-check a final document before it leaves the building, and fix the knowledge base wherever it was wrong. Use when the operator signals a document is final or about to go outside the team: 'this is final', 'ready to send', 'lock it in', 'good to go', 'send this to [person]', 'finalize this', 'let's go with this one', and when the analyst routes a document that is going outside. Run it after the content is written and before anything is sent, published or distributed."
+description: "Fact-check a final document before it goes outside, and fix the records wherever they were wrong. Use when the operator signals a document is final or about to go outside the team: 'this is final', 'ready to send', 'lock it in', 'good to go', 'send this to [person]', 'finalize this', 'let's go with this one', and when the analyst routes a document that is going outside. Run it after the content is written and before anything is sent, published or distributed."
 ---
 # Playbook: Document Check
 
-Every final document is an audit: the knowledge base is not infallible, and checking against outside sources catches its errors at the moment they would cause harm, and fixes them at the source. Templates for this playbook's reports are in `playbooks/document-check/templates.md`.
+Every final document is an audit: the records are not infallible, and checking against outside sources catches its errors at the moment they would cause harm, and fixes them at the source. Templates for this playbook's reports are in `playbooks/document-check/templates.md`.
 
 ## Steps
 
@@ -22,7 +22,7 @@ Every final document is an audit: the knowledge base is not infallible, and chec
    - **Before partners or public bodies, always:** their organization's correct name, the contact's current title, claims about their programs, data about their region.
    - **For any external document:** the spelling of every proper noun, dates of upcoming events, any "as of [date]" statement.
    - A fact with no reachable source stays **unverified** in the report; the operator decides whether to send, soften or cut it.
-5. **Resolve discrepancies.** Present each in the discrepancy format (`playbooks/document-check/templates.md`) with a recommendation and why that source is more authoritative. Where the records were wrong, fix them at the source, all places at once: a person's detail through `playbooks/contacts/SKILL.md` step 7 (corrections), a fact or figure in the card or project page it lives on, and any document it came from. If Harold introduced the error, or the operator had to correct it, hand it to `playbooks/pre-flight-checks/SKILL.md` step 9, which decides whether the Chief of Staff should propose a change to how Harold works. Update the document, and note each fix in today's daily note (`bin/harold file daily <slug> "Document QC: corrected [X] to [Y] in [files], source [citation]"`).
+5. **Resolve discrepancies.** Present each in the discrepancy format (`playbooks/document-check/templates.md`) with a recommendation and why that source is more authoritative. Where the records were wrong, fix them at the source, all places at once: a person's detail through `playbooks/contacts/SKILL.md` step 7 (corrections), a fact or figure in the card or project page it lives on, and any document it came from. If Harold introduced the error, or the operator had to correct it, hand it to `playbooks/pre-flight-checks/SKILL.md` step 9, which decides whether the Chief of Staff should propose a change to how Harold works. Update the document, and note each fix in today's daily note (`bin/harold file daily <slug> "Document check: corrected [X] to [Y] in [files], source [citation]"`).
 6. **Skeptical final review.** Launch a reviewer worker on a model the manager chooses, named at launch with its reason, with the reviewer brief in `playbooks/document-check/templates.md`. Fix every concern or record why it was dismissed. If no worker can be launched, do the pass yourself as a separate, deliberately adversarial read.
 7. **Clearance.** Give the operator the clearance report (`playbooks/document-check/templates.md`), listing every unverified item. Clearance sends nothing: sending, publishing or posting is the operator's action, or needs their explicit yes.
 

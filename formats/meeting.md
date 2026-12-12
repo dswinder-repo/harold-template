@@ -42,7 +42,7 @@ verbatim, and the transcript where the source exposes it, at the end of Related 
 People's cards carry one Timeline line linking here, never a second copy.
 
 Prep (only when meeting prep ran; placed after Summary, under `## Prep`; about 40 lines at most; kept after the
-meeting so the next edition's prep finds it). Bold labels, each left out when empty:
+meeting so the prep for the next time the event runs finds it). Bold labels, each left out when empty:
 
 ## Prep
 

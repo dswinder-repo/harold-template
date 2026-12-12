@@ -33,7 +33,8 @@ last_updated: {{date}}
 
 - {{[[people]], [[companies]], [[projects]], earlier research notes}}
 
-<!-- FORMAT: research note (the file is named intel.md; the note lives in research/). Copy only the skeleton above, never this block.
+<!-- FORMAT: research note. "Intel" is the older name for a research note, kept in this file's name and the
+`tags: [intel]` line because the tooling reads them; the note lives in research/. Copy only the skeleton above, never this block.
 
 One note per topic. New information on a topic already covered is merged into the existing note (rewrite Summary,
 fold the new facts into Detail, add the source), never a new note per article or meeting. A dated comparison that
@@ -51,9 +52,9 @@ Example:
 # Two agent runtimes compared
 
 ## Summary
-Both runtimes keep per-agent memory and run on a schedule; neither shares one knowledge base across agents. The useful
+Both runtimes keep per-agent memory and run on a schedule; neither shares one memory across agents. The useful
 idea to borrow is a standing per-agent schedule.
 
 ## What It Means for Us
-- **[[acme-launch]]:** keep the shared knowledge base as the differentiator; consider timed check-ins per project manager.
+- **[[acme-launch]]:** keep the shared records as the difference; consider timed check-ins per project manager.
 -->

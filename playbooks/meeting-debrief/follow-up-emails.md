@@ -19,7 +19,7 @@ Best,
 [The operator's name]
 ```
 
-## Partner (Including Economic Development Organizations)
+## Partner
 
 ```
 Subject: Following up: [topic from the meeting]

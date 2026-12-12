@@ -15,7 +15,7 @@
 
 tools/update-manifest.txt
 
-# The deterministic floor and its helpers
+# The tooling and its tests
 bin/
 tools/tests/
 

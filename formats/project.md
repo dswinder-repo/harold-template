@@ -1,6 +1,6 @@
 ---
 tags: [project]
-status:               # blank, or archived when the project ends (whether it is active is worked out by bin/harold pulse)
+status:               # blank, or archived when the project ends (whether it is active is worked out by bin/harold pulse; `autonomous` is set only on the map entry in office/projects.md)
 type:                 # organisation | venture | workstream | personal | tool
 parent:               # slug of the parent project or organization, if any
 folder: {{path/relative/to/workspace}}
@@ -65,7 +65,7 @@ Sections, in this order, and nothing else:
   answer, the answer goes where it belongs (Details, or the day's History line) and the item leaves this list.
 - Details: how the project works now (scope, design, terms, money, roles, rules), under 3-8 ### topic headings,
   in plain sentences. Each fact once, rewritten in place when it changes (the old version goes to the archive
-  file, the change to the day's History line); never "(replaced ...)" or dated update paragraphs. Up to about
+  file, archive/projects/<slug>-YYYY-MM.md, the change to the day's History line); never "(replaced ...)" or dated update paragraphs. Up to about
   60 lines; past that, the detail lives in a file in the project's folder in Harold and Details summarizes and links it.
 - People and Links: one line per person or company, with their role here. Merged; duplicates removed.
 - History: one line per working day for the last 30 days, newest first, max one sentence each. Each heartbeat
@@ -89,6 +89,7 @@ _Updated 2026-11-24 23:32 UTC by the Acme Launch PM_
 - **Waiting on the operator:** go-ahead for the full review (asked 24 Nov).
 - **Next step:** merge the fixes and ask for the review.
 - **Detail:** documents/work-log.md in the project's folder
+- **Paused work:** none
 
 ## Details
 

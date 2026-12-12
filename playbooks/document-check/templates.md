@@ -7,10 +7,10 @@ Used by the document-check playbook.
 ```
 DISCREPANCY FOUND
   Document says: [X]
-  Knowledge base says: [X]  (file: [path])
+  Records say: [X]  (file: [path])
   External source says: [Y]
   Source: [URL/citation]
-  → Recommend: Update KB to [Y] based on [source authority]
+  → Recommend: Update the records to [Y] based on [source authority]
 ```
 
 ## Skeptical Reviewer Brief (Step 6)
@@ -33,13 +33,13 @@ Return a punch list of concerns, even minor ones. Better to flag and dismiss tha
 ## Clearance Report (Step 7)
 
 ```
-✓ DOCUMENT QC COMPLETE
+✓ DOCUMENT CHECK COMPLETE
 
   Pre-flight: Passed
   Internal consistency: [X] items checked
   External verification: [X] facts verified, [X] unverified (listed below)
   Discrepancies found: [X] (resolved)
-  KB updates made: [files, cards]
+  Record updates made: [files, cards]
   Final review: Passed
 
   Document cleared for distribution.

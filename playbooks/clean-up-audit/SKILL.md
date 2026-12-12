@@ -1,10 +1,10 @@
 ---
 name: clean-up-audit
-description: "Keep the knowledge base accurate, consistent and fresh with a clean-up audit of dates, names, links, cards, tasks, size budgets, project records, the fix list and the roles and playbooks. Use on the 1st and 15th of the month (the full-audit job), when the operator says 'run health check' or 'audit the knowledge base', after a restructure or file migration, and for Step 1 on Fridays after the morning brief."
+description: "Keep the records accurate, consistent and fresh with a clean-up audit of dates, names, links, cards, tasks, size budgets, project records, the fix list and the roles and playbooks. Use on the 1st and 15th of the month (the full-audit job), when the operator says 'run the clean-up audit', 'run health check' or 'audit the records', after a restructure or file migration, and for Step 1 on Fridays after the morning brief."
 ---
 # Playbook: Clean-Up Audit
 
-The knowledge is plain Markdown; search it with `bin/harold search "<query>"` (run `bin/harold index` first if results look stale). The step numbers are fixed: the unattended housekeeping job (`tools/jobs/housekeeping-prompt.md`) and the cascade rules (`tools/jobs/sync-map.md`) cite them.
+The records are plain Markdown; search it with `bin/harold search "<query>"` (run `bin/harold index` first if results look stale). The step numbers are fixed: the unattended housekeeping job (`tools/jobs/housekeeping-prompt.md`) and the cascade rules (`tools/jobs/sync-map.md`) cite them.
 
 ## Steps
 
@@ -14,17 +14,15 @@ Check the calendar against the meetings' prep and debrief tasks (events ended wi
 
 ### Step 2: Name and Spelling Consistency
 
-Known error-prone names, with invented examples shown here (transcripts and voice input are the usual source):
+The one list of error-prone names and terms is `research/terminology.md` (transcripts and voice input are the usual source of errors), a table of Correct and Common Errors under its Detail; the contacts playbook creates it when first needed. Its shape, with invented examples:
 
 | Correct | Common errors |
 |---------|---------------|
 | Jane Doe | Jayne Dough, Jane Doh |
-| Sam Lee | Sam Leigh, Sam Li |
 | Globex | Globex Inc, Glo-bex |
-| Priya Raman | Pria Ramen, Priya Rahman |
 
-1. Search for each error pattern (`grep -ri "Jayne Dough" .`, `bin/harold search "Sam Leigh"`) and fix every hit, the person's card included: a wrong spelling there spreads into every draft.
-2. When a new spelling error is found, here or anywhere, add both forms to this table and fix every existing instance. If the operator had to point it out, hand it to `playbooks/pre-flight-checks/SKILL.md` step 9.
+1. Search for each error pattern in that table (`grep -ri "Jayne Dough" .`, `bin/harold search "Jane Doh"`) and fix every hit, the person's card included: a wrong spelling there spreads into every draft.
+2. When a new spelling error is found, here or anywhere, add both forms to `research/terminology.md` and fix every existing instance. If the operator had to point it out, hand it to `playbooks/pre-flight-checks/SKILL.md` step 9.
 
 ### Step 3: Cross-File Consistency
 
@@ -49,7 +47,7 @@ Check cross-references between project pages; role and playbook references in `A
 
 ### Step 6: Task Card Sync
 
-Compare the task cards (`bin/harold task list`) with the project pages: active tasks reflected, completed tasks marked done everywhere, descriptions matching the records, every task under its project. The task card is the source of truth for task state.
+Compare the tasks (the operator's task manager if they use one, otherwise `bin/harold task list`) with the project pages: active tasks reflected, completed tasks marked done everywhere, descriptions matching the records, every task under its project. The task is the source of truth for task state.
 
 ### Step 7: Time-Sensitive External References
 
@@ -65,8 +63,8 @@ Programs wind down, regulations change, organizations merge, people move, and a 
 Tag, link, date and formatting fixes on `people/` cards are housekeeping: they do not change `last_updated`, warmth or status.
 
 - **8a. Orphaned notes** (no incoming links): people, companies and research notes nobody links to → link them, or move them to `archive/` if truly orphaned.
-- **8b. Frontmatter.** Each record's frontmatter matches its format in `formats/` (person, company, research, meeting, daily, task, project); normalize non-standard values (`durable-insight` → `durable`) and add what is missing.
-- **8c. Stale daily notes.** Older than 30 days → extract any decision or intel never filed (decisions to their project page, intel through the analyst). Older than 90 days → archive to `archive/daily-YYYY-MM/`, by month.
+- **8b. Frontmatter.** Each record's frontmatter matches its format in `formats/` (person, company, research, meeting, daily, task, project); normalize values the format does not list and add what is missing.
+- **8c. Stale daily notes.** Older than 30 days → extract any decision or intel never filed (decisions to their project page, intel through the analyst). Older than 90 days → archive to `archive/daily/YYYY-MM/`, by month.
 - **8d. Superseded research.** A `timely` research note past its `expires` date is refreshed or set to `status: superseded` with `superseded_by:` (`formats/intel.md`).
 - **8e. Broken wiki-links.** Create the note if it should exist; otherwise fix the link.
 
@@ -87,14 +85,14 @@ Boot and `bin/harold check` warn when a start-up file is over its character budg
 
 - For each file over budget, move clearly stale sections (superseded, finished, or older than 90 days and not referenced by an active project) into `<same folder>/<name>-archive.md`, leaving a one-line pointer. Never move rules, instructions or anything current; if it cannot get under budget without a judgment call, tell the operator in one line. Nothing is deleted.
 - **`AGENTS.md` is all rules: nothing in it is archived.** Move detail (procedures, tables, definitions, reasons, examples) into the playbook, role or reference file that owns it, leaving a one-line pointer; every rule moved must land somewhere, none dropped or reworded away.
-- **Heartbeats.** A heartbeat replaces its project page's Current Status and adds to the day's History line; its full text goes to `archive/projects/<project>-YYYY-MM.md`. A project with no page still writes to `office/logs/heartbeats/<project>.jsonl`, which `bin/harold close` rolls.
+- **Heartbeats.** A heartbeat replaces its project page's Current Status and adds to the day's History line; its full text goes to `archive/projects/<slug>-YYYY-MM.md`. A project with no page still writes to `office/logs/heartbeats/<project>.jsonl`, which `bin/harold close` rolls.
 
 ### Step 11a: Project Records
 
 For each active project's page (`bin/harold pulse`):
-- **The top stays current:** what the project is, where it stands (the latest heartbeat), the next step, and links to its repository and tracker.
-- **History older than 30 days** is condensed to one line per week (older than six months, one per month), covering what was achieved and every decision the operator made. Leftover `### Heartbeat` sections move word for word to `archive/projects/<project>-YYYY-MM.md`, linked from History. Nothing is deleted.
-- **The operator's decisions are never summarised away:** each keeps their meaning, its date and where they said it; one they replaced is marked replaced, with the date.
+- **The top stays current:** what the project is, where it stands (the latest heartbeat), the next step, and the links line (`formats/project.md`).
+- **History older than 30 days** is condensed to one line per week (older than six months, one per month), covering what was achieved and every decision the operator made; the full lines move word for word to `archive/projects/<slug>-YYYY-MM.md`, linked from History. Nothing is deleted.
+- **The operator's decisions are never summarised away:** each keeps their meaning, its date and where they said it; one they later changed is rewritten in place, the old version moves to the archive file and the change goes on that day's History line (`formats/project.md`).
 - **The project's own log** gets the same care from its PM, asked through the Chief of Staff.
 - A finished project gets its status updated on the page and `status: archived` in `office/projects.md`; paused needs no change.
 
@@ -115,24 +113,24 @@ Covers `roles/` and `playbooks/`; a project's own working rules are its manager'
 
 ### Step 13: Report and Record
 
-Write the report into `daily/YYYY-MM-DD-kb-health.md` with the template in `playbooks/clean-up-audit/report-template.md`. If the audit could not run in full, say so and why.
+Write the report into `daily/YYYY-MM-DD-full-audit.md` with the template in `playbooks/clean-up-audit/report-template.md`. If the audit could not run in full, say so and why.
 
 ## Rules That Apply Throughout
 
 - **If data is missing:** a step whose source cannot be read is marked skipped in the report, with why. A skipped run with a reason is fine; a silent skip is how weeks of drift accumulate.
 - **The schedule.** This audit is the only scheduled housekeeping: a scheduled task in the harness's scheduler on the 1st and 15th (or on demand), never "later". Blocker age and event prep are start-up alerts the Chief of Staff acts on, never scheduled.
-- **Unattended.** With `"cloud": true` in `tools/jobs/housekeeping.json`, the full audit runs as a silent scheduled job following `tools/jobs/housekeeping-prompt.md`: anything that needs the operator (a deletion, an escalation, a debrief prompt, a judgment call) becomes one line in `office/briefs/housekeeping-notes.md`; task cards are read-only; person cards are touched only by Step 9. `bin/harold housekeeping start` gates it and `bin/harold housekeeping finish` commits and pushes.
+- **Unattended.** With `"cloud": true` in `tools/jobs/housekeeping.json`, the full audit runs as a silent scheduled job following `tools/jobs/housekeeping-prompt.md`: anything that needs the operator (a deletion, an escalation, a debrief prompt, a judgment call) becomes one line in `office/briefs/housekeeping-notes.md`; tasks are read-only; person cards are touched only by Step 9. `bin/harold housekeeping start` gates it and `bin/harold housekeeping finish` commits and pushes.
 
 ## What Done Looks Like
 
-No stale dates older than 30 days, no known name inconsistencies, cross-file facts agreeing with their source of truth, no orphans in active folders, working links, task cards and records in sync, start-up files within budget, and a report in the day's health note.
+No stale dates older than 30 days, no known name inconsistencies, cross-file facts agreeing with their source of truth, no orphans in active folders, working links, tasks and records in sync, start-up files within budget, and a report in the day's audit note.
 
 ## Completion Checklist
 
 When you finish, write this checklist into today's daily note under '## Playbook run: clean-up-audit', each item ticked or marked skipped with the reason, and where each result was filed.
 
 - [ ] Steps 1-12 run, including 11a and 12a, or each skipped step noted with a reason
-- [ ] New error patterns added to Step 2's table (Step 2)
+- [ ] New error patterns added to `research/terminology.md` (Step 2)
 - [ ] Card corrections recorded; ambiguous ones sent to the operator as housekeeping notes (Step 9)
 - [ ] Start-up files within budget; `AGENTS.md` detail moved to its owner, never archived (Step 11)
-- [ ] Report written to `daily/YYYY-MM-DD-kb-health.md`, stating any skipped or partial run (Step 13)
+- [ ] Report written to `daily/YYYY-MM-DD-full-audit.md`, stating any skipped or partial run (Step 13)

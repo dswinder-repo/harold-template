@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * harold — the deterministic floor under Harold.
+ * harold — Harold's tooling: the checks and saving under the framework.
  *
  * This program does not think. The roles and playbooks think. Its only job is to
  * guarantee that the prose gets loaded and that the steps the prose calls
@@ -10,10 +10,10 @@
  *
  *   harold boot    load date, constitution, roles and playbooks, project map,
  *                  alerts, open Blocker tasks. Register the session. `boot --project <name>` is a manager's view of one project.
- *   harold check   the contract test alone (read-only, any harness, any cwd)
+ *   harold check   the contract test alone (read-only, every supported harness, any cwd)
  *   harold close   pull from origin first; warn about anything unfiled; clear session state;
- *                  commit + push the knowledge base. Warns about missing filing; blocks only on a secret or a conflict.
- *   harold file    deposit knowledge (daily | crm: log an interaction on, or upsert, a person or company card)
+ *                  commit + push the records. Warns about missing filing; blocks only on a secret or a conflict.
+ *   harold file    deposit knowledge (daily | contact: log an interaction on, or upsert, a person or company card; `crm` is an older name for contact)
  *   harold task    Harold's task list: one card per task in tasks/ (list | create | start | done | cancel | reopen | update)
  *   harold alerts  what needs attention, worked out from the cards each time and never saved [--json]
  *   harold cold    people gone cold, from each person card's last_contact [--json]
@@ -30,7 +30,7 @@
  *   HAROLD_TZ          IANA time zone, e.g. America/Chicago. Default: the zone of the machine running this.
  *   HAROLD_STALE_DAYS  days after which a maintained note counts as stale in related/search. Default 30.
  *   HAROLD_PULSE_DAYS  days without activity after which a project with no manager is quiet. Default 14.
- *   HAROLD_TASKS       where tasks live: "harold" (task cards, the default) or the name of the operator's own task manager (Asana, Linear, ...).
+ *   HAROLD_TASKS       where tasks live: "harold" (task cards, the default) or the name of the operator's own task manager (Asana, Todoist, ...).
  *   HAROLD_CONTACTS    where contacts live: "harold" (person and company cards, the default) or the name of the operator's own CRM (HubSpot, ...).
  *   HAROLD_SHARED_HOMES  comma-separated top-level folders that are shared homes, not projects (close never asks a project for them).
  *   HAROLD_AGENTS_BUDGET  characters AGENTS.md may hold before check warns. Default 36000.
@@ -145,7 +145,7 @@ function outsideTool(name) { const v = setting(name); return !v || /^harold$/i.t
 function outsideToolLines() {
   const t = outsideTool('HAROLD_TASKS'), c = outsideTool('HAROLD_CONTACTS');
   return [
-    ...(t ? [`Tasks live in ${t} (through your harness's connector); don't make task cards. Create, update and read tasks there, and link them from notes.`] : []),
+    ...(t ? [`Tasks live in ${t} (through your harness's connector); don't make task cards. Every task goes there, [question] tasks and Blocker tasks included: create, update and read them there, and link them from notes.`] : []),
     ...(c ? [`Contacts live in ${c} for details and deals (through your harness's connector); person and company cards hold the context and link to the ${c} record.`] : []),
   ];
 }
@@ -936,7 +936,7 @@ function cmdBoot(root, today, opts, hook) {
   const maint = c.warnings.filter(w => !c.bootShown.includes(w));
   sec(92, [...(c.bootShown.length ? ['## Warnings', ...c.bootShown.map(w => `- ${w}`)] : []),
     ...(maint.length ? [`${maint.length} maintenance warning${maint.length === 1 ? '' : 's'}, listed in full by: ${cli} check`] : [])]);
-  sec(98, [`## Exit condition: filing. Before this session ends, a ${L('daily')} note for ${today.iso} (${L('daily')}/${today.iso}-<slug>.md) must exist describing what changed; every contact touched must have its card updated (a Timeline line and last_contact; ${cli} file crm '<json>' does both); ${outsideTool('HAROLD_TASKS') ? `every task lives in ${outsideTool('HAROLD_TASKS')}, not as a card` : `every task is a card in ${L('tasks')}/ (${cli} task create)`}. harold close verifies these and commits + pushes the repo.`]);
+  sec(98, [`## Exit condition: filing. Before this session ends, a ${L('daily')} note for ${today.iso} (${L('daily')}/${today.iso}-<slug>.md) must exist describing what changed; every contact touched must have its card updated (a Timeline line and last_contact; ${cli} file contact '<json>' does both); ${outsideTool('HAROLD_TASKS') ? `every task, [question] and Blocker tasks included, lives in ${outsideTool('HAROLD_TASKS')}, the operator's task manager, not as a card` : `every task, [question] and Blocker tasks included, is a card in ${L('tasks')}/ (${cli} task create)`}. harold close verifies these and commits + pushes the repo.`]);
   const render = () => S.map(x => x.lines.join('\n')).join('\n\n');
   // A terminal prints everything (a person reads it whole). For the model (hook, or an agent-run boot), the
   // lowest-priority sections are cut to their pointer until the context fits the budget.
@@ -968,9 +968,9 @@ const HOOK_BUDGET = Number(process.env.HAROLD_HOOK_BUDGET) || 9000;
 // The always-on monitors, inline: the short list no session may work without.
 const MONITORS = [
   `ALWAYS-ON MONITORS. Run EVERY operator message through these, in the same turn, before the deliverable:`,
-  `  • New venture / project / client / workstream that \`harold where\` cannot resolve → ${procPath('project-intake')} (folder, map entry, project page). Exploratory or not yet agreed is never a reason to skip.`,
+  `  • New venture / project / workstream that \`harold where\` cannot resolve → ${procPath('project-intake')} (folder, map entry, project page). Exploratory or not yet agreed is never a reason to skip.`,
   `  • New name with business context → ${procPath('contacts')} (a person or company card; a thin entry with TODOs beats none).`,
-  '  • Task signal or commitment ("I want to talk to him this week") → a task card in tasks/ with its project, and a due date when one is known (bin/harold task create).',
+  `  • Task signal or commitment ("I want to talk to him this week") → a task with its project, and a due date when one is known: ${outsideTool('HAROLD_TASKS') ? `in ${outsideTool('HAROLD_TASKS')}, the operator's task manager, through the harness's connector` : 'a task card in tasks/ (bin/harold task create)'}.`,
   `  • New intel → ${procPath('analyst')}. Research synthesis from 3+ sources → filed under its project.`,
   `  • Before ANY output → ${procPath('pre-flight-checks')} (names, dates, never invent a name).`,
   '  • Deliverables go TO the operator: inline, an artifact, or a sent file. Never a repo path.',
@@ -1518,7 +1518,7 @@ function findCard(root, name, kind, exact) {
   if (!m.length) m = all.filter(c => { try { return (fmGet(readFull(path.join(root, c.path)), 'aliases').match(/[^,\[\]"']+/g) || []).some(a => normName(a) === q); } catch (_) { return false; } });
   if (!m.length && !exact) { const part = all.filter(c => normName(c.name).includes(q)); if (part.length === 1) m = part; else if (part.length > 1) return { error: `${part.length} cards match "${name}": ${part.slice(0, 5).map(c => c.name).join('; ')}` }; }
   if (m.length > 1) return { error: `${m.length} cards are named "${name}": ${m.map(c => c.path).join('; ')}` };
-  if (!m.length) return { error: `no person or company card for "${name}" (create one with: ${CLI(root)} file crm '{"contact":"${name}","action":"upsert_contact"}')` };
+  if (!m.length) return { error: `no person or company card for "${name}" (create one with: ${CLI(root)} file contact '{"contact":"${name}","action":"upsert_contact"}')` };
   return m[0];
 }
 function addTimelineLine(text, line, when) {
@@ -2219,7 +2219,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   for (const name of contactsTouched(todaysNotes.map(f => { try { return readFull(path.join(dailyDir, f)); } catch (_) { return ''; } }))) {
     const c = findCard(root, name);
     if (c.error) { problems.push(`contact touched but no card: ${name} — ${c.error}`); continue; }
-    if (!cardReflectsDay(readFull(path.join(root, c.path)), today.iso)) problems.push(`contact touched but not filed: ${c.name} — set last_contact: ${today.iso} and add a Timeline line dated ${today.iso} in ${c.path} (${CLI(root)} file crm '{"contact":"${c.name}","action":"log_interaction","payload":{"subject":"..."}}' does both)`);
+    if (!cardReflectsDay(readFull(path.join(root, c.path)), today.iso)) problems.push(`contact touched but not filed: ${c.name} — set last_contact: ${today.iso} and add a Timeline line dated ${today.iso} in ${c.path} (${CLI(root)} file contact '{"contact":"${c.name}","action":"log_interaction","payload":{"subject":"..."}}' does both)`);
   }
 
   // 3b. action items became tasks: in a meeting note added or changed this session, every top-level list item
@@ -2397,8 +2397,8 @@ function cmdFile(root, today, args, opts = {}) {
     fs.appendFileSync(p, text.endsWith('\n') ? text : text + '\n');
     console.log(path.relative(root, p)); return 0;
   }
-  if (kind === 'crm') {
-    let obj; try { obj = JSON.parse(args.slice(1).join(' ')); } catch (_) { console.error('usage: harold file crm \'{"contact":"Name","action":"log_interaction|upsert_contact|crm_task","payload":{...},"kind":"person|company"}\''); return 2; }
+  if (kind === 'contact' || kind === 'crm') {
+    let obj; try { obj = JSON.parse(args.slice(1).join(' ')); } catch (_) { console.error('usage: harold file contact \'{"contact":"Name","action":"log_interaction|upsert_contact|crm_task","payload":{...},"kind":"person|company"}\''); return 2; }
     if (!obj.contact || !obj.action) { console.error('crm entry needs "contact" and "action"'); return 2; }
     if (!CRM_ACTIONS.includes(obj.action)) { console.error(`action must be one of: ${CRM_ACTIONS.join(', ')}`); return 2; }
     const p = obj.payload || {};
@@ -2407,9 +2407,9 @@ function cmdFile(root, today, args, opts = {}) {
         : obj.action === 'upsert_contact' ? upsertContact(root, today, obj.contact, p, obj.kind)
         : cardTask(root, today, obj.contact, p);
       console.log(msg); return 0;
-    } catch (e) { console.error(e instanceof Refusal ? `refused: ${e.message}` : `file crm: ${e.message}`); return e instanceof Refusal ? 2 : 1; }
+    } catch (e) { console.error(e instanceof Refusal ? `refused: ${e.message}` : `file contact: ${e.message}`); return e instanceof Refusal ? 2 : 1; }
   }
-  console.error('usage: harold file daily|crm ...'); return 2;
+  console.error('usage: harold file daily|contact ...'); return 2;
 }
 
 // Exit codes: 0 a clear match; 1 nothing matches; 3 no clear match (candidates listed, ask the operator one closed question).
@@ -3179,7 +3179,7 @@ function main() {
     case 'layout': code = cmdLayout(root, opts); break;
     case 'root': console.log(root); break;
     default:
-      console.log(`harold — deterministic floor under Harold (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, grok-desktop, antigravity, qwen,\n                     grok, kimi, hermes, amp, openclaw); close --detach returns at once; boot --compacted marks a compaction (Hermes, OpenClaw)\n  file daily|crm ...   (crm: log an interaction, upsert or follow up a contact card, or a contact's task)\n  brief start|finish|status|notify   the scheduled morning brief (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit (1st and 15th)\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (close does this)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print workspace root`);
+      console.log(`harold — Harold's tooling (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, grok-desktop, antigravity, qwen,\n                     grok, kimi, hermes, amp, openclaw); close --detach returns at once; boot --compacted marks a compaction (Hermes, OpenClaw)\n  file daily|contact ...   (contact: log an interaction, upsert or follow up a contact card, or a contact's task)\n  brief start|finish|status|notify   the scheduled morning brief (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit (1st and 15th)\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (close does this)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print workspace root`);
       code = cmd ? 2 : 0;
   }
   process.exit(code);

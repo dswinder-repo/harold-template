@@ -1,7 +1,7 @@
 name: Harold morning brief notify
 
 # OPTIONAL, and off until you set the NTFY_TOPIC secret. A phone notice when a new morning brief draft
-# lands, whoever wrote it: a scheduled routine, a session in any harness, another computer. Anything that
+# lands, whoever wrote it: a scheduled routine, a session in a supported harness, another computer. Anything that
 # pushes a new office/briefs/YYYY-MM-DD.md to your default branch triggers it, and it runs
 # `bin/harold brief notify` for each draft that push added. The notice carries no brief content: only
 # that it is ready, and a link to the file in your repository.
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   notify:
-    # Only pushes to the branch the knowledge base lives on.
+    # Only pushes to the branch Harold's records live on.
     if: ${{ github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

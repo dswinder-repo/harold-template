@@ -1,9 +1,9 @@
 # Clean-Up Audit Report Template
 
-Used by the clean-up audit, Step 13, written into `daily/YYYY-MM-DD-kb-health.md`.
+Used by the clean-up audit, Step 13, written into `daily/YYYY-MM-DD-full-audit.md`.
 
 ```
-## Knowledge Base Health Check: [Month Year]
+## Clean-Up Audit: [Month Year]
 
 **Run date:** [YYYY-MM-DD]
 **Run by:** Harold
@@ -17,7 +17,7 @@ Used by the clean-up audit, Step 13, written into `daily/YYYY-MM-DD-kb-health.md
 | Cross-file consistency | OK / Warn / Fail | [n] | [brief] |
 | Orphaned files | OK / Warn / Fail | [n] | [brief] |
 | Link integrity | OK / Warn / Fail | [n] | [brief] |
-| Task card sync | OK / Warn / Fail | [n] | [brief] |
+| Task sync | OK / Warn / Fail | [n] | [brief] |
 | External references | OK / Warn / Fail | [n] | [brief] |
 | Records hygiene | OK / Warn / Fail | [n] | [brief] |
 | Card consistency | OK / Warn / Fail / Skipped | [n] | [brief] |

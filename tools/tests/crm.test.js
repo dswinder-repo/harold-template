@@ -79,6 +79,17 @@ test('file crm log_interaction writes a Timeline line and last_contact on the ca
   assert.strictEqual(log(w, 'Sam Lee', { subject: 'x', type: 'smoke signal' }).code, 2);
 });
 
+test('file contact is the documented name; file crm stays a working alias', () => {
+  const w = workspace();
+  teamCard(w, 'Sam Lee');
+  const r = run(w, ['file', 'contact', JSON.stringify({ contact: 'Sam Lee', action: 'log_interaction', payload: { type: 'call', subject: 'Contact alias' } })]);
+  assert.strictEqual(r.code, 0, r.err);
+  assert.match(r.out, /logged on Sam Lee: .*Contact alias \(call\)/);
+  const bad = run(w, ['file', 'nonsense']);
+  assert.strictEqual(bad.code, 2);
+  assert.match(bad.err, /usage: harold file daily\|contact/);
+});
+
 test('file crm upsert_contact creates a card, then edits only the lines that change; company cards work the same way', () => {
   const w = workspace();
   const up = (contact, payload, extra = {}) => run(w, ['file', 'crm', JSON.stringify({ contact, action: 'upsert_contact', payload, ...extra })]);

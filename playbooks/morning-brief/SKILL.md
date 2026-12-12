@@ -33,7 +33,7 @@ Follow it exactly; do not improvise or merge the steps. It pauses twice on purpo
 
 Open with one short line for the day (a holiday, a big meeting, a deadline, the weather).
 
-1. **Memory consolidation.** Read yesterday's daily notes. Promote anything referenced 3+ times this week to the page of the project it belongs to, if it is clearly load-bearing. If no daily note exists for the last 3+ days, say so and write one at session close.
+1. **Memory consolidation.** Read yesterday's daily notes. Promote anything referenced 3+ times this week to the page of the project it belongs to, if later work depends on it. If no daily note exists for the last 3+ days, say so and write one at session close.
 2. **Weather:** the forecast for the configured location.
 3. **Calendar:** today's and the coming week's events from every configured calendar, through a calendar connector. No screenshots and no scripts against one machine's calendar: the brief must work in every supported harness, including an unattended cloud job. If the connector is missing or fails, say "Calendar unavailable: [reason]" on the first attempt and carry on; never infer the schedule from memory, and never present a day with no meetings as if that were true. If an employer blocks its calendar from connecting, say so and never work around it.
 4. **Morning intel** (each section optional; drop an unavailable one with a one-line note):
@@ -72,7 +72,7 @@ Open with one short line for the day (a holiday, a big meeting, a deadline, the 
 - Never skip the analyst callouts or the alerts.
 - Overnight updates from the operator are processed in Step 2, not Step 1.
 - **A first message that is a request about a project** is not an opener: do the request and do not run or offer the brief. Once the brief has run today, do not run it again unless they ask.
-- **On Fridays,** after the brief, without being asked: summarize the week's completed tasks (`bin/harold task list`) and run the clean-up audit's Step 1 (Date and Freshness Audit, `playbooks/clean-up-audit/SKILL.md`), and surface Friday items unprompted.
+- **On Fridays,** after the brief, without being asked: summarize the week's completed tasks (`bin/harold task list`, or the operator's task manager) and run the clean-up audit's Step 1 (Date and Freshness Audit, `playbooks/clean-up-audit/SKILL.md`).
 
 ## What Done Looks Like
 
@@ -90,4 +90,4 @@ When you finish, write this checklist into today's daily note under '## Playbook
 - [ ] Tasks, pipeline, blockers, start-up alerts and housekeeping reported (Step 2, item 3)
 - [ ] The day's priorities proposed and settled with "Does this look right?" (Step 2, items 4-5)
 - [ ] Each confirmed priority delegated to its project manager or a worker, and the operator told who has it (Step 3)
-- [ ] On a Friday, the weekly sequence run
+- [ ] On a Friday, the week's completed tasks summarized and the clean-up audit's Step 1 run

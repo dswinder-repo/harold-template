@@ -35,13 +35,13 @@ last_updated: {{date}}
 
 Sections, in this order:
 - Opening paragraph (max about 80 words): what they do, why they matter. Rewritten when that changes.
-- Facts: one line each, with source and date: size, funds, check size, stage, thesis, portfolio companies that
-  matter, location. A changed fact is rewritten in place with its new source and date; at most about 15 lines.
+- Facts: one line each, with source and date: size and location, and for an investment firm its funds, check size,
+  stage, thesis and the portfolio companies that matter. A changed fact is rewritten in place with its new source and date; at most about 15 lines.
 - Where Things Stand (max about 60 words): REPLACED WHOLE when the relationship moves. Outreach status, who
   owns the relationship, next step.
 - People: one line per person, linked to their card.
 - Timeline: one line per event, newest first; same condensing rule as person cards (archive at
-  archive/companies/<slug>.md).
+  archive/companies/<slug>-YYYY-MM.md).
 - Related.
 
 Whole card: aim for under 60 lines. Deep research on the company goes in a research note linked from Related.

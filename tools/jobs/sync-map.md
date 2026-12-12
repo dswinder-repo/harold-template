@@ -28,9 +28,9 @@ When editing **any** of the files below, check the cascade column. If the field 
 |-------|---------------------|-----------------|---------|
 | Upcoming events | the calendar (connector) | the morning brief | The calendar is the source → the morning brief flags proximity |
 | Event prep status | the event's prep task | the morning brief | If the prep task is open or missing and the event is <10 days out, the `meeting-prep` playbook fires |
-| Event debrief status | the event's debrief task | the morning brief | If the event is over and the debrief task is still open after 3 days, the brief offers the debrief |
+| Event debrief status | the event's debrief task (due two days after the event, `playbooks/meeting-prep/SKILL.md`) | the morning brief | If the event is over and the debrief task is past its due date, the brief offers the debrief |
 
-**Validation rule:** No ended event should have an open debrief task for more than 3 days.
+**Validation rule:** No ended event should have a debrief task still open past its due date.
 
 ---
 
@@ -39,7 +39,7 @@ When editing **any** of the files below, check the cascade column. If the field 
 | Field | Authoritative Source | Also Appears In | Cascade |
 |-------|---------------------|-----------------|---------|
 | Contact names & roles | the person and company cards (`people/`, `companies/`) | Project pages, task list | The cards are the master roster. Project pages reference relevant contacts. |
-| Contact spelling | `playbooks/clean-up-audit/SKILL.md` (Step 2 error table) | All files | When misspelling found → fix everywhere → add the pattern to the clean-up audit's Step 2 table |
+| Contact spelling | `research/terminology.md` (the one list of correct spellings and common errors) | All files | When misspelling found → fix everywhere → add the pattern to `research/terminology.md` |
 | New contacts | the person card (`people/`) | The company card, relevant project page | Create the person card → add to the company card → add to the project page if project-specific |
 
 **Validation rule:** Names on project pages should match the person card's spelling exactly.
@@ -60,8 +60,8 @@ When editing **any** of the files below, check the cascade column. If the field 
 
 | Field | Authoritative Source | Also Appears In | Cascade |
 |-------|---------------------|-----------------|---------|
-| Task completion | **Harold's task list** (`H-n`) | `bin/harold pulse` | Harold's task list is the single source of truth |
-| Project deadlines | the project's page and its task cards | the calendar (if event-based) | The page and the task cards are authoritative for project-level deadlines → cascade to events if date-specific |
+| Task completion | the task (in the operator's task manager if they use one, otherwise its card, `H-n`) | `bin/harold pulse` | The task is the single source of truth |
+| Project deadlines | the project's page and its tasks | the calendar (if event-based) | The page and the tasks are authoritative for project-level deadlines → cascade to events if date-specific |
 | Priority/focus areas | the project pages (`bin/harold pulse` shows each next step) | the morning brief | The project pages are authoritative |
 
 ---
@@ -89,5 +89,5 @@ Blocker task — add/clear blocker | → `blocked_by` on the tasks it holds up (
 the calendar — add/complete event | → prep and debrief tasks, project page if project-specific
 person or company card — add/change contact | → Relevant project page
 project page — change deadline or priority | → the calendar if date-specific
-New spelling error found | → Fix all files → add to `playbooks/clean-up-audit/SKILL.md` Step 2
+New spelling error found | → Fix all files → add to `research/terminology.md`
 

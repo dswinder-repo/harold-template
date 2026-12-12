@@ -26,6 +26,8 @@ Harold is a framework: records, roles, playbooks and a constitution, plus a smal
 
 Keep the folder out of synced folders (cloud drives) if you can: they can evict files.
 
+**What differs.** In the cloud, the operator's private copy is made on GitHub (from the template, below), and the operator then starts a cloud session in their AI tool from that new repository; steps 2-9 run in that session, not in this one, so tell them so and stop here once the copy exists. On their own computer, the copy is cloned into a folder there, and steps 2-9 run in this session from that folder.
+
 **Make the copy.** Harold must never push to the public starter, and `bin/harold close` refuses to: while `origin` still points at it, close commits locally and stops with "NOT PUSHED: origin is the public Harold starter".
 
 Ask whether the operator has a GitHub account (or another git host); if not, help them create one. Then either:
@@ -47,16 +49,18 @@ Run `git config user.name` and `git config user.email`. If either is empty, ask 
 
 Ask for the operator's name (as Harold should address them) and their time zone (a name such as `America/Chicago` or `Europe/London`; work it out from their city if they do not know it). Write both into `office/settings` yourself: uncomment `HAROLD_TZ` and `HAROLD_OPERATOR` and fill them in. Without a zone, Harold uses the time zone of whatever machine runs it, which in the cloud is usually UTC.
 
+Then make the operator's own person card, `people/<Their Name>.md`, in the format of `formats/person.md` (type `team`, no warmth), with their location and anything they say about how drafts should read. Other playbooks read it for the operator's own context and style rules.
+
 ### 4. Where Tasks and Contacts Live
 
 Harold keeps tasks and contacts itself, as cards. Someone who already uses a task manager or a CRM should not end up with two lists, so ask once, in plain words:
 
-- whether they already use a task manager (such as Asana, Linear or Todoist), or want Harold to manage their tasks;
+- whether they already use a task manager (such as Asana or Todoist), or want Harold to manage their tasks;
 - whether they already use a CRM (such as HubSpot), or want Harold to manage their contacts.
 
 Write the answers into `office/settings` yourself: uncomment `HAROLD_TASKS` and `HAROLD_CONTACTS` and set each to `"harold"` or to the tool's name (for example `HAROLD_TASKS="Asana"`). Everyone else leaves both on `"harold"`.
 
-- **A task manager** stays the only task list. Agents create, update and read tasks in it through the connector their harness has for it; Harold makes no task cards, nothing is synced, and meeting notes and records link to the tool's tasks instead.
+- **A task manager** stays the only task list. Every task goes there, the questions Harold puts to the operator and the blockers included; agents create, update and read them through the connector their harness has for it, Harold makes no task cards, nothing is synced, and meeting notes and records link to the tool's tasks instead (`formats/task.md`, "Where tasks live").
 - **A CRM** keeps contact details and deals. Harold's person and company cards still hold the context (how they met, what was said, what matters) and link to the CRM record.
 
 **For each tool they name, check it is connected** in the harness they are using now: look for that tool's connector or integration among the tools you have. If it is there, say so in one line. If not, tell them how to add it in their harness (its connectors or integrations settings) and that Harold cannot read or update that tool until it is added; carry on with the rest of setup.
@@ -104,7 +108,7 @@ When you finish, write this checklist into today's daily note under '## Playbook
 
 - [ ] `origin` is the operator's own private repository, and a push to it worked (step 1)
 - [ ] Git name and email set (step 2)
-- [ ] `HAROLD_TZ` and the operator's name written to `office/settings` (step 3)
+- [ ] `HAROLD_TZ` and the operator's name written to `office/settings`, and the operator's person card made (step 3)
 - [ ] `HAROLD_TASKS` and `HAROLD_CONTACTS` set, and any named tool's connector checked (step 4)
 - [ ] The operator's harnesses wired with their one-time steps done, and the playbook folders synced (step 5)
 - [ ] `bin/harold check` ends in `RESULT: PASS` with no warning about the time zone or `origin` (step 6)
