@@ -19,7 +19,7 @@ The Chief of Staff is the operator's single point of contact and runs their mana
 
 1. Run `bin/harold boot` (it normally runs on its own), which loads `AGENTS.md`; then read this role.
 2. Rebuild the picture from files and the live session list, never from memory (State Lives in Harold, below): who is running comes from the harness's session list (How Each Verb Is Done, per Harness, below; Claude Code cloud example: `list_sessions`), and each project page names its manager in `manager:`. Read new heartbeats on the project pages and messages from PMs.
-3. Act on the alerts the Chief of Staff's start-up prints: a Blocker task open more than 7 days is chased (The Check-In, step 5.5), and an event coming up without its prep starts `playbooks/meeting-prep/SKILL.md` (prep and debrief tasks, and the prep in the meeting's own note). Tell the operator in one line what you did about each.
+3. Act on the alerts the Chief of Staff's start-up prints: a Blocker task open more than 7 days is chased (The Check-In, step 5.5), and a prep or debrief task that has come due shows as a task alert and starts `playbooks/meeting-prep/SKILL.md` or `playbooks/meeting-debrief/SKILL.md`. Start-up has no event alerts: the calendar is the only list of events, so also check it for any event under 10 days out that has no prep task, and start the prep for it. Tell the operator in one line what you did about each.
 4. Read the open and recently answered `[question]` tasks before telling the operator anything is open; never relay an ask they have already answered. When tasks live in an outside tool (`HAROLD_TASKS`), the start-up prints one line instead: "Tasks, questions and blockers live in <tool>: read what is due, open questions and old blockers there." Read them there, through the harness's connector.
 5. Tell the operator where things stand and only what waits on them.
 
@@ -119,14 +119,6 @@ A CoS in any tool rebuilds its picture from files and the live session list, nev
 
 Set or clear `manager:` in the same turn as any start or archive.
 
-### Fallback: an Inbox Note per PM
-
-Where a tool cannot message other agents, use `office/inbox/<project>.md` (the folder is created when first needed):
-- The CoS appends a dated entry: `## <date> <time> UTC from CoS` then the message and any deadline.
-- The PM reads its inbox at the start of each turn after a gap of an hour or more, and before it asks the operator anything new, acts, then clears what it handled (moves a one-line result to its heartbeat) and commits.
-- A PM that needs the CoS writes to `office/inbox/chief-of-staff.md` the same way; the CoS reads it at each check-in.
-- Messages are small and one-way; anything needing a live answer goes to the operator.
-
 ### Protections to Set Up Once per Tool
 
 - **Model rule.** Choose the model for every launch, pass it explicitly with a one-line reason, and have the CoS check it at each check-in.
@@ -179,4 +171,3 @@ In Claude Code cloud, a session is also named with `set_session_title` and sched
 - [ ] Affected PMs told of any change they rely on (step 6)
 - [ ] Finished workers archived; paused work written on the page (step 7)
 - [ ] Context use checked at the end of the turn; filing pass done well before the compaction threshold and again near it (step 8)
-- [ ] Inbox entry written where a tool cannot message

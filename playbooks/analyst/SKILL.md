@@ -12,7 +12,7 @@ description: "Apply new intel across all the records: decide what it changes, up
 
 1. **Decide whether anything changes.** Read the material and name each signal precisely: not "Acme is using AI" but "Acme moved its compliance review to an AI vendor: evidence that buyers in our segment pay for agent-executed work." If nothing in it changes a record, write the run record (step 6) as the single line `Analyst: nothing to apply, <source>` and stop.
 2. **Build the relevance set from live work.** There is no standing watchlist of regions, policies or topics: a topic matters only because something live names it. Collect, each with its source (for example "Acme: H-12, call 9 Nov"):
-   - the active projects (`bin/harold pulse`) and their `keywords`, `people`, `competitors` and `next_step` in `office/projects.md`;
+   - the active projects (`bin/harold pulse`) and their `keywords`, `people` and `competitors` in `office/projects.md`, and each page's next step;
    - open tasks (`bin/harold task list`: overdue, due this week, in progress, high urgency) and open Blocker tasks (titles starting "Blocker:");
    - today's and this week's meetings and travel (the calendar), and `bin/harold alerts`;
    - contacts touched in the last 14 days and pipeline entries in play (people cards with a `stage`);
@@ -24,7 +24,7 @@ description: "Apply new intel across all the records: decide what it changes, up
 
    | What changed | Where it goes |
    |--------------|---------------|
-   | A project's direction, decisions, progress or next step (including everything a meeting decided for any project it discussed) | that project's page, `<folder>/<Folder Name>.md` from `bin/harold where`: Current Status, Details and History per `formats/project.md`, and `next_step` in `office/projects.md` when it moved |
+   | A project's direction, decisions, progress or next step (including everything a meeting decided for any project it discussed) | that project's page, `<folder>/<Folder Name>.md` from `bin/harold where`: Current Status (which holds the next step), Details and History per `formats/project.md` |
    | An upcoming meeting | a **Talking Points** label in that meeting note's Prep section (`formats/meeting.md`): things the operator would actually say |
    | Conversations with customers, partners or funders | talking points or objection handling on the project's page or in its `documents/` |
    | Strategy, positioning, competition | the project's page or its strategy document |

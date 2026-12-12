@@ -568,7 +568,7 @@ const HK_JOBS = ['full-audit'];
 function readHousekeeping(root) { try { const j = JSON.parse(readFull(path.join(root, HK_FILE))); return j && typeof j === 'object' ? j : {}; } catch (_) { return {}; } }
 
 // Character budgets for the files every session loads at startup. Going over never breaks anything:
-// boot notes it, and the monthly full audit moves stale sections into an archive file beside it
+// boot notes it, and the clean-up audit (1st and 15th) moves stale sections into an archive file beside it
 // (searchable with harold search, not loaded at startup), or, for AGENTS.md, moves detail into the
 // playbook, role or file that owns it. Nothing is deleted. Override per file in harold/housekeeping.json →
 // "size_budgets", and AGENTS.md's with the HAROLD_AGENTS_BUDGET setting too. The 36,000 default for AGENTS.md
@@ -684,7 +684,7 @@ function runCheck(root, today, opts = {}) {
   }
   const pendingMerge = upstreamCopies(root);
   if (pendingMerge.length) warnings.push(`${pendingMerge.length} file(s) from bin/harold update wait for a hand merge: ${pendingMerge.slice(0, 6).join(', ')}${pendingMerge.length > 6 ? ` (+${pendingMerge.length - 6})` : ''}. Merge the starter's version into each, then delete the .upstream copy`);
-  for (const [rel, budget] of Object.entries(sizeBudgets(root))) { try { const n = fs.statSync(path.join(root, rel)).size; if (n > budget) warnings.push(`${rel} is ${Math.round(n / 1000)}k chars, over its ${Math.round(budget / 1000)}k budget: ${rel === 'AGENTS.md' ? 'move detail into the playbook, role or file that owns it, leaving a pointer (the monthly full audit does this; nothing is deleted)' : 'the monthly full audit moves stale sections into an archive file beside it (nothing is deleted)'}`); } catch (_) {} }
+  for (const [rel, budget] of Object.entries(sizeBudgets(root))) { try { const n = fs.statSync(path.join(root, rel)).size; if (n > budget) warnings.push(`${rel} is ${Math.round(n / 1000)}k chars, over its ${Math.round(budget / 1000)}k budget: ${rel === 'AGENTS.md' ? 'move detail into the playbook, role or file that owns it, leaving a pointer (the clean-up audit, 1st and 15th, does this; nothing is deleted)' : 'the clean-up audit (1st and 15th) moves stale sections into an archive file beside it (nothing is deleted)'}`); } catch (_) {} }
   { const lf = layoutFindings(root); lf.problems.forEach(x => warnings.push(`layout: ${x}`)); lf.warnings.forEach(x => warnings.push(`layout: ${x}`)); }
   if (process.env.HAROLD_NOW) warnings.push(`HAROLD_NOW=${process.env.HAROLD_NOW} is set: "now" is overridden (testing only)`);
   return { failures, warnings, bootShown, procedures: pb, fixes: loadFixes(root, today), projects: pj, ctx };

@@ -55,7 +55,7 @@ const claude = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/
 function daily(w) { fs.writeFileSync(path.join(w.ws, `daily/${w.today}-actions-test.md`), `# ${w.today} actions test\n\nFiled a meeting note.\n\n## Playbook run: meeting-debrief\n\n- [x] Card found (step 1)\n`); }
 const meeting = (items, heading = '## Action Items') => `---\ntags: [meeting]\ndate: 2026-10-06\nattendees: []\ntype: call\nproject: global\nsource: notes\nlast_updated: 2026-10-06\n---\n# Pilot scoping call\n\n## Summary\n- Good call.\n\n${heading}\n${items}\n\n## Key Points\n- Not an action item, no ID needed.\n\n## Related\n- none\n`;
 
-test('close blocks on a meeting note changed this session whose action items carry no task reference, and passes once they do', () => {
+test('close warns on a meeting note changed this session whose action items carry no task reference, and passes once they do', () => {
   const w = workspace();
   assert.strictEqual(run(w, ['boot', '--via=claude'], claude('SessionStart', 'ai-1', { source: 'startup' })).code, 0);
   const note = `meetings/${w.today}-pilot-scoping.md`;

@@ -41,6 +41,9 @@ Return a punch list of concerns, even minor ones. Better to flag and dismiss tha
   Discrepancies found: [X] (resolved)
   Record updates made: [files, cards]
   Final review: Passed
+  Unverified (the operator decides: send, soften or cut):
+    - [fact: why no source could be reached]
+    (or "none")
 
   Document cleared for distribution.
 ```

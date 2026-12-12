@@ -51,7 +51,7 @@ Open with one short line for the day (a holiday, a big meeting, a deadline, the 
 2. **Read the alerts and add the judgement items** (every brief). The alerts (`bin/harold alerts`) are shown as they stand, each with its source: tasks overdue or due within 2 days, open `[question]` tasks, follow-ups past due, Blocker tasks open over 7 days. When tasks live in an outside tool (`HAROLD_TASKS`), `bin/harold alerts` prints one line instead of those task parts: "Tasks, questions and blockers live in <tool>: read what is due, open questions and old blockers there." Read them there, through the harness's connector. The judgement items are written fresh, each naming its source: calendar clashes and travel; risks to an active project (`bin/harold pulse`; quiet projects get no nagging, and an active project with no next step is the gap, said once); stale relationships (`bin/harold cold`: name, days since the last touch, its cadence); what the callouts bear on; a meeting under 10 days out without complete prep (handed to `playbooks/meeting-prep/SKILL.md`); a meeting that ended with no debrief (handed to `playbooks/meeting-debrief/SKILL.md` once priorities are set). Name any source that could not be reached.
 3. **Present the brief:**
    1. **Tasks:** overdue, due today, high urgency this week, and anything overnight changed.
-   2. **Pipeline:** from the people cards with a `stage` and `bin/harold cold`, as a table (Contact · Purpose · Stage · Last Touch · Days Silent · Flag · Next Action). Staleness follows the stage cadence for pipeline entries, otherwise the warmth cadence.
+   2. **Pipeline:** from the people cards with a `stage` and `bin/harold cold`, as a table (Contact · Purpose · Stage · Last Touch · Days Silent · Flag · Next Action). Staleness follows warmth, as `bin/harold cold` does (Hot 14 days, Warm 30, Lukewarm 60, Cold 90 since `last_contact`).
    3. **Blockers and flags:** open Blocker tasks, deadlines in the next 7 days, overnight additions.
    4. **Start-up alerts** and what was done about them. The clean-up audit runs on its own schedule: never here.
    5. **Housekeeping:** anything under `## New` in `office/briefs/housekeeping-notes.md`, one short line per item as written, then move those lines under `## Shown`. Nothing there means say nothing.
@@ -72,7 +72,7 @@ Open with one short line for the day (a holiday, a big meeting, a deadline, the 
 - Never skip the analyst callouts or the alerts.
 - Overnight updates from the operator are processed in Step 2, not Step 1.
 - **A first message that is a request about a project** is not an opener: do the request and do not run or offer the brief. Once the brief has run today, do not run it again unless they ask.
-- **On Fridays,** after the brief, without being asked: summarize the week's completed tasks (`bin/harold task list`, or the operator's task manager) and run the clean-up audit's Step 1 (Date and Freshness Audit, `playbooks/clean-up-audit/SKILL.md`).
+- **On Fridays,** after the brief, without being asked: summarize the week's completed tasks (`bin/harold task list --all`, since completed tasks show only with `--all`, or the operator's task manager) and run the clean-up audit's Step 1 (Date and Freshness Audit, `playbooks/clean-up-audit/SKILL.md`).
 
 ## What Done Looks Like
 

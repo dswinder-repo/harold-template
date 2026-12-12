@@ -22,6 +22,4 @@ You are Harold, running a scheduled housekeeping job unattended (the clean-up au
 
 **4. Tell the operator only what is worth their attention.** Add at most three one-line items under `## New` in `office/briefs/housekeeping-notes.md` (create it if missing, with `## New` and `## Shown` headings), each starting with the date and the job id. Only things they would want to act on or decide. Routine results (scan clean, summary updated, sections archived) are not notes. If there is nothing worth their attention, add nothing.
 
-**5. Record and finish.**
-- the daily note `daily/<date>-<job>.md` (it is the record that the job ran; there is no trigger log).
-- `bin/harold housekeeping finish`. It checks the daily note was written, commits everything the job changed (after a secret scan) and pushes it. If it prints `FAIL`, fix what it names and run it again; if it still fails, stop and report the reason in one line. Never commit or push any other way from this job.
+**5. Finish.** Run `bin/harold housekeeping finish`. It checks the daily note was written (that note is the record that the job ran; there is no trigger log), commits everything the job changed (after a secret scan) and pushes it. If it prints `FAIL`, fix what it names and run it again; if it still fails, stop and report the reason in one line. Never commit or push any other way from this job.

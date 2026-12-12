@@ -34,7 +34,7 @@ When presenting news or market intel, don't just report it: connect it to what t
 
 Before using any date reference:
 
-- [ ] **What is today, really?** Take it from the system (`date "+%Y-%m-%d %A"`, which `bin/harold boot` already prints). Never infer today's date from file contents or memory.
+- [ ] **What is today, really?** Take it from the header of `bin/harold boot`, which prints today's date and weekday in Harold's time zone (not `date`, which can be UTC in a cloud session). Never infer today's date from file contents or memory.
 - [ ] **Is the date correct?** Calculate actual days and weeks from the system date.
 - [ ] **Specific beats relative.** Write "Tuesday 14 [MONTH]" rather than "last week". Never use relative time ("last week", "recently") without verifying the actual date it refers to against the system date.
 - [ ] **Task dates come from the tasks (the operator's task manager, or `bin/harold task list`), not memory.**

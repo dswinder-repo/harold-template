@@ -10,7 +10,7 @@ The records are plain Markdown; search them with `bin/harold search "<query>"` (
 
 ### Step 1: Date and Freshness Audit
 
-Check the calendar against the meetings' prep and debrief tasks (events ended with the debrief task open; prep tasks missing for events under 10 days out); open Blocker tasks older than 14 days with no decision recorded, and `blocked_by` refs naming a closed or missing task; and each project page's status and "last updated" dates (through `office/projects.md`). Update stale dates and close resolved blockers.
+Check the calendar against the meetings' prep and debrief tasks (events ended with the debrief task open; prep tasks missing for events under 10 days out); open Blocker tasks older than 7 days with no decision recorded, and `blocked_by` refs naming a closed or missing task; and each project page's status and "last updated" dates (through `office/projects.md`). Update stale dates and close resolved blockers.
 
 ### Step 2: Name and Spelling Consistency
 
@@ -85,7 +85,7 @@ Boot and `bin/harold check` warn when a start-up file is over its character budg
 
 - For each file over budget, move clearly stale sections (superseded, finished, or older than 90 days and not referenced by an active project) into `<same folder>/<name>-archive.md`, leaving a one-line pointer. Never move rules, instructions or anything current; if it cannot get under budget without a judgment call, tell the operator in one line. Nothing is deleted.
 - **`AGENTS.md` is all rules: nothing in it is archived.** Move detail (procedures, tables, definitions, reasons, examples) into the playbook, role or reference file that owns it, leaving a one-line pointer; every rule moved must land somewhere, none dropped or reworded away.
-- **Heartbeats.** A heartbeat replaces its project page's Current Status and adds to the day's History line; its full text goes to `archive/projects/<slug>-YYYY-MM.md`. A project with no page still writes to `office/logs/heartbeats/<project>.jsonl`, which `bin/harold close` rolls.
+- **Heartbeats.** A heartbeat replaces its project page's Current Status and adds to the day's History line; its full text goes to `archive/projects/<slug>-YYYY-MM.md`.
 
 ### Step 11a: Project Records
 
@@ -101,7 +101,7 @@ Then, for each active project's page:
 - **History older than 30 days** is condensed to one line per week (older than six months, one per month), covering what was achieved and every decision the operator made; the full lines move word for word to `archive/projects/<slug>-YYYY-MM.md`, linked from History. Nothing is deleted.
 - **The operator's decisions are never summarised away:** each keeps their meaning, its date and where they said it; one they later changed is rewritten in place, the old version moves to the archive file and the change goes on that day's History line (`formats/project.md`).
 - **The project's own log** gets the same care from its PM, asked through the Chief of Staff.
-- A finished project gets its status updated on the page and `status: archived` in `office/projects.md`; paused needs no change.
+- A finished project gets its status updated on the page and `status: archived` in `office/projects.md`; a project on hold needs no change.
 
 Report each page's measures before and after (from `bin/harold check --project-pages`), pages tidied, pages handed to their managers, entries archived, and anything that looked like a lost decision.
 
@@ -125,7 +125,7 @@ Write the report into `daily/YYYY-MM-DD-full-audit.md` with the template in `pla
 ## Rules That Apply Throughout
 
 - **If data is missing:** a step whose source cannot be read is marked skipped in the report, with why. A skipped run with a reason is fine; a silent skip is how weeks of drift accumulate.
-- **The schedule.** This audit is the only scheduled housekeeping: a scheduled task in the harness's scheduler on the 1st and 15th (or on demand), never "later". Blocker age and event prep are start-up alerts the Chief of Staff acts on, never scheduled.
+- **The schedule.** This audit is the only scheduled housekeeping: a scheduled task in the harness's scheduler on the 1st and 15th (or on demand), never "later". Blocker age is a start-up alert the Chief of Staff acts on, never scheduled; prep and debrief surface through their task's due date, and the calendar is the list of events.
 - **Unattended.** With `"cloud": true` in `tools/jobs/housekeeping.json`, the full audit runs as a silent scheduled job following `tools/jobs/housekeeping-prompt.md`: anything that needs the operator (a deletion, an escalation, a debrief prompt, a judgment call) becomes one line in `office/briefs/housekeeping-notes.md`; tasks are read-only; person cards are touched only by Step 9. `bin/harold housekeeping start` gates it and `bin/harold housekeeping finish` commits and pushes.
 
 ## What Done Looks Like

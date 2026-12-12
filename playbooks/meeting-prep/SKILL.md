@@ -17,7 +17,7 @@ A meeting is one record from prep to debrief: this playbook creates `meetings/YY
 5. **Hand what the prep found to `playbooks/analyst/SKILL.md`, every time**: the attendees' organizations, the agenda and any news or research gathered. The analyst decides what matters, writes the Talking Points into the note's Prep section and files any research.
 6. **Check logistics and capture.** Travel, lodging, ground transport, confirmed meetings and materials go in the Logistics list; flag anything unconfirmed to the operator and never book or pay for anything. Note the capture setup: note-taking method, a way to capture contacts, recording or photo permissions.
 7. **Verify and present.** Run `playbooks/pre-flight-checks/SKILL.md` over the note, then give the operator the prep in the conversation, not a file path.
-8. **Mark it.** When the note and logistics are done, set prep status to Complete and mark the prep task done; otherwise leave it In Progress with the reason in the prep task, and the start-up alert fires again next session. Note it in today's daily note ("Prep written for <event>; 3 meetings confirmed").
+8. **Mark it.** When the note and logistics are done, set prep status to Complete and mark the prep task done; otherwise leave it In Progress with the reason in the prep task; the task stays open and shows as a task alert once its due date passes. Note it in today's daily note ("Prep written for <event>; 3 meetings confirmed").
 
 ### On the Day
 
