@@ -47,7 +47,7 @@ A project's page and its tasks are where the operator sees where things stand, w
 
 ### 4. Questions for the Operator
 
-Post every question for the operator as a `[question]` task under your project, in the operator's task manager if they use one, otherwise a task card (`bin/harold task create "[question] <the question in one plain sentence>" --project <Project>`; `formats/task.md`, "Where tasks live"), and read your open `[question]` tasks when you start work after a gap of an hour or more since your last message, and before you ask them anything new; skip the read while they are talking to you directly. Act on answers, then close the task. Where your tool cannot message other sessions, also read your inbox note at the same moments (`roles/chief-of-staff.md` → Fallback: an Inbox Note per PM).
+Post every question for the operator as a `[question]` task under your project, in the operator's task manager if they use one, otherwise a task card (`bin/harold task create "[question] <the question in one plain sentence>" --project <Project>`; `formats/task.md`, "Where tasks live"), and read your open `[question]` tasks when you start work after a gap of an hour or more since your last message, and before you ask them anything new; skip the read while they are talking to you directly. Act on answers, then close the task.
 
 ### 5. Direct Talk and the Chief of Staff
 
