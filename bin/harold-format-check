@@ -7,7 +7,7 @@ and playbooks (playbooks/<name>/SKILL.md) against formats/role.md and formats/pl
   bin/harold-format-check [--base <git-rev>] [--bases <json: file to git-rev>] <file>...
   bin/harold-format-check "people/Jane Doe.md<-research/jane-doe-dossier.md"   (a merged record)
 
-For each file, compares the working-tree version with the version at --base (default: the repository's first commit) plus any archive file for the record (archive/*/<slug>*.md).
+For each file, compares the working-tree version with the version at --base (default: the repository's first commit) plus any archive file for the record (archive/*/<Name>*.md: the record's name as written, or its older hyphenated form).
 
 FAIL (must be fixed before committing):
   - a wiki-link, task or decision reference (H-12, D-16, Q2) or URL in the original that is
@@ -112,6 +112,10 @@ def fm_value(v):
     """A frontmatter value as written. A quoted value is taken whole; otherwise " # ..." after a space is a comment, and a
     value that starts with # is blank (a format's hint, never a value)."""
     v = v.strip()
+    dq = re.match(r'^"((?:[^"\\]|\\.)*)"(?:\s+#.*)?$', v)
+    if dq: return re.sub(r'\\(.)', r'\1', dq.group(1))          # YAML double quotes: \" and \\
+    sq = re.match(r"^'((?:[^']|'')*)'(?:\s+#.*)?$", v)
+    if sq: return sq.group(1).replace("''", "'")                 # YAML single quotes: ''
     q = re.match(r'^(["\'])(.*?)\1(?:\s+#.*)?$', v)
     if q: return q.group(2)
     if v.startswith('#'): return ''
@@ -244,7 +248,7 @@ def appended_status(old, new):
 
 def archive_pool(rel):
     """Where a line cut from a project page may live word for word: every text file under the project's own archive/
-    and documents/ folders, and, for repositories that kept them there before, archive/projects/<slug>*.md (any month).
+    and documents/ folders, and, for repositories that kept them there before, archive/projects/<Name>*.md (any month).
     Whitespace is normalised."""
     stem = os.path.splitext(os.path.basename(rel))[0].lower()
     keys = {stem, stem.replace(' ', '-'), re.sub(r'[^a-z0-9]+', '-', stem).strip('-')}

@@ -702,5 +702,19 @@ class OrganisationPulseTest(unittest.TestCase):
         self.assertEqual((r['Umbrella']['status'], r['Umbrella']['active_projects'], r['Umbrella']['quiet_projects']), ('quiet', 0, 0))
 
 
+class HeartbeatZoneTest(unittest.TestCase):
+    def test_old_heartbeat_file_times_follow_harold_tz(self):
+        old = os.environ.get('HAROLD_TZ')
+        try:
+            os.environ['HAROLD_TZ'] = 'America/New_York'
+            self.assertEqual(hi.hb_utc_key({'date': '2026-12-12', 'time': '09:30'}), '2026-12-12T14:30')
+            os.environ['HAROLD_TZ'] = 'Africa/Nairobi'
+            self.assertEqual(hi.hb_utc_key({'date': '2026-12-12', 'time': '09:30'}), '2026-12-12T06:30')
+            self.assertEqual(hi.hb_utc_key({'date': '2026-12-12', 'time': '09:30', 'zone': 'UTC'}), '2026-12-12T09:30')  # page times are UTC already
+        finally:
+            if old is None: os.environ.pop('HAROLD_TZ', None)
+            else: os.environ['HAROLD_TZ'] = old
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -144,3 +144,14 @@ test('close without a hook prints the problem and warns and exits 0', () => {
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out + r.err, /action items without a task in meetings\/[\d-]+-plain\.md/);
 });
+
+test('with HAROLD_TASKS naming the operator\'s task manager, the message says to create each task there, not as a card', () => {
+  const w = workspace();
+  const env = { HAROLD_TASKS: 'Todoist' };
+  run(w, ['boot'], undefined, env);
+  fs.writeFileSync(path.join(w.ws, `meetings/${w.today}-plain.md`), meeting('- Send the case studies'));
+  daily(w);
+  const r = run(w, ['close'], undefined, env);
+  assert.match(r.out + r.err, /action items without a task in meetings\/[\d-]+-plain\.md: every commitment in a meeting note becomes a task automatically\. Create each one in Todoist, the operator's task manager, through your harness's connector, and write its key or link on the item/);
+  assert.doesNotMatch(r.out + r.err, /task create/);
+});

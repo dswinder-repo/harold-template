@@ -174,6 +174,7 @@ test('A second close for the same session while one is running steps aside', () 
   dirty(w);
   const lock = path.join(w.ws, 'office/logs/.sessions/lock-1.closing');
   fs.mkdirSync(lock, { recursive: true });
+  fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, ...here() }));   // a live close owns it
   assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], claude('Stop', 'lock-1'))), {}, 'Claude/Codex: {}');
   assert.deepStrictEqual(json(run(w, ['close', '--via=grok-desktop'], cursor('stop', 'lock-1'))), {}, 'Grok Build desktop app: {}');
   fs.rmSync(lock, { recursive: true });
@@ -219,12 +220,41 @@ test('a close lock taken on another host, or before a restart, is taken over eve
   }
 });
 
-test('a close lock with no owner (the older format) still blocks while young and expires on age', () => {
+const saved = w => spawnSync('git', ['-C', w.ws, 'status', '--porcelain', '--', 'office/facts.md', 'daily'], { encoding: 'utf8' }).stdout.trim() === '';   // the session's changes are committed
+
+test('a close lock with no owner (cut off, or from an older version) is taken over at once, young or old', () => {
   const young = staleLockCase(workspace(), 'lock-young', null);
-  assert.match(young.r.out, /another close for this session is running right now/);
+  assert.match(young.r.out, /took over a stale close lock: it names no owner/);
+  assert.match(young.r.out, /harold close OK/);
   const old = staleLockCase(workspace(), 'lock-old', null, 6 * 60000);
   assert.match(old.r.out, /took over a stale close lock: it is 6 min old/);
   assert.match(old.r.out, /harold close OK/);
+});
+
+test('a final close never exits without saving unless a live close holds the lock', () => {
+  // An ownerless lock: the final close takes it over at once (it used to wait two minutes and save nothing).
+  const w = workspace();
+  run(w, ['boot'], '', { HAROLD_SESSION_ID: 'fin-1' });
+  dirty(w); daily(w);
+  fs.mkdirSync(path.join(w.ws, 'office/logs/.sessions/fin-1.closing'), { recursive: true });
+  const t0 = Date.now(), r = run(w, ['close', '--final'], '', { HAROLD_SESSION_ID: 'fin-1' });
+  assert.match(r.out, /took over a stale close lock: it names no owner/);
+  assert.match(r.out, /harold close \(final\) OK/);
+  assert.ok(Date.now() - t0 < 60000, 'no two-minute wait');
+  assert.ok(saved(w), 'the work is committed');
+  // A live owner that ends while the final close waits: the final close takes the lock and saves.
+  const w2 = workspace();
+  run(w2, ['boot'], '', { HAROLD_SESSION_ID: 'fin-2' });
+  dirty(w2); daily(w2);
+  const holder = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 3000)']);
+  const lock = path.join(w2.ws, 'office/logs/.sessions/fin-2.closing');
+  fs.mkdirSync(lock, { recursive: true });
+  fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: holder.pid, ...here() }));
+  const r2 = spawnSync(process.execPath, [path.join(w2.ws, 'bin/harold'), 'close', '--final'], { cwd: w2.ws, encoding: 'utf8', timeout: 150000, input: '',
+    env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !STRIP.includes(k))), HOME: w2.home, HAROLD_ENV_FILE: path.join(w2.home, 'none'), HAROLD_SESSION_ID: 'fin-2' } });
+  holder.kill();
+  assert.match(r2.stdout, /harold close \(final\) OK/, r2.stdout + r2.stderr);
+  assert.ok(saved(w2), 'the work is committed');
 });
 
 test('Close never loops: every attempt warns and returns, however many times the filing is left undone', () => {

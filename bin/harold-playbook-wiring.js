@@ -107,6 +107,11 @@ if (require.main === module) {
   const layout = require('./harold-layout.js');
   const home = layout.load(root).playbooks;
   const cmd = process.argv[2] || 'check';
+  if (cmd !== 'check' && cmd !== 'sync') {
+    const help = cmd === '--help' || cmd === '-h' || cmd === 'help';
+    (help ? console.log : console.error)('usage: bin/harold-playbook-wiring.js [check | sync]\n  check  list any playbook a harness cannot reach (the default; exit 1 if any)\n  sync   write or refresh every harness\'s stub or link for every playbook, then check');
+    process.exit(help ? 0 : 2);
+  }
   if (cmd === 'sync') { sync(root, home); console.log('playbook wiring synced'); }
   const probs = check(root, home);
   if (probs.length) { console.log(probs.join('\n')); process.exit(1); }

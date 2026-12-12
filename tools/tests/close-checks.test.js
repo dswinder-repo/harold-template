@@ -179,6 +179,22 @@ test('"Waiting on the operator": every item must name an open task (H-123); a mi
   assert.doesNotMatch(ok.out, /Waiting on the operator/);
 });
 
+test('"Waiting on the operator" with HAROLD_TASKS naming the operator\'s task manager: a key or link names the task there, and the message says so', () => {
+  const w = workspace();
+  const env = { HAROLD_TASKS: 'Asana' };
+  put(w, 'projects/Atlas/Atlas.md', page(w.today, 'his decision on the printing vendor (asked 9 Dec); the budget (https://app.asana.com/0/1/2)'));
+  dailyToday(w);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 2, r.out);
+  assert.match(r.out, /"Waiting on the operator" without a task in Asana: projects\/Atlas\/Atlas\.md: "his decision on the printing vendor \(asked 9 Dec\)" names no task in Asana \(each item must name its task in Asana, the operator's task manager, by its key or link/);
+  assert.doesNotMatch(r.out, /the budget/, 'a link names its task');
+  assert.doesNotMatch(r.out, /task create/);
+  put(w, 'projects/Atlas/Atlas.md', page(w.today, 'his decision on the printing vendor (PRJ-42, asked 9 Dec)'));
+  const ok = run(w, ['close'], env);
+  assert.strictEqual(ok.code, 0, ok.out);
+  assert.doesNotMatch(ok.out, /Waiting on the operator/);
+});
+
 test('"Waiting on the operator" with close_checks.waiting_task "warn": listed, never blocking', () => {
   const w = workspace();
   setChecks(w, { waiting_task: 'warn' });
@@ -419,14 +435,14 @@ test('follow-through: an item filed outside the session (by another clone, never
   const other = path.join(w.dir, 'other');
   spawnSync('git', ['clone', '-q', w.bare, other]);
   const og = (...a) => spawnSync('git', a, { cwd: other, encoding: 'utf8' });
-  og('config', 'user.email', 'o@example.com'); og('config', 'user.name', 'Instinct');
+  og('config', 'user.email', 'o@example.com'); og('config', 'user.name', 'Assistant App');
   fs.mkdirSync(path.join(other, 'meetings'), { recursive: true });
-  fs.writeFileSync(path.join(other, 'meetings/2026-12-04-instinct-call.md'), MEETING.replace('2026-12-05', '2026-12-04'));
+  fs.writeFileSync(path.join(other, 'meetings/2026-12-04 Assistant Call.md'), MEETING.replace('2026-12-05', '2026-12-04'));
   fs.writeFileSync(path.join(other, 'people/Pat Example.md'), '---\ntags: [person]\ntype: contact\nlast_updated: 2026-12-04\n---\n# Pat Example\n');
   og('add', '-A'); og('commit', '-qm', 'filed by an assistant app'); og('push', '-q', 'origin', 'main');
   dailyToday(w);
   const out = run(w, ['close']).out;
-  assert.match(out, /Follow-through: meetings\/2026-12-04-instinct-call\.md was filed on 2026-12-04 with no meeting-debrief record/);
+  assert.match(out, /Follow-through: meetings\/2026-12-04 Assistant Call\.md was filed on 2026-12-04 with no meeting-debrief record/);
   assert.match(out, /Follow-through: people\/Pat Example\.md was filed on .* with no contacts record/);
 });
 
