@@ -60,8 +60,8 @@ Sections, in this order, and nothing else:
 - Links line(s): project home, repo, map entry. Replaced when a link changes.
 - Goal: one line. Replaced.
 - Frontmatter `manager:` names the project's manager session, set when it is launched and cleared when it is archived. The live session list is the source of truth for who is running; there is no roster.
-- Current Status: exactly the seven bullets, about 700 characters in all (the check warns over 900 characters, or on
-  more or fewer bullets). "Paused work" says what the last manager left
+- Current Status: exactly the seven bullets, about 700 characters in all (the check warns over 900 characters, and blocks when
+  there are more or fewer than seven bullets). "Paused work" says what the last manager left
   mid-way and where to pick it up, so a new manager starts from it. REPLACED WHOLE by every heartbeat, with a fresh
   "_Updated" stamp; never a second status block, never dated sub-sections, never a bullet of dated progress ("Merged
   9 Dec ...", "Decided ...": that goes to the day's History line). Close-out sends back a session whose change appends. "Waiting on the operator" carries every open question for them, each

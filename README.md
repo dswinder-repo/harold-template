@@ -6,7 +6,7 @@ The pieces fit together like this:
 
 - **Records.** Plain Markdown in your own private repository: `people/`, `companies/`, `tasks/`, `meetings/`, `research/` and `daily/` are shared by everything, and `projects/` holds one folder per project (its page, `documents/`, `assets/` and `archive/`). `office/` holds your settings and the project map. Everything Harold knows is in these files.
 - **Roles.** `roles/` says what each standing session is and does. The **Chief of Staff** is your single point of contact: it keeps the whole picture, starts a **project manager** for each project, and checks their work. Each manager keeps its project's page and tasks current and hands any job of more than a couple of steps to a **worker**, which does one piece of work from a self-contained brief and reports back.
-- **Playbooks.** `playbooks/<name>/SKILL.md` says how each kind of recurring work is done (a meeting debrief, a new contact, the morning brief). They are examples to start from: edit them, delete them, add your own (Updating, below, says what an update does with your changes). Every harness's skills folder points at them.
+- **Playbooks.** `playbooks/<name>/SKILL.md` says how each kind of recurring work is done (a meeting debrief, a new contact, the morning brief). They are examples to start from: edit them, delete them, add your own (Updating, below, says what an update does with your changes). Every harness's skills folder points at them (OpenClaw reads the playbooks folder directly).
 - **Formats.** `formats/` gives each kind of record, role and playbook its shape, so any agent can read any record at a glance.
 - **The constitution.** `AGENTS.md` is what every agent reads at the start of every session, whichever harness and model you use. It says how to work within Harold, and it changes only when you decide.
 
@@ -55,7 +55,7 @@ Harold needs a harness (the AI agent program you work in) that can read `AGENTS.
 | Hermes Agent | `tools/harnesses/hermes-config.yaml` | merge into `~/.hermes/config.yaml`, approve hooks |
 | OpenClaw | `tools/harnesses/openclaw/` | install the plugin, allow conversation hooks |
 
-Each harness finds the playbooks through its own skills folder (links in `.claude/skills` and `.agents/skills`, and short stubs that point at the playbook in the others), kept in step by `bin/harold-playbook-wiring.js sync`.
+Each harness finds the playbooks through its own skills folder (links in `.claude/skills` and `.agents/skills`, short stubs that point at the playbook in the others, and OpenClaw reading `playbooks/` directly through `skills.load.extraDirs`), kept in step by `bin/harold-playbook-wiring.js sync`.
 
 Where a harness can't run a hook, or doesn't pass a hook's output to the AI, the AI runs `bin/harold boot` itself, as `AGENTS.md` tells it to. That is the case at the start of a session in Kimi Code and Grok Build, and the fallback everywhere else. What each harness runs at the start of a session, after compaction, at the end of every turn and at the end of a session is in `office/harness-wiring.md`, from each harness's own documentation rather than from live testing.
 

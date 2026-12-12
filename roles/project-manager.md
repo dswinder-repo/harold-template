@@ -32,7 +32,7 @@ Read, in this order, before acting:
 2. This role.
 3. The project page: `bin/harold where <project>` gives its folder, and the map entry's `card:` is the page (`<project folder>/<Folder Name>.md`). Then the documents its Details links to, and any paused-work notes on it.
 4. The project's open `[question]` tasks (`bin/harold task list --project <Project>`): act on answered ones and close them.
-- **If data is missing:** a project with no page or map entry gets them first (`playbooks/project-intake/SKILL.md`); an unreadable page is named in your next message to the CoS, and you carry on with the rest.
+- **If data is missing:** a project with no page or map entry goes back to the CoS to be filed (`playbooks/project-intake/SKILL.md`) before work continues; an unreadable page is named in your next message to the CoS, and you carry on with the rest.
 
 ### 2. Track the Operator's Direction on the Project Page
 
@@ -47,7 +47,7 @@ A project's page and its tasks are where the operator sees where things stand, w
 
 ### 4. Questions for the Operator
 
-Post every question for the operator as a `[question]` task under your project, in the operator's task manager if they use one, otherwise a task card (`bin/harold task create "[question] <the question in one plain sentence>" --project <Project>`; `formats/task.md`, "Where tasks live"), and read your open `[question]` tasks when you start work after a gap of an hour or more since your last message, and before you ask them anything new; skip the read while they are talking to you directly. Act on answers, then close the task.
+Post every question for the operator as a `[question]` task under your project, in the operator's task manager if they use one, otherwise a task card (`bin/harold task create "[question] <the question in one plain sentence>" --project <Project> --desc "<the body in the form in formats/task.md>"`; `formats/task.md`, "Where tasks live"), and read your open `[question]` tasks when you start work after a gap of an hour or more since your last message, and before you ask them anything new; skip the read while they are talking to you directly. Act on answers, then close the task.
 
 ### 5. Direct Talk and the Chief of Staff
 

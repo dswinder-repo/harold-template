@@ -27,7 +27,7 @@ Nothing reaches `main` except through a reviewed pull request. Changes to the do
 
 ## Maintaining the Starter
 
-The starter holds Harold's machinery and empty records, never anyone's content. Machinery flows one way, from a working Harold into the starter, and a user's own records never flow back. When you update the starter: copy only machinery (`bin/`, `tools/`, `roles/`, `playbooks/`, `formats/` and the harness wiring) and `AGENTS.md`, which is each operator's own once copied: `bin/harold update` never overwrites it and writes the starter's version beside it as `AGENTS.md.upstream` to merge by hand, write rules for "the operator" rather than a named person, keep every model and tool choice a setting rather than a rule, add the new machinery paths to `tools/update-manifest.txt`, and run the whole test suite and `bin/harold check` from a fresh clone before merging.
+The starter holds Harold's machinery and empty records, never anyone's content. Machinery flows one way, from a working Harold into the starter, and a user's own records never flow back. When you update the starter: copy only machinery (`bin/`, `tools/`, `roles/`, `playbooks/`, `formats/` and the harness wiring) and `AGENTS.md`, which is each operator's own once copied: `bin/harold update` never overwrites it and writes the starter's version beside it as `AGENTS.md.upstream` to merge by hand, write rules for "the operator" rather than a named person, keep every model and harness choice a setting rather than a rule, add the new machinery paths to `tools/update-manifest.txt`, and run the whole test suite and `bin/harold check` from a fresh clone before merging.
 
 ## Writing Style
 

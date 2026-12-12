@@ -52,3 +52,4 @@ seed tools/jobs/sync-map.md
 seed office/settings
 seed office/fixes.md
 seed office/projects.md
+seed office/briefs/README.md

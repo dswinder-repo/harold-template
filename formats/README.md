@@ -14,7 +14,7 @@ Every record in Harold follows the format for its type, and every role and playb
 | Role (a standing identity's job description and rules) | `roles/<name>.md` | `role.md` |
 | Playbook (how a kind of recurring work is done, whatever the role) | `playbooks/<name>/SKILL.md` | `playbook.md` |
 
-Every file is named as written, the way a person would write its title (capitals, spaces and punctuation kept), with its date first where it has one: `meetings/2026-12-04 Northwind Pricing Call.md`, `research/Retention Benchmarks.md`, `daily/2026-12-04 Chief of Staff.md`. Never a lowercase-hyphen slug; files still under an old slug name are read the same.
+Every file is named as written, the way a person would write its title (capitals, spaces and punctuation kept), with its date first where it has one: `meetings/2026-12-04 Northwind Pricing Call.md`, `research/Retention Benchmarks.md`, `daily/2026-12-04 Harold - Chief of Staff.md`. Never a lowercase-hyphen slug; files still under an old slug name are read the same.
 
 ## Rules for Every Record
 

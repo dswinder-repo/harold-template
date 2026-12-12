@@ -84,7 +84,7 @@ company's cards get one Timeline line each linking here.
 
 Example:
 
-# Jane Doe (Acme Ventures): first call
+# Jane Doe First Call
 
 ## Summary
 Intro call arranged by Sam Lee to test Acme's interest in the Northwind seed round. Jane liked the market thesis
