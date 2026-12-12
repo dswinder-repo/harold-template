@@ -1,8 +1,8 @@
 // Harold for OpenClaw: a native plugin (OpenClaw does not run Claude-style hook files; see docs/plugins/bundles.md).
 // Typed hooks (docs/plugins/hooks.md, docs/plugins/hooks/reference.md, src/plugins/hook-types.ts):
 //   before_prompt_build    first turn of a session: `bin/harold boot`, its output as prependContext
-//   before_agent_finalize  `bin/harold close`; filing incomplete → {action: "revise"} with the reason (one more pass,
-//                          at most three per run)
+//   before_agent_finalize  `bin/harold close`: saves, pushes and warns; a close_checks block → {action: "revise"} with
+//                          the reason (one more pass, at most three per run)
 //   after_compaction       forgets the boot, so the next before_prompt_build boots again
 //   agent_end              `bin/harold close` again, for runtimes without a finalize step (it is a no-op right after a clean one)
 //   session_end            `bin/harold close --final`, detached (shutdown gives session_end two seconds in all)
@@ -66,7 +66,7 @@ export default {
     api.on("before_agent_finalize", async (event, ctx) => {
       const reply = await close(event.sessionId || (ctx && ctx.sessionId), ctx, { stop_hook_active: !!event.stopHookActive });
       if (reply.decision === "block" && reply.reason) {
-        return { action: "revise", reason: reply.reason, retry: { instruction: "File what Harold close lists, then finish.", idempotencyKey: "harold-close", maxAttempts: 3 } };
+        return { action: "revise", reason: reply.reason, retry: { instruction: "Fix what Harold close lists, then finish.", idempotencyKey: "harold-close", maxAttempts: 3 } };
       }
       return undefined;
     }, { timeoutMs: 240000 });

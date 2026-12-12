@@ -102,9 +102,16 @@ test('file crm upsert_contact creates a card, then edits only the lines that cha
   assert.match(t, /^warmth: Hot$/m); assert.match(t, /^next_followup: 2026-12-15$/m); assert.match(t, /^labels: \[board, ecosystem\]$/m); assert.match(t, /^role: Partner$/m);
   assert.strictEqual(up('Ana Ruiz', { warmth: 'Toasty' }).code, 2);
   assert.strictEqual(up('Ana Ruiz', { next_followup: 'soon' }).code, 2);
-  assert.match(up('Zeta Holdings', { warmth: 'Warm' }, { kind: 'company' }).out, /created company card companies\/Zeta Holdings\.md/);
+  // A company card is built from formats/company.md: its fields, its statuses, its sections in order; no person fields.
+  assert.strictEqual(up('Zeta Holdings', { warmth: 'Warm' }, { kind: 'company' }).code, 2, 'warmth is a person field');
+  assert.strictEqual(up('Zeta Holdings', { status: 'pending' }, { kind: 'company' }).code, 2, 'pending is a person status');
+  assert.match(up('Zeta Holdings', { status: 'watching', location: 'Lyon' }, { kind: 'company' }).out, /created company card companies\/Zeta Holdings\.md/);
   assert.match(log(w, 'Zeta Holdings', { subject: 'Intro call', type: 'call' }, { kind: 'company' }).out, /logged on Zeta Holdings/);
-  assert.match(read(w, 'companies/Zeta Holdings.md'), new RegExp(`^last_contact: ${w.today}$`, 'm'));
+  const z = read(w, 'companies/Zeta Holdings.md');
+  assert.match(z, /^status: watching$/m); assert.doesNotMatch(z, /^(warmth|priority|last_contact|next_followup|stage):/m);
+  assert.deepStrictEqual(z.match(/^## .+$/gm), ['## Facts', '## Where Things Stand', '## People', '## Timeline', '## Related']);
+  assert.match(z, /## Timeline\n\n- \*\*\d{4}-\d{2}-\d{2}\*\* — Intro call \(call\)/);
+  assert.match(up('Zeta Holdings', { status: 'dormant' }).out, /updated Zeta Holdings: status/);
   // a task for a contact is a task card linking the person
   const ct = run(w, ['file', 'crm', JSON.stringify({ contact: 'Ana Ruiz', action: 'crm_task', payload: { title: 'Send Ana the deck', due_date: '2026-12-01' } })]);
   assert.match(ct.out, /created H-\d+ "Send Ana the deck"/, ct.out + ct.err);
@@ -128,10 +135,10 @@ test('close warns about a contact touched in today\'s daily note whose card does
   const msg = scenario('## Contacts touched\n\n- Sam Lee: release plan call\n- Ghost Person\n');
   assert.match(msg, /contact touched but not filed: Sam Lee/, 'a team contact is filed like anyone else');
   assert.match(msg, /contact touched but no card: Ghost Person/);
-  assert.doesNotMatch(scenario('## Contacts touched\n\n- Sam Lee: release plan call\n', w => log(w, 'Sam Lee', { subject: 'Release plan call', type: 'call' })), /Sam Lee/);
+  assert.doesNotMatch(scenario('## Contacts touched\n\n- Sam Lee: release plan call\n', w => log(w, 'Sam Lee', { subject: 'Release plan call', type: 'call' })), /contact touched[^\n]*Sam Lee/);
   // inline form; a Timeline line dated today counts even when last_contact is older
   const keepTimeline = w => { log(w, 'Sam Lee', { subject: 'Call' }); fs.writeFileSync(path.join(w.ws, 'people/Sam Lee.md'), read(w, 'people/Sam Lee.md').replace(/^last_contact: .*$/m, 'last_contact: 2026-01-01')); };
-  assert.doesNotMatch(scenario('- Contacts touched: Sam Lee (card only).\n', keepTimeline), /Sam Lee/);
+  assert.doesNotMatch(scenario('- Contacts touched: Sam Lee (card only).\n', keepTimeline), /contact touched[^\n]*Sam Lee/);
   assert.match(scenario('- Contacts touched: Sam Lee (card only).\n'), /contact touched but not filed: Sam Lee/);
   assert.doesNotMatch(scenario('- Contacts touched: none.\n'), /contact touched/);
 });
@@ -164,4 +171,14 @@ test('cold lists active or pending people past their warmth limit; boot prints t
   assert.match(boot.out, /## Gone cold — 3 /);
   const tuned = JSON.parse(run(w, ['cold', '--json'], undefined, { HAROLD_COLD_DAYS_HOT: '20', HAROLD_COLD_DAYS: '100' }).out);
   assert.deepStrictEqual(tuned.people.map(p => p.name).sort(), ['Lukewarm Late', 'Warm Late']);
+});
+
+test('file daily: a new note gets the daily format\'s skeleton, and each line lands at the end of What Was Done', () => {
+  const w = workspace();
+  const rel = run(w, ['file', 'daily', 'probe', '- first thing']).out.trim();
+  run(w, ['file', 'daily', 'probe', '- second thing']);
+  const t = read(w, rel);
+  assert.match(t, /^---\ntags: \[daily\]\ndate: \d{4}-\d{2}-\d{2}\nsession: probe\nproject:\n---\n/);
+  assert.deepStrictEqual(t.match(/^## .+$/gm), ['## What Was Done', '## Contacts Touched', '## Files Changed', '## Next']);
+  assert.match(t, /## What Was Done\n\n- first thing\n- second thing\n\n## Contacts Touched/);
 });

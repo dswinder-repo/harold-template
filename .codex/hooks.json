@@ -1,5 +1,5 @@
 {
-  "description": "Harold: boot at session start, hold tools until an oversized boot has been read, enforce filing at the end of every turn, close at session end. Codex runs these only after you trust them: type /hooks, review, trust (again after any edit to this file). bin/harold resolves the repository from its own location; the git root keeps the path right when Codex starts in a subfolder.",
+  "description": "Harold: boot at session start, hold tools until an oversized boot has been read, check filing at the end of every turn (a warning list; only a close_checks finding set to block sends the turn back, after the work is saved), close at session end. Codex runs these only after you trust them: type /hooks, review, trust (again after any edit to this file). bin/harold resolves the workspace from its own location; the git root keeps the path right when Codex starts in a subfolder.",
   "hooks": {
     "SessionStart": [
       {

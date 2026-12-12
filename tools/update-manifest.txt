@@ -1,8 +1,8 @@
 # Harold-owned machinery: the files `bin/harold update` keeps in step with the public starter.
 #
-# Everything else in the repository is the operator's and is never touched: people/, companies/, projects/, tasks/,
-# daily/, research/, archive/, meetings/, office/ (settings, project map, briefs, fixes) and AGENTS.md. When the starter's AGENTS.md
-# changes, update writes AGENTS.md.upstream beside yours to merge by hand.
+# Everything else is the operator's and never touched: people/, companies/, projects/, tasks/, daily/, research/,
+# archive/, meetings/, office/ (settings, project map, briefs, fixes) and AGENTS.md. When the starter's AGENTS.md
+# changes, update writes AGENTS.md.upstream beside it to merge by hand.
 #
 # A machinery file edited in the repository is never overwritten: the starter's copy is written next to it as
 # <file>.upstream and listed, for a session to merge. To keep a path out of updates in one repository, list it in

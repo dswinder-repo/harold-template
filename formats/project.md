@@ -1,6 +1,6 @@
 ---
 tags: [project]
-status:               # blank, or archived when the project ends (whether it is active is worked out by bin/harold pulse; `autonomous` is set only on the map entry in office/projects.md)
+status:               # blank, archived or autonomous. Pulse reads archived and autonomous here (as in the project map) and never judges those projects; active or quiet is worked out from the manager and recent activity, never set by hand; a project on hold says so in Current Status
 type:                 # organisation | venture | workstream | personal | tool
 parent:               # slug of the parent project or organization, if any
 folder: {{path/relative/to/repository}}

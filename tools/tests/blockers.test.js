@@ -5,7 +5,7 @@
  *
  *   - a blocker is a task titled "Blocker: waiting on <who/what> for <task>"; there is no blocker command or card
  *   - blocked_by on a task names any H-ref task; a closed or missing one is warned
- *   - alerts list Blocker tasks open over 7 days and events under 10 days out whose prep is not complete
+ *   - alerts list Blocker tasks open over 7 days (events are not alerts: the calendar is the only list of them)
  *   - bin/harold boot --project <name> prints that project only; plain boot stays the full view
  *   - HAROLD_BRIEF_TIME, HAROLD_CHECKS, the roster, the schedule file and the trigger log are gone
  *
@@ -151,12 +151,12 @@ test('blocked_by takes any H-ref; a missing or closed blocking task is warned; c
   assert.match(run(w, ['check']).out, /H-9 says blocked_by H-77, which is not a task card/);
 });
 
-test('an event under 10 days out with prep not complete is an alert', () => {
+test('events are never alerts: the calendar is the only list of them (an old events file is not read)', () => {
   const w = workspace({
     'office/events.md': '# Events\n\n## Upcoming Events\n\n| Event | Dates | Where | Who | Prep | Notes | Link |\n|---|---|---|---|---|---|---|\n| Big Expo | 2026-11-24 | NYC | me | not started | x | y |\n| Far Expo | 2026-12-30 | NYC | me | not started | x | y |\n| Done Expo | 2026-11-20 | NYC | me | complete | x | y |\n',
   });
   const al = JSON.parse(run(w, ['alerts', '--json'], { HAROLD_PATH_EVENTS: 'office/events.md' }).out);
-  assert.deepStrictEqual(al.alerts.filter(a => a.kind === 'event').map(a => [a.title, a.days_out]), [['Big Expo', 6]]);
+  assert.deepStrictEqual(al.alerts.filter(a => a.kind === 'event'), []);
 });
 
 test('boot --project prints that project only: Current Status, its tasks, open questions, cold contacts; plain boot stays full', () => {
@@ -215,7 +215,7 @@ test('retired settings: no brief time, no site check, no roster, schedule file, 
   for (const f of ['office/team.md', 'office/schedule.md', 'bin/harold-site-qa', 'blockers']) assert.ok(!fs.existsSync(path.join(REPO, f)), `${f} is retired`);
   const w = workspace();
   const st = run(w, ['brief', 'status']);
-  assert.match(st.out, /The morning brief runs on its schedule/);
+  assert.match(st.out, /the brief is on demand here/);
   assert.doesNotMatch(st.out, /HAROLD_BRIEF_TIME|due at \d\d:\d\d/);
   const boot = run(w, ['boot'], { HAROLD_SESSION_ID: 'ret-1' });
   assert.doesNotMatch(boot.out, /No daily note in \d+ days|## Scheduled work|roster/i);

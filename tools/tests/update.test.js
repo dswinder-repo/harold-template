@@ -259,3 +259,10 @@ test('the manifest never claims the operator\'s content, and every path it names
   assert.strictEqual(rec.ref, 'main');
   assert.strictEqual(rec.commit, null, 'the starter ships with no recorded update');
 });
+
+test('update refuses where the update check is set to "0" (the workspace the starter is made from): changes never flow back', () => {
+  const s = setup();
+  const r = harold(s.ws, s.home, ['update', '--dry-run', '--from', s.bare], { HAROLD_UPDATE_CHECK: '0' });
+  assert.strictEqual(r.code, 2, r.out);
+  assert.match(r.err, /harold update: refused/);
+});

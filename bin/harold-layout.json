@@ -1,7 +1,7 @@
 {
   "_about": [
     "Where each of Harold's homes lives, relative to the repository root. This is the one table bin/harold, bin/harold-index, bin/harold-format-check and the tests read: no path is spelled anywhere else.",
-    "A repository moves a home by setting HAROLD_PATH_<KEY> (key in capitals) in office/settings, e.g. HAROLD_PATH_ALERTS=\"office/alerts.md\", then git mv-ing the file. The environment overrides the settings file.",
+    "A repository moves a home by setting HAROLD_PATH_<KEY> (key in capitals) in office/settings, e.g. HAROLD_PATH_PROJECTS_MAP=\"notes/projects.md\", then git mv-ing the file. The environment overrides the settings file.",
     "settings lists where the committed settings file may be; the first that exists is read (it cannot be moved by itself, since it holds the overrides).",
     "A few keys near the end name homes this layout does not use; bin/harold reads them only where a repository has them, so they name folders and files that do not exist here. roles (a standing session's job description) and playbooks (one folder per kind of work, each holding SKILL.md, written in the standard skill format) are the homes for procedures."
   ],
@@ -50,6 +50,5 @@
   "decisions": "vault/decisions",
   "priorities": "vault/priorities",
   "site_facts": "office/site-facts.md",
-  "connector_rules": "office/connector-rules.md",
   "learnings": "office/learnings.jsonl"
 }

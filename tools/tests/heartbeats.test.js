@@ -116,7 +116,7 @@ test('--dry-run reports and writes nothing', () => {
   assert.deepStrictEqual(lines(w.live), all);
 });
 
-test('close rolls the heartbeats and commits them, without asking for a daily note for it', () => {
+test('close no longer rolls heartbeat files (the heartbeat is the page\'s Current Status); a roll by hand still works', () => {
   const w = workspace();
   const all = Array.from({ length: 15 }, (_, i) => hb(day('2026-10-01', i), i));
   fs.writeFileSync(w.live, all.join('\n') + '\n');
@@ -126,9 +126,10 @@ test('close rolls the heartbeats and commits them, without asking for a daily no
   run(w, ['boot']);
   const r = run(w, ['close']);
   assert.doesNotMatch(r.out + r.err, /no daily note/, r.out + r.err);
-  assert.match(r.out + r.err, /heartbeats rolled: office\/logs\/heartbeats\/harold-this-system\.jsonl, 5 moved to 2026-10, 10 kept/);
+  assert.doesNotMatch(r.out + r.err, /heartbeats rolled/);
+  assert.deepStrictEqual(lines(w.live), all, 'close leaves the file alone');
+  assert.match(run(w, ['heartbeats', 'roll']).out, /moved 5/);
   assert.deepStrictEqual(lines(w.live), all.slice(5));
-  assert.strictEqual(w.g('status', '--porcelain', '--', path.dirname(w.live)).stdout.split('\n').filter(l => /heartbeats/.test(l)).length, 0, 'the roll was committed');
 });
 
 test('heartbeat files changed earlier in the session (a manual roll) do not count as knowledge needing a daily note', () => {

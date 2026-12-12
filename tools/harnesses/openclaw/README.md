@@ -5,11 +5,11 @@ OpenClaw does not run hook files in the Claude Code format (its bundle loader de
 | OpenClaw hook | Harold |
 |---|---|
 | `before_prompt_build`, first turn of a session | `bin/harold boot`; its output is added as `prependContext` |
-| `before_agent_finalize` | `bin/harold close`; while filing is incomplete it answers `revise` with the reason (at most three extra passes) |
+| `before_agent_finalize` | `bin/harold close`: saves and pushes the work and warns about filing; only a finding set to block in `close_checks` answers `revise` with the reason (at most three extra passes) |
 | `agent_end` | `bin/harold close` again, for runtimes without a finalize step (a no-op right after a clean close) |
 | `session_end` | `bin/harold close --final`, detached (shutdown gives `session_end` two seconds) |
 
-**Install** (on the Gateway host; OpenClaw itself needs the Node version its own documentation names; Harold needs Node 18 or newer):
+**Install** (on the Gateway host; OpenClaw itself needs the Node version its own documentation names, newer than the Node 18 Harold needs):
 
 ```bash
 openclaw plugins install --link /ABSOLUTE/PATH/TO/your-harold-repository/tools/harnesses/openclaw

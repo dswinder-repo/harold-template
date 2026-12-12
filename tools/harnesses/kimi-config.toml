@@ -3,7 +3,8 @@
 # a Harold repository (or HAROLD_ROOT names one), so they are safe in every other project.
 #   SessionStart  boot. Kimi never shows a hook's output to the model, so this registers the session and the agent runs
 #                 bin/harold boot itself (AGENTS.md says so; close warns until it has, and that run prints the context).
-#   Stop          close. Its warning list is printed on stderr; a close_checks block exits 2, which keeps Kimi going.
+#   Stop          close: saves and pushes, and prints the warning list on stderr. A finding set to block in close_checks
+#                 exits 2 with the reason on stderr, which sends Kimi back to fix it (at most three times in a row).
 #   SessionEnd    close --final, detached: Kimi waits 5 seconds at most.
 # Source: MoonshotAI/kimi-cli, docs/en/customization/hooks.md and src/kimi_cli/hooks/.
 

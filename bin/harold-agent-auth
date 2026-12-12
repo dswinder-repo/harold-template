@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /*
- * harold-agent-auth — credentials for the agent a scheduled cloud job runs (.github/actions/harold-agent).
+ * harold-agent-auth — credentials for the agent a scheduled cloud job runs (.github/actions/harold-agent). It serves
+ * the optional GitHub Actions workflows (morning-brief.yml, housekeeping.yml).
  *
  *   harold-agent-auth restore   write a subscription sign-in file for this run
  *   harold-agent-auth save      after the run: if the agent renewed the sign-in, encrypt the new copy for the cache

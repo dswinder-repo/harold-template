@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-harold-format-check — check records rewritten into the record formats (the templates home, formats/)
-against their originals, so no fact is lost; and check roles (roles/<name>.md)
+harold-format-check — check records (people, companies, meetings, research, project pages) rewritten into the record
+formats (the templates home, formats/) against their originals, so no fact is lost; and check roles (roles/<name>.md)
 and playbooks (playbooks/<name>/SKILL.md) against formats/role.md and formats/playbook.md.
 
   bin/harold-format-check [--base <git-rev>] [--bases <json: file to git-rev>] <file>...

@@ -75,7 +75,7 @@ test('pulse --json, and --all lists each quiet project and the archived and auto
   assert.match(j.boot, /^## Project pulse: 0 active \(0 with a manager\), 2 quiet;/);
   const ex = j.projects.find(p => p.name === 'Example Project');
   assert.deepStrictEqual([ex.status, ex.set_status, ex.quiet, ex.manager, ex.active_because, ex.days, ex.last.label, ex.last.date, ex.next_step_source],
-    ['quiet', 'active', true, null, null, 49, 'commit', '2026-09-01', 'office/projects.md']);
+    ['quiet', 'active', true, null, null, 49, 'commit', '2026-09-01', 'projects/example/Example Project.md (frontmatter)']);
   fs.appendFileSync(path.join(w.ws, 'office/projects.md'), '\n## Old Venture\n- folder: projects/old\n- status: archived\n\n## Watcher\n- folder: projects/watcher\n- status: autonomous (self-maintaining)\n');
   const all = run(w, ['pulse', '--all']);
   assert.match(all.out, /\nQuiet \(not nagged; work there makes them active again\):\n- Example Project — last activity 49 days ago \(commit 2026-09-01, "init"\)\n/);
@@ -130,14 +130,25 @@ test('boot prints the active names on one line and the counts, never the quiet p
   fs.rmSync(w.envFile);
 });
 
-test('when pulse fails, boot falls back to the hand-set status and says why', () => {
+test('when pulse fails, boot counts only pages that name a manager as active (never the map\'s hand-set status) and says why', () => {
   const hi = path.join(w.ws, 'bin/harold-index');
   fs.renameSync(hi, hi + '.real');
   fs.writeFileSync(hi, "import os, runpy, sys\nif sys.argv[1:2] == ['pulse']: sys.stderr.write('pulse broke here\\n'); sys.exit(1)\nsys.argv[0] = os.path.abspath(__file__) + '.real'\nrunpy.run_path(sys.argv[0], run_name='__main__')\n");
   try {
     const b = run(w, ['boot', '--full'], { HAROLD_SESSION_ID: 'pulse-test-3' });
     assert.strictEqual(b.code, 0, b.err);
-    assert.match(b.out, /\n## Projects: 2 active[^\n]*\nderived status unavailable: pulse broke here \(showing the hand-set status: active instead\)\nActive: Example Project/);
+    assert.match(b.out, /\n## Projects: 0 active[^\n]*, 2 unknown[^\n]*\nderived status unavailable: pulse broke here \(active below means a page that names a manager; the rest are unknown until pulse runs\)\nActive: none\n/);
+    // A page that names a manager is active; the map's own status: line is never read for it.
+    const map = fs.readFileSync(path.join(w.ws, 'office/projects.md'), 'utf8');
+    const page = (map.match(/^- \*\*card:\*\* `?([^`\n]+Example[^`\n]*\.md)`?/mi) || map.match(/card:\s*`?([^`\n]*Example[^`\n]*\.md)/i) || [])[1];
+    assert.ok(page && fs.existsSync(path.join(w.ws, page)), `Example Project page not found (${page})`);
+    {
+      const f = path.join(w.ws, page);
+      const t = fs.readFileSync(f, 'utf8');
+      fs.writeFileSync(f, /^manager:.*$/m.test(t) ? t.replace(/^manager:.*$/m, 'manager: session_x') : t.replace(/^---\n/, '---\nmanager: session_x\n'));
+      const b2 = run(w, ['boot', '--full'], { HAROLD_SESSION_ID: 'pulse-test-3b' });
+      assert.match(b2.out, /\n## Projects: 1 active[^\n]*, 1 unknown[^\n]*\n[^\n]*\nActive: Example Project\n/);
+    }
     assert.match(b.out, /\n## Project pulse: unavailable \(pulse broke here\)\n/);
   } finally { fs.rmSync(hi); fs.renameSync(hi + '.real', hi); }
 });

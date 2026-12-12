@@ -54,7 +54,12 @@ test('the scheduler owns the time of day: any weekday time with no draft is due,
   const st = status(w, { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-10-05T09:15:00', HAROLD_BRIEF_TIME: '23:00' });
   assert.ok(isDue(st), 'HAROLD_BRIEF_TIME is no longer read');
   assert.doesNotMatch(st.out, /HAROLD_BRIEF_TIME|due at \d\d:\d\d/);
-  assert.match(st.out, /The morning brief runs on its schedule/);
+  assert.match(st.out, /the brief is on demand here \(no scheduled brief has written a draft in the last 14 days\)/);
+  // A workspace whose scheduled brief has written a draft lately is told to look for a missed one.
+  const briefs = path.join(w.ws, 'office/briefs'); fs.mkdirSync(briefs, { recursive: true });
+  fs.writeFileSync(path.join(briefs, '2026-10-01.md'), '# brief\n');
+  assert.match(status(w, { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-10-05T09:15:00' }).out, /The morning brief runs on its schedule/);
+  fs.rmSync(path.join(briefs, '2026-10-01.md'));
 });
 
 test('due: brief start writes the context and reports due=true', () => {

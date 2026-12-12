@@ -568,7 +568,7 @@ class PulseTest(unittest.TestCase):
         d = self.delta()
         self.assertEqual((d['status'], d['last']['via'], d['last']['date'], d['last']['label']), ('active', 'link', '2026-10-07', 'daily note'))
 
-    # ── forward-looking work: open tasks, calendar events and meeting notes dated ahead, within HAROLD_PULSE_DAYS ──
+    # ── forward-looking work: open tasks and meeting notes dated ahead, within HAROLD_PULSE_DAYS ──
     def snapshot(self, *rows):
         td = os.path.join(self.root, 'tasks')
         for f in (os.listdir(td) if os.path.isdir(td) else []): os.remove(os.path.join(td, f))
@@ -592,14 +592,9 @@ class PulseTest(unittest.TestCase):
         self.snapshot(('Plan the retro', 'Delta', '2026-11-06'), ('Elsewhere', 'Delta Force', '2026-10-09'))
         self.assertEqual((self.delta()['status'], self.delta()['last']), ('quiet', None))
 
-    def test_a_calendar_event_naming_the_project_makes_it_active(self):
-        cal = lambda day, ev: self.put('office/calendar-7d.md', f'# Calendar\n\n## Friday {day}\n| Time | Event | Calendar | Location / Link | Attendees |\n|---|---|---|---|---|\n| 10:00-11:00 | {ev} | Calendar |  |  |\n')
-        cal('2026-10-09', 'Delta kickoff')
-        d = self.delta()
-        self.assertEqual((d['status'], d['days'], d['last']['label'], d['last']['title']), ('active', -2, 'calendar event', 'Delta kickoff'))
-        cal('2026-10-09', 'Dentist')   # does not name it
-        self.assertEqual(self.delta()['status'], 'quiet')
-        cal('2026-10-09', 'Deltas and other things')   # whole words only
+    def test_the_calendar_is_not_read(self):
+        # The calendar is the only list of events: a snapshot file naming the project changes nothing.
+        self.put('office/calendar-7d.md', '# Calendar\n\n## Friday 2026-10-09\n| Time | Event | Calendar | Location / Link | Attendees |\n|---|---|---|---|---|\n| 10:00-11:00 | Delta kickoff | Calendar |  |  |\n')
         self.assertEqual(self.delta()['status'], 'quiet')
 
     def test_a_meeting_note_dated_ahead_makes_it_active_inside_the_window_only(self):
