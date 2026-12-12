@@ -5,9 +5,8 @@
  *   node --test tests/pulse.test.js
  *
  * End to end in a throwaway copy of this repository (its own git repo with a fixed commit date, no remote,
- * HOME pointed at an empty directory), with HAROLD_NOW pinning "today". The procedure itself, and its parity
- * with the connector's harold_pulse, is unit-tested in tests/test_harold_index.py (PulseTest), which
- * tests/index.test.js runs.
+ * HOME pointed at an empty directory), with HAROLD_NOW pinning "today". The procedure itself is unit-tested
+ * against tests/pulse-fixture.json in tests/test_harold_index.py (PulseTest), which tests/index.test.js runs.
  */
 'use strict';
 const test = require('node:test');

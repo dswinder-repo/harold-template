@@ -330,9 +330,7 @@ class IndexTest(unittest.TestCase):
 
 
 # ───────────────────────── project pulse ─────────────────────────
-# tools/tests/pulse-fixture.json holds the expected pulse output: its copy,
-# test/unit/pulse-fixture.json, must stay BYTE-IDENTICAL to this one, so the same files and commits give bin/harold
-# pulse and harold_pulse the same graph.json and the same text. Change both together.
+# tools/tests/pulse-fixture.json is a small example repository and the graph.json and pulse text it must produce.
 FIXTURE = os.path.join(HERE, 'pulse-fixture.json')
 
 
@@ -363,7 +361,7 @@ class PulseTest(unittest.TestCase):
 
     def put_task_cards(self, snapshot):
         # The shared fixture still describes tasks as a snapshot; bin/harold reads task cards (tasks/H-n.md), so the
-        # same open tasks are written as cards. The fixture file itself stays byte-identical to the connector's.
+        # same open tasks are written as cards.
         for m in re.finditer(r'^- \*\*(H-\d+)\*\* · (.+?) · (.+?) · due (\d{4}-\d\d-\d\d) · (\w+)( · in progress)?$', snapshot, re.M):
             ref, title, proj, due, _, prog = m.groups()
             self.put(f"{hi.home('tasks')}/{ref}.md", f'---\ntitle: "{title}"\nproject: {proj}\ndue: {due}\nstatus: {"in progress" if prog else "open"}\n---\n# {title}\n')
@@ -383,7 +381,7 @@ class PulseTest(unittest.TestCase):
         subprocess.run(['git', '-C', self.root, '-c', 'user.email=t@example.com', '-c', 'user.name=T', '-c', 'commit.gpgsign=false', *a],
                        check=True, env=env, capture_output=True)
 
-    def test_same_graph_json_and_text_as_the_connector(self):
+    def test_same_graph_json_and_text_as_the_fixture(self):
         hi.graph_json(quiet=True)
         with open(hi.GRAPH_JSON, encoding='utf-8') as fh: self.assertEqual(fh.read(), self.fx['graph_json'])
         self.assertEqual(hi.pulse_text(hi.pulse_data()), self.expected_text(self.fx['expected']['text']))

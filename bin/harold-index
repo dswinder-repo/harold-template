@@ -848,7 +848,7 @@ def repo_paths():
 def graph_rows():
     """What the graph file holds, from the current index: nodes [path, title, type, last_updated], edges
     [src, dst, kind], broken [src, target, kind] and mentions [src, project], sorted. bin/harold pulse reads the
-    same rows, so the repository and the connector (which reads graph.json) give the same answer for the same repo."""
+    same rows, so graph.json and pulse always agree."""
     refresh()
     con = sqlite3.connect(DB)
     try:
@@ -1088,7 +1088,7 @@ CS_UPD_RE = re.compile(r'_?(U)pdated\s+(\d{4}-\d{2}-\d{2})(.*)$')
 HB_LABEL_RE = re.compile(r'^\s*[-*]\s+(?:\*\*([^*:]+):?\*\*:?|([A-Z][A-Za-z ]{1,30}):)\s*(.*)$')
 
 def page_heartbeats(card):
-    """Heartbeat sections on a project's page (### Heartbeat <date> <time> UTC; hand-written ## ones too), same rules as the connector."""
+    """Heartbeat sections on a project's page (### Heartbeat <date> <time> UTC; hand-written ## ones too)."""
     path = os.path.join(ROOT, card) if card else ''
     if not path or not os.path.exists(path): return []
     lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
