@@ -2,6 +2,8 @@
 
 Used by the meeting-debrief playbook, step 8. Draft only; the operator sends it.
 
+These templates and their sections are examples; the operator replaces them with their own.
+
 ## Investor or Buyer
 
 ```

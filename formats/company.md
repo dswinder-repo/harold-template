@@ -32,6 +32,7 @@ last_updated: {{date}}
 - {{[[project or company]] — why}}
 
 <!-- FORMAT: company card. Copy only the skeleton above, never this block.
+These types are an example set; the operator replaces them with their own.
 
 Sections, in this order:
 - Opening paragraph (max about 80 words): what they do, why they matter. Rewritten when that changes.
