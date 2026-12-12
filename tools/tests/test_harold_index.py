@@ -169,6 +169,18 @@ class IndexTest(unittest.TestCase):
         self.assertIn(('meetings/2026-01-01-kickoff.md', 'people/Jane Doe.md', 'frontmatter:attendees'), e)
         self.assertIn(('meetings/2026-01-01-kickoff.md', 'people/Bob Smith.md', 'frontmatter:attendees'), e)
 
+    def test_frontmatter_comments_are_never_values(self):
+        fm, _ = hi.frontmatter("---\nmanager:   # session id of the project's manager, e.g. session_...; blank when none\n"
+                               "status: active  # a note\ntitle: Merge the starter (harold-template #40)\nquoted: \"a # b\"  # c\n"
+                               "tag: #hashtag\nprojects:\n  - Atlas   # main\n  - # a hint\n---\nbody\n")
+        self.assertEqual(fm['manager'], '', 'a copied comment is not a manager')
+        self.assertEqual(fm['status'], 'active')
+        self.assertEqual(fm['title'], 'Merge the starter (harold-template #40)', 'a # with no space after it is part of the value')
+        self.assertEqual(fm['quoted'], 'a # b')
+        self.assertEqual(fm['tag'], '', 'a value that starts with # is blank')
+        self.assertEqual(fm['projects'], '[Atlas]')
+        self.assertEqual(hi.fm_next_step("---\nnext_step: Send the deck  # by Friday\n---\n"), 'Send the deck')
+
     def test_inline_code_is_not_a_link(self):
         g = self.graph()
         self.assertNotIn('meetings/2026-01-01-kickoff.md', g.broken)

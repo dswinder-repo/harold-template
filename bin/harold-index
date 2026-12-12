@@ -132,18 +132,28 @@ def iter_md():
                     seen.add(rel); yield rel
 
 FM_RE = re.compile(r'^---\r?\n(.*?)\r?\n---\r?\n', re.S)
+def fm_value(v):
+    """A frontmatter value as written. A quoted value is taken whole; otherwise " # ..." after a space is a comment, and a
+    value that starts with # is blank (a format's hint, never a value)."""
+    v = v.strip()
+    q = re.match(r'^(["\'])(.*?)\1(?:\s+#.*)?$', v)
+    if q: return q.group(2)
+    if v.startswith('#'): return ''
+    return re.sub(r'\s+#(?:\s.*)?$', '', v).strip().strip('"\'')
+
 def frontmatter(text):
-    """Flat key: value pairs. A block list (key: then '  - item' lines) becomes '[a, b]'."""
+    """Flat key: value pairs (comments dropped, as fm_value reads them). A block list (key: then '  - item' lines) becomes '[a, b]'."""
     m = FM_RE.match(text)
     if not m: return {}, text
     fm, last, blocks = {}, None, {}
     for line in m.group(1).split('\n'):
         k = re.match(r'^([A-Za-z_][\w-]*):\s*(.*)$', line)
         if k:
-            last = k.group(1); fm[last] = k.group(2).strip().strip('"\''); continue
+            last = k.group(1); fm[last] = fm_value(k.group(2)); continue
         item = re.match(r'^\s+-\s+(.*)$', line)
         if item and last is not None and fm[last] in ('', '[]') or item and last in blocks:
-            blocks.setdefault(last, []).append(item.group(1).strip().strip('"\''))
+            v = fm_value(item.group(1))
+            if v: blocks.setdefault(last, []).append(v)
     for k, items in blocks.items(): fm[k] = '[' + ', '.join(items) + ']'
     return fm, text[m.end():]
 
@@ -189,8 +199,9 @@ def wiki_target(inner):
     return t
 
 def strip_yaml_comment(v):
+    v = v.strip()
     if v.startswith('#'): return ''
-    return re.sub(r'\s+#(?!\S*\]\]).*$', '', v).strip()
+    return re.sub(r'\s+#(?:\s.*)?$', '', v).strip()
 
 def fm_items(v):
     v = strip_yaml_comment(v)
@@ -919,7 +930,7 @@ def fm_next_step(text):
     if not m: return ''
     for line in m.group(0).split('\n'):
         k = re.match(r'^next_step:\s*(.*)$', line.rstrip('\r'))
-        if k: return clean_step(k.group(1))
+        if k: return clean_step(fm_value(k.group(1)))
     return ''
 
 def body_next_step(text):

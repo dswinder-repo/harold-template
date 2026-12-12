@@ -12,6 +12,11 @@ def title_case(h):
         else: out.append('-'.join(p[:1].upper() + p[1:] for p in w.split('-')))
     return ' '.join(out)
 
+class FrontmatterComments(unittest.TestCase):
+    def test_a_comment_is_never_a_value(self):
+        fm = hfc.frontmatter("---\nname: x   # the folder's name\ndescription: # what it does\ntitle: PR #40 merged\n---\n")
+        self.assertEqual((fm['name'], fm['description'], fm['title']), ('x', '', 'PR #40 merged'))
+
 class TitleCase(unittest.TestCase):
     """The check has no Title Case finding of its own: a record's titles must match its format's
     exactly, so the formats' own titles carry the rule. They are checked here."""

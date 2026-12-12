@@ -280,9 +280,17 @@ function withLock(target, fn) {
   }
   try { return fn(); } finally { try { fs.rmSync(lock, { recursive: true, force: true }); } catch (_) {} }
 }
+// A frontmatter value as written. A quoted value is taken whole; otherwise " # ..." after a space is a comment, and a
+// value that starts with # is blank (a format's hint, such as `manager:   # session id ...`, is never a value).
+function fmValue(v) {
+  v = String(v || '').trim();
+  const q = v.match(/^(["'])(.*?)\1(?:\s+#.*)?$/); if (q) return q[2];
+  if (v.startsWith('#')) return '';
+  return v.replace(/\s+#(?:\s.*)?$/, '').trim().replace(/^["']|["']$/g, '');
+}
 function frontmatter(text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/); if (!m) return {};
-  const fm = {}; m[1].split('\n').forEach(l => { const k = l.match(/^([A-Za-z_][\w-]*):\s*(.*)$/); if (k) fm[k[1]] = k[2].trim().replace(/^["']|["']$/g, ''); });
+  const fm = {}; m[1].split('\n').forEach(l => { const k = l.match(/^([A-Za-z_][\w-]*):\s*(.*)$/); if (k) fm[k[1]] = fmValue(k[2]); });
   return fm;
 }
 function walk(dir, pred, out = []) {
@@ -2168,7 +2176,7 @@ function followThroughLines(root, todayIso) {
     if (it.kind === 'meeting') {
       // A meeting names its main project in its frontmatter (`project:`); that project's page should be current.
       const fmv = ((readFull(path.join(root, it.file)).match(/^---\n([\s\S]*?)\n---/) || [])[1] || '').match(/^project:\s*(.+)$/m);
-      const pq = fmv ? fmv[1].trim().replace(/^\[\[|\]\]$/g, '').toLowerCase() : '';
+      const pq = fmv ? fmValue(fmv[1]).replace(/^\[\[|\]\]$/g, '').toLowerCase() : '';
       const p = pq ? (projects || []).find(x => [x.name, x.folder, path.basename(x.folder || ''), path.basename(x.card || '', '.md'), ...(x.aliasList || [])].some(v => String(v || '').toLowerCase() === pq)) : null;
       const page = p ? projectPagePath(root, p) : null;
       if (page && fs.existsSync(path.join(root, page))) {
@@ -2348,7 +2356,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
     const fresh = [...sinceBase].filter(f => fs.existsSync(path.join(root, f)) && isNew(f));
     const orphanNotes = fresh.filter(f => new RegExp(`^${reHome('intel')}/[^/]+\\.md$`).test(f)).filter(f => {
       const fm = (readFull(path.join(root, f)).match(/^---\n([\s\S]*?)\n---/) || [])[1] || '';
-      const m = fm.match(/^project:\s*(.+)$/m); return !(m && m[1].split(',').every(resolves));
+      const m = fm.match(/^project:\s*(.+)$/m), v = m ? fmValue(m[1]) : ''; return !(v && v.split(',').every(resolves));
     });
     if (orphanNotes.length) problems.push(`new note(s) not tied to a project: ${orphanNotes.join(', ')}. Add \`project: <name or folder from ${L('projects_map')}>\` (or \`project: global\`) to the frontmatter. If the project is not in the map, run ${procPath('project-intake')} first (folder, map entry, project page): exploratory or not yet agreed is never a reason to skip it.`);
     const tops = [...new Set(fresh.map(f => f.split('/')[0]).filter(t => fresh.some(f => f.startsWith(t + '/'))))].filter(t => git(root, ['cat-file', '-e', `${baseCommit}:${t}`]).code !== 0);

@@ -112,6 +112,15 @@ test('a manager named on the project page makes a project active; a blank manage
   assert.match(run(w, ['check']).out, /\nprojects: 2 in map \(1 active, 1 quiet\)\n/);
   setManager(w, card, '');
   assert.match(run(w, ['pulse']).out, /^# Project pulse, 2026-10-20: 0 active, 2 quiet/);
+  // A field copied from the format with its comment still reads as blank: the comment is never a manager.
+  setManager(w, card, "  # session id of the project's manager, e.g. session_...; blank when none");
+  const c = run(w, ['pulse']);
+  assert.match(c.out, /^# Project pulse, 2026-10-20: 0 active, 2 quiet/);
+  assert.doesNotMatch(c.out, /has a manager/);
+  assert.match(run(w, ['check']).out, /\nprojects: 2 in map \(0 active, 2 quiet\)\n/);
+  // A real session id followed by a comment is that session id.
+  setManager(w, card, 'session_example   # set at launch');
+  assert.match(run(w, ['pulse']).out, /^# Project pulse, 2026-10-20: 1 active, 1 quiet/);
   w.git('checkout', card);
 });
 
@@ -145,7 +154,10 @@ test('when pulse fails, boot counts only pages that name a manager as active (ne
     {
       const f = path.join(w.ws, page);
       const t = fs.readFileSync(f, 'utf8');
-      fs.writeFileSync(f, /^manager:.*$/m.test(t) ? t.replace(/^manager:.*$/m, 'manager: session_x') : t.replace(/^---\n/, '---\nmanager: session_x\n'));
+      const put = v => fs.writeFileSync(f, /^manager:.*$/m.test(t) ? t.replace(/^manager:.*$/m, `manager: ${v}`) : t.replace(/^---\n/, `---\nmanager: ${v}\n`));
+      put("  # session id of the project's manager, e.g. session_...; blank when none");
+      assert.match(run(w, ['boot', '--full'], { HAROLD_SESSION_ID: 'pulse-test-3c' }).out, /\n## Projects: 0 active[^\n]*\n[^\n]*\nActive: none\n/, 'a copied comment is not a manager');
+      put('session_x');
       const b2 = run(w, ['boot', '--full'], { HAROLD_SESSION_ID: 'pulse-test-3b' });
       assert.match(b2.out, /\n## Projects: 1 active[^\n]*, 1 unknown[^\n]*\n[^\n]*\nActive: Example Project\n/);
     }

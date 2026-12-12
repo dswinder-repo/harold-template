@@ -108,10 +108,19 @@ def procedure_kind(rel):
     else: return None
     return t if os.path.exists(os.path.join(ROOT, home('templates'), t[0] + '.md')) else None
 def strip_fences(text): return re.sub(r'(?ms)^(```|~~~).*?^\1[^\n]*$', '', text)
+def fm_value(v):
+    """A frontmatter value as written. A quoted value is taken whole; otherwise " # ..." after a space is a comment, and a
+    value that starts with # is blank (a format's hint, never a value)."""
+    v = v.strip()
+    q = re.match(r'^(["\'])(.*?)\1(?:\s+#.*)?$', v)
+    if q: return q.group(2)
+    if v.startswith('#'): return ''
+    return re.sub(r'\s+#(?:\s.*)?$', '', v).strip().strip('"\'')
+
 def frontmatter(text):
     m = re.match(r'---\n(.*?)\n---\n', text, re.S)
     if not m: return None
-    return {k: v.strip().strip('"\'') for k, v in re.findall(r'(?m)^([A-Za-z_][\w-]*):[ \t]*(.*)$', m.group(1))}
+    return {k: fm_value(v) for k, v in re.findall(r'(?m)^([A-Za-z_][\w-]*):[ \t]*(.*)$', m.group(1))}
 def check_procedure(rel, kind):
     """Structure warnings for a role or playbook; never a FAIL."""
     t, budget = kind
@@ -293,7 +302,8 @@ def folded_into(target, pool):
     if not hit: return False
     card = FOLD_OVERRIDES.get(target)
     if not card:
-        m = re.search(r'^project:\s*\[?([^\],\n]+)', open(hit, encoding='utf-8', errors='replace').read(), re.M)
+        m = re.search(r'^project:[ \t]*(.*)$', open(hit, encoding='utf-8', errors='replace').read(), re.M)
+        m = re.match(r'\[?([^\],]+)', fm_value(m.group(1))) if m else None
         card = m.group(1).strip().lower() if m else ''
     return bool(card) and card in links(pool)
 
