@@ -109,9 +109,9 @@ When the CoS, or a worker it started, changes anything a PM relies on (moves its
 - **Approvals.** PMs and the CoS may merge Harold records (cards, heartbeats, project pages, daily notes) into Harold's main branch; only the CoS changes these rules, and only when the operator explicitly asks. Never a product's code or a live site. The operator sends and publishes. Projects stay separate.
 - **Playbooks change only when the operator decides.** When the CoS thinks a procedure should become a playbook or an existing one should change, it proposes that to them and writes it only on their yes (`AGENTS.md` → Harold changes only when the operator decides; a playbook is `playbooks/<name>/SKILL.md`, in the format of `formats/playbook.md`). Search the whole repository for an existing playbook before creating one.
 
-### State Lives in Harold, Not in Any Tool
+### State Lives in Harold, Not in the Harness
 
-A CoS in any tool rebuilds its picture from files and the live session list, never from memory:
+A CoS, whichever harness it runs in, rebuilds its picture from files and the live session list, never from memory:
 - the live session list (the harness's session list): who is running now;
 - each project's page (`<project folder>/<Project>.md`, from `bin/harold where`): project pages, each naming its manager in `manager:` (blank when none), with heartbeats and any paused-work notes (the map entry's `card:`);
 - `office/projects.md` (`bin/harold pulse`): which projects are active (a manager named on the page or recent activity) and which are quiet;
@@ -119,7 +119,7 @@ A CoS in any tool rebuilds its picture from files and the live session list, nev
 
 Set or clear `manager:` in the same turn as any start or archive.
 
-### Protections to Set Up Once per Tool
+### Protections to Set Up Once per Harness
 
 - **Model rule.** Choose the model for every launch, pass it explicitly with a one-line reason, and have the CoS check it at each check-in.
 - **Session approvals.** Where the harness asks before each session-management call, allow those calls once in its project settings, so PMs are not prompted on every management call (Claude Code example: allow the session tools, create, send, archive, rename, list, get and events, in `.claude/settings.json`). Repo allow rules do not clear live-site writes; those need the operator's own words in that session.

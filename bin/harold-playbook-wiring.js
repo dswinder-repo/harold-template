@@ -50,7 +50,7 @@ function playbooks(root, home) {
     .map(e => ({ folder: e.name, ...frontmatter(fs.readFileSync(path.join(dir, e.name, 'SKILL.md'), 'utf8')) }));
 }
 
-const stubText = (home, p) => `---\nname: ${p.name || p.folder}\ndescription: ${JSON.stringify(p.description || '')}\n---\nFollow \`${home}/${p.folder}/SKILL.md\` in this repository exactly. That file is the playbook; this stub only lets the tool find it.\n`;
+const stubText = (home, p) => `---\nname: ${p.name || p.folder}\ndescription: ${JSON.stringify(p.description || '')}\n---\nFollow \`${home}/${p.folder}/SKILL.md\` in this repository exactly. That file is the playbook; this stub only lets the harness find it.\n`;
 
 function listDir(root, dir) {
   const d = path.join(root, dir);

@@ -29,7 +29,7 @@
 #
 # Where your tasks live: "harold" (task cards in this repository, the default) or the name of the task manager you
 # already use (Asana, Todoist, ...). Then it stays your only task list: every task, [question] tasks and Blocker
-# tasks included, goes there through your AI tool's connector, Harold makes no task cards, and notes link to its
+# tasks included, goes there through your harness's connector, Harold makes no task cards, and notes link to its
 # tasks. Setup asks and writes this.
 # HAROLD_TASKS="harold"
 # HAROLD_TASKS="Asana"

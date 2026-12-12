@@ -2,7 +2,7 @@
 
 OpenClaw, Hermes Agent and Kimi Code cannot read Harold's start-up and close-out setup from this repository's hidden folders (`.claude/`, `.cursor/`, `.grok/` and the like), so their setups live here and are installed once by hand. Each lets the harness run `bin/harold boot` at session start and `bin/harold close` at the end of every turn (`--final` at session end). Every command first checks that it is inside a Harold repository and otherwise does nothing.
 
-| Tool | Wiring file | Start of session | After compaction | End of every turn | End of session | One-time step |
+| Harness | Wiring file | Start of session | After compaction | End of every turn | End of session | One-time step |
 |---|---|---|---|---|---|---|
 | OpenClaw | `openclaw/` | first `before_prompt_build` | `after_compaction` marks it; the next `before_prompt_build` boots again | `before_agent_finalize` and `agent_end` | `session_end` | Install as an OpenClaw plugin and set `plugins.entries.harold.hooks.allowConversationAccess: true` (see `openclaw/README.md`) |
 | Hermes Agent | `hermes-config.yaml` | first `pre_llm_call` | `post_compaction` marks it; the next `pre_llm_call` boots again | `pre_verify` and `on_session_end` | `on_session_finalize` | Merge the `hooks:` block into `~/.hermes/config.yaml`, then approve each hook once, or start Hermes with `--accept-hooks`, set `HERMES_ACCEPT_HOOKS=1`, or set `hooks_auto_accept: true` |

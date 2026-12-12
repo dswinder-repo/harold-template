@@ -614,7 +614,7 @@ function sizeBudgets(root) {
 const STATE_DIR = `${L('run_state')}/.sessions`;
 function explicitSessionId(hook) { return (hook && (hook.session_id || hook.conversation_id)) || process.env.HAROLD_SESSION_ID || process.env.CLAUDE_SESSION_ID || null; }
 function sessionId(hook) { return explicitSessionId(hook) || `terminal-${process.ppid}`; }
-// L('run_state')/.last-boot (gitignored): the latest boot in this repository (session id, HEAD, time). A tool without hooks runs
+// L('run_state')/.last-boot (gitignored): the latest boot in this repository (session id, HEAD, time). A harness without hooks runs
 // each command in its own shell, so boot and close never share a parent process; close finds its session here.
 const LAST_BOOT = `${L('run_state')}/.last-boot`;
 function readLastBoot(root) {
@@ -998,7 +998,7 @@ function cmdBoot(root, today, opts, hook) {
       saveState(root, id, st);
     }
   }
-  // Two harnesses can both wire boot (project hooks + another tool's hook file). A second boot within two minutes
+  // Two harnesses can both wire boot (project hooks + another harness's hook file). A second boot within two minutes
   // prints one line instead of the whole context again: idempotent, no guessing which harness fired.
   if (!adopted && st && st.bootedAtMs && nowMs - st.bootedAtMs < 120000 && !st.recompacted && !opts.full && !opts.project) {
     emit(`Harold already booted ${Math.round((nowMs - st.bootedAtMs) / 1000)}s ago for this session (${st.harness}); context above still applies.`);
@@ -1011,7 +1011,7 @@ function cmdBoot(root, today, opts, hook) {
     saveState(root, id, st);
   }
   if (st.recompacted) { delete st.recompacted; delete st.recompactedAtMs; saveState(root, id, st); }
-  // The latest boot in this repository, for a close that arrives with no session id (a tool without hooks). Scheduled
+  // The latest boot in this repository, for a close that arrives with no session id (a harness without hooks). Scheduled
   // jobs keep out of it: their boot is not a session anyone will close by hand.
   if (!process.env.HAROLD_HOUSEKEEPING_JOB && process.env.HAROLD_JOB !== '1' && !/^(brief-job|housekeeping)-/.test(id)) {
     const lbId = adopted ? adopted.id : id;
@@ -1947,8 +1947,8 @@ function cmdHeartbeats(root, today, args) {
   return res.some(r => r.error) ? 1 : 0;
 }
 
-// One close per session at a time. Two wirings of the same Stop event (project hooks plus another tool's plugin, or a
-// harness that loads another tool's hook file) can start close twice at once, and two closes racing
+// One close per session at a time. Two wirings of the same Stop event (project hooks plus another harness's plugin, or a
+// harness that loads another harness's hook file) can start close twice at once, and two closes racing
 // through git add/commit/push corrupt each other. The second one steps aside; the first does the work.
 // The lock (a folder, made atomically) holds owner.json: the close's pid, host and boot id. A close cut off by a container
 // restart left its lock behind, and every close for five minutes stepped aside for a process that no longer existed.

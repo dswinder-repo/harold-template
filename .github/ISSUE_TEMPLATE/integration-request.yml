@@ -1,15 +1,15 @@
-name: Harness or tool request
-description: Ask for Harold to work with another AI tool.
+name: Harness request
+description: Ask for Harold to work with another harness.
 labels: ["integration"]
 body:
   - type: markdown
     attributes:
       value: |
-        Harold is wired for nine harnesses and needs a tool that can read AGENTS.md and run a shell command. Use this form to ask for wiring for another tool.
+        Harold is wired for nine harnesses and needs a harness that can read AGENTS.md and run a shell command. Use this form to ask for wiring for another harness.
   - type: input
-    id: tool
+    id: harness
     attributes:
-      label: Which tool
+      label: Which harness
       placeholder: Name and website
     validations:
       required: true
