@@ -518,19 +518,26 @@ function defaultBranch(root) {
 }
 // Where a DETACHED HEAD may be pushed. A cloud session started on a feature branch's revision sits detached
 // on that branch's commit; treating it as the default branch replayed the branch's untested commit onto main
-// and pushed it there. Returns:
+// and pushed it there. But a session detached on the default branch that then merges a feature branch holds
+// that branch's commits too, and reading them as "HEAD sits on that branch" would send the merge to the feature
+// branch instead of the default. So close passes `start`, the commit the session booted on: only commits the
+// session STARTED on (ahead of the default) can name another branch; whatever it merged or committed after boot is
+// its own work and goes to the default. start === null (no boot record) means the default. Jobs omit it and judge
+// HEAD as before. Returns:
 //   { action: 'default' }                  HEAD is origin/<default> plus only this session's own commits
 //   { action: 'branch', branch }           commits ahead of the default come from exactly one other remote branch
 //   { action: 'blocked', reason, cmd }     they come from several (or the lookup failed): never push to the default
 // Best effort: it fetches every origin branch first, so a single-branch clone can still be told apart.
-function detachedPushTarget(root, branch) {
+function detachedPushTarget(root, branch, start) {
   const cur = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']).out;
   if (cur) return { action: 'default' };                         // on a named branch: callers handle it
   if (git(root, ['remote', 'get-url', 'origin']).code !== 0) return { action: 'default' };
   git(root, ['fetch', '-q', 'origin', '+refs/heads/*:refs/remotes/origin/*'], { timeout: 120000 });
   const base = `refs/remotes/origin/${branch}`;
   if (git(root, ['rev-parse', '--verify', '--quiet', base]).code !== 0) return { action: 'default' };
-  const ahead = git(root, ['rev-list', `${base}..HEAD`]);
+  if (start === null) return { action: 'default' };
+  if (start !== undefined && git(root, ['cat-file', '-e', `${start}^{commit}`]).code !== 0) return { action: 'default' };
+  const ahead = git(root, ['rev-list', `${base}..${start === undefined ? 'HEAD' : start}`]);
   if (ahead.code !== 0) return { action: 'blocked', reason: `could not compare HEAD with origin/${branch}`, cmd: `git -C "${root}" push origin HEAD:refs/heads/<branch>` };
   const others = git(root, ['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin']).out.split('\n')
     .filter(r => r && r !== 'origin' && r !== 'origin/HEAD' && r !== `origin/${branch}`);
@@ -2225,7 +2232,7 @@ function renumberDuplicateTasksForClose(root, upstream = closeUpstreamRef(root))
     return renumberLocalDuplicateTasks(root, upstream);
   } catch (e) { return { lines: [], report: [`duplicate task ids could not be checked: ${String(e.message).slice(0, 100)}`], touched: [] }; }
 }
-function pullBeforeChecks(root) {
+function pullBeforeChecks(root, start) {
   if (git(root, ['remote', 'get-url', 'origin']).code !== 0) return '';
   // A merge or rebase already under way is the operator's: never start (or abort) one on top of it.
   if (conflictScan(root).length) return '';
@@ -2236,7 +2243,7 @@ function pullBeforeChecks(root) {
     // A cloud checkout is often detached with no upstream: it saves to the default branch, so it reads from there.
     const cur = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']).out, branch = defaultBranch(root);
     if (cur && cur !== branch) return '';
-    if (!cur && detachedPushTarget(root, branch).action !== 'default') return '';   // detached on another branch's commit: never replay it onto the default
+    if (!cur && detachedPushTarget(root, branch, start).action !== 'default') return '';   // detached on another branch's commit: never replay it onto the default
     remote = 'origin'; ref = branch;
   } else return '';
   const f = git(root, ['fetch', '-q', remote, ref], { timeout: 20000 });
@@ -2337,7 +2344,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
 
 
   // 0. pull first, so files the connector wrote to origin during the turn are seen by the checks below.
-  { const p = pullBeforeChecks(root); if (p) notes.push(p); }
+  { const p = pullBeforeChecks(root, st ? st.head || null : null); if (p) notes.push(p); }
   // 0a. two sessions picked the same task id: the card this session added gets the next free one (see renumberLocalDuplicateTasks).
   { const r = renumberDuplicateTasksForClose(root); notes.push(...r.lines); problems.push(...r.report); }
 
@@ -2464,7 +2471,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
         // A cloud session working on a named feature branch must not land it on the default branch: that
         // skips review. Save it to its own branch on origin instead; it reaches the default branch by a PR.
         const cur = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']).out;
-        const det = cur ? { action: 'default' } : detachedPushTarget(root, branch);
+        const det = cur ? { action: 'default' } : detachedPushTarget(root, branch, st ? st.head || null : null);
         if (cur && cur !== branch) gitNote = pushFeatureBranch(root, cur, branch);
         else if (det.action === 'branch') gitNote = pushFeatureBranch(root, det.branch, branch);
         else if (det.action === 'blocked') gitNote = `NOT PUSHED: detached HEAD holds commits from another branch, so it must not go to ${branch}: ${det.reason} — committed locally only; run: ${det.cmd}`;

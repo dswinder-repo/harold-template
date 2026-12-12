@@ -221,6 +221,61 @@ test('cloud runner: a detached HEAD on origin/main plus only its own commits sti
   assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w));
 });
 
+// A session detached on main that merges a feature branch holds that branch's commits too; its merge still goes to
+// main, never to the merged branch. Only where the session STARTED can name a feature branch.
+test('cloud runner: detached at origin/main plus a new commit pushes to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  w.g('checkout', '-q', '--detach', 'origin/main');
+  work(w, env);
+  w.g('add', '-A'); w.g('commit', '-qm', 'own commit while detached');
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /pushed \d+ commit\(s\) to main/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w));
+});
+
+test('cloud runner: detached on main after merging a feature branch pushes to main, not the feature branch', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const tip = featureOnOrigin(w, 'launch-fixes');
+  w.g('checkout', '-q', '--detach', 'origin/main');
+  work(w, env);                                       // the session boots on main
+  w.g('merge', '-q', '--no-ff', '-m', 'Merge launch-fixes', 'origin/launch-fixes');
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /pushed \d+ commit\(s\) to main/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w), 'the merge lands on main');
+  assert.strictEqual(onOrigin(w, 'refs/heads/launch-fixes'), tip, 'the merged feature branch does not move');
+});
+
+test('cloud runner: detached on main after a fast-forward merge of a feature branch also pushes to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const tip = featureOnOrigin(w, 'launch-fixes');
+  w.g('checkout', '-q', '--detach', 'origin/main');
+  work(w, env);
+  w.g('merge', '-q', '--ff-only', 'origin/launch-fixes');
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /pushed \d+ commit\(s\) to main/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w));
+  assert.strictEqual(onOrigin(w, 'refs/heads/launch-fixes'), tip);
+});
+
+test('on a named feature branch close keeps pushing to that branch, never to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const mainBefore = onOrigin(w, 'refs/heads/main');
+  featureOnOrigin(w, 'feature/named');
+  work(w, env);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /to feature\/named \(a feature branch/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/feature/named'), head(w));
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), mainBefore);
+});
+
 // A merge stopped on a conflict, or a file still holding conflict markers, must never be saved: close used to
 // commit and push the <<<<<<< lines as content.
 function conflicted(w) {
