@@ -89,7 +89,7 @@ Boot and `bin/harold check` warn when a start-up file is over its character budg
 
 ### Step 11a: Project Records
 
-**Size first.** Run `bin/harold check --project-pages`: it measures every active project's page (active as `bin/harold pulse` reads it) against the budgets in `formats/project.md` (Current Status about 700 characters in exactly its seven bullets, warned over 900; Details up to 6,000 characters; the whole page under 12,000 characters and about 120 lines; the numbers are set under `"size_budgets"` → `"project_page"` in `tools/jobs/housekeeping.json`). Every page it warns about is rewritten to the format:
+**Size first.** Run `bin/harold check --project-pages`: it measures every active project's page (active as `bin/harold pulse` reads it) against the budgets in `formats/project.md` (Current Status about 700 characters in exactly its seven bullets, warned over 900; Details up to 6,000 characters; the whole page under 12,000 characters and about 120 lines; the numbers are set under `"size_budgets"` → `"project_page"` in `tools/jobs/housekeeping.json`). A finding it marks `block` (50% over budget, or Current Status not the seven bullets) is one close-out will refuse the next time the page changes, so those pages come first. Every page it warns about is rewritten to the format:
 - **The full old text goes word for word** to `archive/projects/<slug>-YYYY-MM.md`, linked under History, before anything is cut. Nothing is deleted.
 - **Current Status is replaced whole** with the seven bullets and a fresh `_Updated` stamp; dated progress moves to its day's History line.
 - **Deeper Details move** to a file in the project's `documents/` folder, which Details summarises in a few sentences and links.

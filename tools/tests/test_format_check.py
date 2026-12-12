@@ -1,22 +1,34 @@
-import importlib.machinery, importlib.util, os, re, glob, unittest
+import importlib.machinery, importlib.util, os, re, glob, unittest, json, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _l = importlib.machinery.SourceFileLoader('hfc', os.path.join(ROOT, 'bin', 'harold-format-check'))
 hfc = importlib.util.module_from_spec(importlib.util.spec_from_loader('hfc', _l)); _l.exec_module(hfc)
 
-class TitleCase(unittest.TestCase):
-    def test_title_case(self):
-        self.assertEqual(hfc.title_case('Who they are'), 'Who They Are')
-        self.assertEqual(hfc.title_case('What it means for us'), 'What It Means for Us')
-        self.assertEqual(hfc.title_case('People and links'), 'People and Links')
-        self.assertEqual(hfc.title_case('Q&A for iOS'), 'Q&A for iOS')
+SMALL_WORDS = {'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'vs', 'via', 'per', 'with'}
+def title_case(h):
+    """Title Case as Harold writes it: words keep their capitals; small words stay lower after the first."""
+    out = []
+    for i, w in enumerate(h.split(' ')):
+        if not re.search(r'[A-Za-z]', w) or any(c.isupper() for c in w) or re.search(r'[\d`\[\]_/@\\.:]|https?', w) or (i and w.lower() in SMALL_WORDS): out.append(w)
+        else: out.append('-'.join(p[:1].upper() + p[1:] for p in w.split('-')))
+    return ' '.join(out)
 
+class TitleCase(unittest.TestCase):
+    """The check has no Title Case finding of its own: a record's titles must match its format's
+    exactly, so the formats' own titles carry the rule. They are checked here."""
     def test_every_format_title_is_title_case(self):
+        self.assertEqual(title_case('What it means for us'), 'What It Means for Us')
         files = glob.glob(os.path.join(ROOT, hfc.home('templates'), '*.md'))
         self.assertTrue(files, 'no formats found in the templates home')
         for f in files:
             text = open(f, encoding='utf-8').read().split('<!-- FORMAT')[0]
             for h in re.findall(r'^## (.+?)\s*$', text, re.M):
-                if '{{' not in h: self.assertEqual(h, hfc.title_case(h), f'{os.path.basename(f)}: {h}')
+                if '{{' not in h: self.assertEqual(h, title_case(h), f'{os.path.basename(f)}: {h}')
+
+    def test_no_title_case_or_lost_number_findings(self):
+        self.assertFalse(hasattr(hfc, 'title_case') or hasattr(hfc, 'numbers') or hasattr(hfc, 'dates'))
+        old = project_page(details='### Money\n\nThe printer quoted $4,200 on 3 Dec 2026.\n')
+        new = old.replace('$4,200 on 3 Dec 2026', '$5,100 on 9 Dec 2026')
+        self.assertFalse([m for m in hfc.archive_first('projects/Zz/Zz.md', old, new)], 'an edited fact is not a cut')
 
 class RolesAndSkills(unittest.TestCase):
     """Roles and playbooks are checked against formats/role.md and formats/playbook.md: structure only, warnings only."""
@@ -170,5 +182,72 @@ class ProjectPageBudgets(unittest.TestCase):
             self.assertTrue(any(w.startswith('Current Status has 8 bullets') for w in row['warnings']), row['warnings'])
         finally:
             import shutil; shutil.rmtree(d)
+
+class Severity(unittest.TestCase):
+    """Each finding close-out acts on is warn or block from one setting, close_checks."""
+    MSGS = {'page_appended': 'Current Status appended to, not replaced (x)',
+            'page_status_hard': 'Current Status is 1,500 characters, over the hard limit of 1,400 (budget about 700)',
+            'page_status_size': 'Current Status is 1,000 characters, over its limit of 900 (budget about 700)',
+            'page_status_bullets': 'Current Status has 6 bullets, the format names exactly 7',
+            'page_details_hard': 'Details is 9,500 characters, over the hard limit of 9,000 (budget 6,000)',
+            'page_details_size': 'Details is 7,000 characters, budget 6,000',
+            'page_hard': 'page is 19,000 characters, over the hard limit of 18,000 (budget 12,000)',
+            'page_size': 'page is 13,000 characters, budget 12,000',
+            'page_archive_first': 'lines removed with no archive copy (1): "x"',
+            'format_sections': 'sections missing: Goal', 'format_frontmatter': 'no frontmatter', 'format_block': 'FORMAT block copied into the record'}
+
+    def test_every_finding_has_its_key(self):
+        for k, m in self.MSGS.items(): self.assertEqual(hfc.finding_key(m), k, m)
+        self.assertEqual(hfc.finding_key('frontmatter missing: name, description'), 'format_frontmatter')
+        self.assertEqual(hfc.finding_key('sections out of order: A / B'), 'format_sections')
+
+    def test_the_shipped_setting_blocks_the_size_and_structure_findings_and_warns_the_rest(self):
+        blocks = {k for k, m in self.MSGS.items() if hfc.severity(m) == 'block'}
+        self.assertEqual(blocks, {'page_appended', 'page_status_hard', 'page_status_bullets', 'page_details_hard', 'page_hard', 'page_archive_first',
+                                  'format_sections', 'format_frontmatter', 'format_block'})
+        for w in ('extra sections: Notes', '130 lines, budget about 120', 'links lost: x'):
+            self.assertEqual(hfc.severity(w), 'warn', w)
+
+    def test_unset_is_warn(self):
+        self.assertTrue(all(hfc.severity(m, {}) == 'warn' for m in self.MSGS.values()))
+        self.assertEqual(hfc.severity(self.MSGS['page_appended'], {'page_appended': 'BLOCK'}), 'block')
+
+class ArchiveFirst(unittest.TestCase):
+    """Lines cut from a project page must already be in its archive file or documents/ folder."""
+    def setUp(self):
+        import tempfile
+        self.d = tempfile.mkdtemp(dir=os.path.join(ROOT, hfc.home('project_cards')) if os.path.isdir(os.path.join(ROOT, hfc.home('project_cards'))) else ROOT)
+        self.rel = os.path.relpath(os.path.join(self.d, 'Zz Atlas.md'), ROOT)
+    def tearDown(self):
+        import shutil; shutil.rmtree(self.d)
+    def test_cut_lines_must_be_archived_and_current_status_is_exempt(self):
+        old = project_page(details='### Money\n\nThe printer quoted $4,200.\n')
+        new = project_page(SEVEN.replace('going well.', 'going better.'), details='### Scope\n\nThings.\n')
+        w = hfc.archive_first(self.rel, old, new)
+        self.assertEqual(len(w), 1, w)
+        self.assertIn('"The printer quoted $4,200."', w[0]); self.assertIn('archive/projects/zz-atlas-YYYY-MM.md', w[0])
+        self.assertNotIn('going well', w[0], 'Current Status is replaced by design')
+        os.makedirs(os.path.join(self.d, 'documents'))
+        with open(os.path.join(self.d, 'documents', 'money.md'), 'w') as fh: fh.write('The printer\nquoted $4,200.\n')
+        self.assertEqual(hfc.archive_first(self.rel, old, new), [], 'whitespace is normalised')
+
+    def test_a_history_line_rewritten_for_the_same_day_is_not_cut(self):
+        old = project_page().replace('- **10 Dec** — x', '- **10 Dec** — started.')
+        new = project_page().replace('- **10 Dec** — x', '- **10 Dec** — started and planned.')
+        self.assertEqual(hfc.archive_first(self.rel, old, new), [])
+
+    def test_a_line_edited_in_place_is_revised_not_cut(self):
+        # A fuller intro line, and a link added to a line, are revisions, not cuts.
+        intro = "The studio. Atlas helps small teams publish their own books (editing, printing, distribution)."
+        old = project_page(details=f'### Scope\n\n{intro}\nDecision links and routes: [[archive/projects/zz-atlas-2026-11]]\n')
+        new = project_page(details=f'### Scope\n\n{intro[:-1]}, translation). The lead is the operator.\n'
+                                   'Decision links and routes: [[archive/projects/zz-atlas-2026-11]] · Details before the trim: [[archive/projects/zz-atlas-2026-12]]\n')
+        self.assertEqual(hfc.archive_first(self.rel, old, new), [])
+        cut = project_page(details='### Scope\n\nA short summary.\n')
+        self.assertEqual(len(hfc.archive_first(self.rel, old, cut)), 1, 'a real cut still counts')
+
+    def test_bases_gives_each_file_its_own_base(self):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'bin', 'harold-format-check'), '--base', 'HEAD', '--bases', json.dumps({'formats/project.md': 'HEAD'}), 'formats/project.md'], capture_output=True, text=True, cwd=ROOT)
+        self.assertNotIn('Traceback', r.stderr)
 
 if __name__ == '__main__': unittest.main()

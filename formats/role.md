@@ -41,6 +41,7 @@ work any role does (a debrief, a contact, a brief) belongs in a playbook, which 
 - Completion Checklist: one checkable line per duty, naming the step it checks.
 - Sections are titled exactly as above, in Title Case. Extra `##` sections (a launch brief, a section for the operator's own
   setup) are allowed but warned about, so they stay rare. About 200 lines at most.
-- Only the Chief of Staff edits roles (`AGENTS.md`, "Harold changes only when the operator decides"). Close warns when a new or changed
-  role does not match this format; it never blocks.
+- Only the Chief of Staff edits roles (`AGENTS.md`, "Harold changes only when the operator decides"). When a new or changed role
+  is missing a section or has them out of order, close sends the session back to fix it (after saving); anything
+  else it only warns about.
 -->

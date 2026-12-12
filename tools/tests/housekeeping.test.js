@@ -36,7 +36,8 @@ function workspace({ cloud = true } = {}) {
   fs.mkdirSync(home);
   fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\/office\/briefs\/housekeeping-notes\.md$/.test(s) });
   const cfg = path.join(ws, 'tools/jobs/housekeeping.json');
-  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), cloud }, null, 2));
+  // close_checks off: these tests are about the jobs; the blocks are tested in close-checks.test.js.
+  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), cloud, close_checks: {} }, null, 2));
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -225,7 +226,7 @@ test('a scheduled job on a machine that is not a cloud runner: close runs in job
   const y = workspace();
   assert.match(harold(y, ['brief', 'start'], { ...env, HAROLD_NOW: '2026-10-04T06:10:00' }).out, /^NOT DUE/);   // a Sunday: no brief is due
   const session = harold(y, ['close'], { ...env, HAROLD_NOW: '2026-10-04T06:12:00' });
-  assert.strictEqual(session.code, 0);
+  assert.strictEqual(session.code, 0, session.out + session.err);
   assert.match(session.out, /harold close/, 'session filing applies');
   const job = harold(y, ['close'], { ...env, HAROLD_NOW: '2026-10-04T06:12:00', HAROLD_JOB: '1' });
   assert.strictEqual(job.code, 0, job.out + job.err);

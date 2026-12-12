@@ -28,7 +28,7 @@ _Updated {{YYYY-MM-DD HH:MM}} UTC by {{who}}_
 - **Where it stands:** {{one or two sentences}}
 - **Just finished:** {{latest finished work}}
 - **Running:** {{work in progress, or "nothing"}}
-- **Waiting on the operator:** {{each item with the date asked or due, or "nothing"}}
+- **Waiting on the operator:** {{each item with its open task number and the date asked or due, e.g. "the vendor choice (H-123, asked 9 Dec)"; or "nothing"}}
 - **Next step:** {{one line}}
 - **Detail:** {{path to the file with the detail}}
 - **Paused work:** {{what was left mid-way when the last manager stopped, and where to pick it up; or "none"}}
@@ -63,7 +63,8 @@ Sections, in this order, and nothing else:
   more or fewer bullets). "Paused work" says what the last manager left
   mid-way and where to pick it up, so a new manager starts from it. REPLACED WHOLE by every heartbeat, with a fresh
   "_Updated" stamp; never a second status block, never dated sub-sections, never a bullet of dated progress ("Merged
-  9 Dec ...", "Decided ...": that goes to the day's History line). Close-out warns a session whose change appends. "Waiting on the operator" carries every open question for them; when they
+  9 Dec ...", "Decided ...": that goes to the day's History line). Close-out sends back a session whose change appends. "Waiting on the operator" carries every open question for them, each
+  naming its open task card by number (H-123; close-out checks the task exists and is open); when they
   answer, the answer goes where it belongs (Details, or the day's History line) and the item leaves this list.
 - Details: how the project works now (scope, design, terms, money, roles, rules), under 3-8 ### topic headings,
   in plain sentences. Each fact once, rewritten in place when it changes (the old version goes to the archive
@@ -83,9 +84,14 @@ Not on the page: test numbers, commit hashes, session IDs (other than `manager:`
 
 Budgets: characters are what count, since a page packed into long lines passes a line count.
 bin/harold-format-check measures each page against them (the numbers are set under "size_budgets" → "project_page"
-in tools/jobs/housekeeping.json; change them there to suit you); close-out warns on a page the session changed, and the
-clean-up audit runs `bin/harold check --project-pages` over every active page and has any page over budget rewritten
-to this format.
+in tools/jobs/housekeeping.json; change them there to suit you). Close-out checks a page the session changed. It sends
+the session back to fix it, after the work is saved and pushed, when Current Status is not exactly the seven bullets or
+was appended to, when a section is 50% over its budget (Current Status over 1,400 characters, Details over 9,000, the
+page over 18,000), or when lines were cut from the page (outside Current Status) without first being copied word for
+word to archive/projects/<slug>-YYYY-MM.md or a file in the project's documents/ folder: archive before cutting. Near
+the budget (900, 6,000 and 12,000) it only warns. Which findings block is set under "close_checks" in the same file.
+The clean-up audit runs `bin/harold check --project-pages` over every active page and has any page over budget
+rewritten to this format.
 
 Example:
 
@@ -96,7 +102,7 @@ _Updated 2026-11-24 23:32 UTC by the Acme Launch PM_
 - **Where it stands:** The pricing page is built and merged; it is being click-tested before the operator's full review.
 - **Just finished:** Test round 5 reviewed: no blockers, six faults (the annual discount shows 15% where the operator set 20%).
 - **Running:** Fixes for the six faults, then the full test round.
-- **Waiting on the operator:** go-ahead for the full review (asked 24 Nov).
+- **Waiting on the operator:** go-ahead for the full review (H-88, asked 24 Nov).
 - **Next step:** merge the fixes and ask for the review.
 - **Detail:** documents/work-log.md in the project's folder
 - **Paused work:** none

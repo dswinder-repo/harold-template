@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Checks built into bin/harold close from the fix list (1 Dec 2026). All are warnings: close saves either way.
+ * Checks built into bin/harold close. Most are warnings; a finding the close_checks setting makes a block sends the session back once the work is saved and pushed.
  *   - the pull merges, not rebases, when local history holds a merge commit
  *   - a project with a live manager whose page is more than a day behind its newest daily note
  *   - a "Waiting on the operator" item on a project page with no open task card
@@ -68,12 +68,24 @@ Make the atlas.
 _Updated ${updated} by the manager_
 
 - **Where it stands:** going.
+- **Just finished:** the start.
+- **Running:** nothing.
 - **Waiting on the operator:** ${waiting}
 - **Next step:** keep going.
+- **Detail:** documents/plan.md
+- **Paused work:** none.
 
 ## Details
 
 Things.
+
+## People and Links
+
+- x
+
+## History
+
+- **20 Nov** — started.
 `;
 
 function workspace() {
@@ -99,6 +111,11 @@ function workspace() {
 const commit = (w, msg) => { w.g('add', '-A'); w.g('commit', '-qm', msg); };
 // A daily note for today, so the unrelated "no daily note" warning stays out of the way.
 const dailyToday = w => put(w, `daily/${w.today}-checks.md`, `---\ntags: [daily]\ndate: ${w.today}\nproject: global\n---\n\n# Checks\n\nWorked.\n`);
+// close_checks in the workspace's housekeeping settings (a copy of Harold's, blocks on): replace it for one test.
+const setChecks = (w, checks) => {
+  const f = path.join(w.ws, 'tools/jobs/housekeeping.json'), j = JSON.parse(fs.readFileSync(f, 'utf8'));
+  j.close_checks = checks; fs.writeFileSync(f, JSON.stringify(j, null, 2)); commit(w, 'checks'); w.g('push', '-q');
+};
 
 test('close merges, not rebases, when local history holds a merge commit', () => {
   const w = workspace();
@@ -146,14 +163,30 @@ test('a page within a day of its newest note, or a project with no live manager:
   assert.doesNotMatch(run(w2, ['close']).out, /behind their manager/);
 });
 
-test('"Waiting on the operator" with no open task card is warned; with a matching card it is not', () => {
+test('"Waiting on the operator": every item must name an open task (H-123); a missing, closed or unknown number blocks, with a hint', () => {
   const w = workspace();
-  put(w, 'projects/Atlas/Atlas.md', page('2026-12-01', 'his decision on the printing vendor'));
-  dailyToday(w); commit(w, 'waiting');
-  assert.match(run(w, ['close']).out, /"Waiting on the operator" item\(s\) with no open task card.*Atlas: "his decision on the printing vendor"/);
   put(w, 'tasks/Decide printing vendor.md', '---\ntags: [task]\nid: H-1\ntitle: Decide the printing vendor\nproject: Atlas\ndue:\nurgency: medium\nstatus: open\ncreated: 2026-12-01\n---\n# Decide the printing vendor\n');
-  commit(w, 'task');
-  assert.doesNotMatch(run(w, ['close']).out, /Waiting on the operator" item/);
+  put(w, 'tasks/Old call.md', '---\ntags: [task]\nid: H-2\ntitle: An old call\nproject: Atlas\ndue:\nurgency: medium\nstatus: done\ncreated: 2026-12-01\n---\n# An old call\n');
+  commit(w, 'tasks');
+  put(w, 'projects/Atlas/Atlas.md', page(w.today, 'his decision on the printing vendor (asked 9 Dec); the old call (H-2); a budget (H-99)'));
+  dailyToday(w);
+  const r = run(w, ['close']);
+  assert.strictEqual(r.code, 2, r.out);
+  assert.match(r.out, /⛔ HAROLD CLOSE: your work is saved and pushed, but this must be fixed before this turn ends:\n  • "Waiting on the operator" without an open task: projects\/Atlas\/Atlas\.md: "his decision on the printing vendor \(asked 9 Dec\)" names no task \(perhaps H-1 "Decide the printing vendor"\); "the old call \(H-2\)" names H-2, which is done; "a budget \(H-99\)" names H-99, which does not exist/);
+  put(w, 'projects/Atlas/Atlas.md', page(w.today, 'his decision on the printing vendor (H-1, asked 9 Dec)'));
+  const ok = run(w, ['close']);
+  assert.strictEqual(ok.code, 0, ok.out);
+  assert.doesNotMatch(ok.out, /Waiting on the operator/);
+});
+
+test('"Waiting on the operator" with close_checks.waiting_task "warn": listed, never blocking', () => {
+  const w = workspace();
+  setChecks(w, { waiting_task: 'warn' });
+  put(w, 'projects/Atlas/Atlas.md', page(w.today, 'his decision on the printing vendor'));
+  dailyToday(w);
+  const r = run(w, ['close']);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(r.out, /"Waiting on the operator" item\(s\) that name no open task .*projects\/Atlas\/Atlas\.md: "his decision on the printing vendor" names no task/);
 });
 
 test('"Waiting on the operator" on a quiet project (no manager, no recent work) is never warned', () => {
@@ -165,12 +198,24 @@ test('"Waiting on the operator" on a quiet project (no manager, no recent work) 
   assert.doesNotMatch(run(w, ['close']).out, /Waiting on the operator" item/);
 });
 
-test('a changed record whose headings do not match its format is warned', () => {
+test('a changed record missing its format\'s sections or frontmatter is blocked (after the save); its wording stays a warning', () => {
   const w = workspace();
   put(w, 'people/Pat Example.md', '---\ntags: [person]\nlast_updated: 2026-12-01\n---\n# Pat Example\n\n## random notes\n\nSomething.\n');
   dailyToday(w);
   const r = run(w, ['close']);
-  assert.match(r.out, /Record format \(formats\/\): people\/Pat Example\.md: sections missing: /);
+  assert.strictEqual(r.code, 2, r.out);
+  assert.match(r.out, /  • people\/Pat Example\.md: sections missing: Who They Are, Where Things Stand, Timeline, Related/);
+  assert.match(r.out, /Record format \(formats\/\): people\/Pat Example\.md: [^|]*extra sections: random notes/, 'an extra section is still only a warning');
+  assert.match(spawnSync('git', ['--git-dir', w.bare, 'show', 'main:people/Pat Example.md'], { encoding: 'utf8' }).stdout, /Pat Example/, 'saved and pushed before the block');
+  put(w, 'people/Pat Example.md', 'No frontmatter here.\n');
+  assert.match(run(w, ['close']).out, /people\/Pat Example\.md: no frontmatter/);
+  const w2 = workspace();   // the same record with every check left at warn
+  setChecks(w2, {});
+  put(w2, 'people/Pat Example.md', '---\ntags: [person]\nlast_updated: 2026-12-01\n---\n# Pat Example\n\n## random notes\n\nSomething.\n');
+  dailyToday(w2);
+  const r2 = run(w2, ['close']);
+  assert.strictEqual(r2.code, 0, r2.out);
+  assert.match(r2.out, /Record format \(formats\/\): people\/Pat Example\.md: sections missing: /);
 });
 
 test('a rule rewritten after the session booted is listed once, so a long-running session re-reads it', () => {
@@ -183,7 +228,7 @@ test('a rule rewritten after the session booted is listed once, so a long-runnin
   fs.appendFileSync(path.join(other, 'playbooks/analyst/SKILL.md'), '\nA new rule.\n'); og('add', '-A'); og('commit', '-qm', 'rule change'); og('push', '-q', 'origin', 'main');
   dailyToday(w);
   const r = run(w, ['close']);
-  assert.match(r.out, /rules changed since you last read them: re-read playbooks\/analyst\/SKILL.md/);
+  assert.match(r.out, /rules changed since you last read them: re-read playbooks\/analyst\/SKILL\.md/);
   dailyToday(w); fs.appendFileSync(path.join(w.ws, `daily/${w.today}-checks.md`), '\nMore.\n');
   assert.doesNotMatch(run(w, ['close']).out, /rules changed since you last read them/, 'listed once, not on every close');
 });
@@ -232,19 +277,20 @@ test('a project manager session (boot --project) is named in the rule-change war
   assert.match(run(w, ['close']).out, /This session is the Atlas project manager\. Role, playbook, format or constitution change/);
 });
 
-test('a new or changed playbook or role that does not match its format in formats/ is warned, never blocked', () => {
+test('a new or changed playbook or role missing sections or frontmatter is blocked; extra sections stay warnings, and a lower-case title is only an extra section', () => {
   const w = workspace();
   put(w, 'playbooks/zz-new/SKILL.md', '# A new playbook\n\n## Notes\n\nDo things.\n');
   fs.appendFileSync(path.join(w.ws, 'roles/project-manager.md'), '\n## stray notes\n\nMore.\n');
   dailyToday(w);
   const r = run(w, ['close'], { HAROLD_ROLE: 'chief-of-staff' });
-  assert.strictEqual(r.code, 0, 'a warning, not a block');
-  assert.match(r.out, /Role and playbook format \(formats\/role\.md, formats\/playbook\.md\): .*playbooks\/zz-new\/SKILL\.md: frontmatter missing: name, description/);
-  assert.match(r.out, /playbooks\/zz-new\/SKILL\.md: [^|]*sections missing: Steps/);
-  assert.match(r.out, /roles\/project-manager\.md: [^|]*extra sections: [^|]*stray notes/);
+  assert.strictEqual(r.code, 2, r.out);
+  assert.match(r.out, /  • playbooks\/zz-new\/SKILL\.md: frontmatter missing: name, description/);
+  assert.match(r.out, /  • playbooks\/zz-new\/SKILL\.md: sections missing: Steps/);
+  assert.match(r.out, /Role and playbook format \(formats\/role\.md, formats\/playbook\.md\): .*roles\/project-manager\.md: [^|]*extra sections: [^|]*stray notes/);
+  assert.doesNotMatch(r.out, /  • roles\/project-manager\.md/, 'the role only has warnings');
   const w2 = workspace();   // nothing touched: silent
   dailyToday(w2);
-  assert.doesNotMatch(run(w2, ['close']).out, /Role and playbook format/);
+  assert.doesNotMatch(run(w2, ['close']).out, /Role and playbook format|⛔/);
 });
 
 test('roles and playbooks: check and boot read every role and SKILL.md from the folders, with no index, and refuse when none is found', () => {
@@ -299,7 +345,7 @@ test('never answer from memory: a last reply with memory wording is warned; quot
 });
 
 // Follow-through: every playbook run leaves a "## Playbook run: <name>" record in a daily note (formats/playbook.md).
-const MEETING = '---\ntags: [meeting]\ndate: 2026-12-05\nproject: Atlas\n---\n# Atlas call\n\n## Action Items\n\n- None.\n';
+const MEETING = '---\ntags: [meeting]\ndate: 2026-12-05\nproject: Atlas\n---\n# Atlas call\n\n## Summary\n\nA call.\n\n## Action Items\n\n- None.\n\n## Key Points\n\n- x\n\n## Related\n\n- x\n';
 const RECORD = (name, tail = '') => `\n## Playbook run: ${name}\n\n- [x] Card found (step 1)\n- [ ] Follow-up drafted (step 9): skipped, nothing owed\n${tail}`;
 const dailyRecord = (w, date, body) => put(w, `daily/${date}-playbook-runs.md`, `---\ntags: [daily]\ndate: ${date}\nproject: Atlas\n---\n\n# Playbook runs\n${body}`);
 
@@ -382,8 +428,11 @@ test('follow-through: a card that only moved (renamed) is not a new card, and a 
   assert.doesNotMatch(out, /Pat Example\.md was filed/, 'a moved card is not a new card');
 });
 
-// Project-page budgets (formats/project.md): characters per section, a check over every active
-// page for the clean-up audit, and appending to Current Status said plainly at close-out. All warnings.
+
+// ── Blocks ──
+// close_checks in the housekeeping settings makes a finding a block. A block never loses work: close commits and pushes
+// first, then sends the session back (Claude Code: exit 2 with the message on stderr; other harnesses: their own block
+// answer; a terminal: exit 2). Never at the final close, never while the push has failed, at most three times in a row.
 const SEVEN = `- **Where it stands:** going.
 - **Just finished:** the first chapter.
 - **Running:** nothing.
@@ -392,7 +441,7 @@ const SEVEN = `- **Where it stands:** going.
 - **Detail:** documents/plan.md
 - **Paused work:** none.
 `;
-const page7 = (stamp, updated, status = SEVEN, details = '### Scope\n\nThings.\n') => `---
+const page7 = (stamp, updated, status = SEVEN, details = '### Scope\n\nThings.\n', history = '- **1 Dec** — started.\n') => `---
 tags: [project]
 status: active
 type: venture
@@ -422,54 +471,178 @@ ${details}
 
 ## History
 
-- **1 Dec** — started.
-`;
-
-test('project pages: a Current Status appended to instead of replaced is said plainly at close-out, never blocking', () => {
-  const w = workspace();
-  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01')); commit(w, 'seven bullets');
-  run(w, ['boot']);
-  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', w.today, SEVEN + '- **Merged 9 Dec** — the maps.\n- Decided the printer.\n'));
+${history}`;
+function hookRun(w, args, input, env = {}) {
+  const clean = { ...process.env };
+  STRIP.forEach(k => delete clean[k]);
+  Object.keys(clean).filter(k => k.startsWith('HAROLD_PATH_')).forEach(k => delete clean[k]);
+  const r = spawnSync(process.execPath, [path.join(w.ws, 'bin/harold'), ...args], {
+    cwd: w.ws, encoding: 'utf8', timeout: 120000, input: JSON.stringify(input),
+    env: { ...clean, HOME: w.home, HAROLD_ENV_FILE: path.join(w.home, 'none'), HAROLD_TZ: 'UTC', ...env },
+  });
+  return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
+}
+const stopHook = (id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/none.jsonl', cwd: '/tmp', hook_event_name: 'Stop', permission_mode: 'default', stop_hook_active: false, ...extra });
+const hookBoot = (w, id) => hookRun(w, ['boot', '--via=claude'], { session_id: id, transcript_path: '/tmp/none.jsonl', cwd: '/tmp', hook_event_name: 'SessionStart', source: 'startup' });
+const originHas = (w, rel) => spawnSync('git', ['--git-dir', w.bare, 'show', `main:${rel}`], { encoding: 'utf8' }).stdout;
+// A session that starts on a seven-bullet page (pushed), boots as Claude Code, then writes `next` and a daily note.
+function pageSession(w, id, next) {
+  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01')); commit(w, 'seven bullets'); w.g('push', '-q');
+  hookBoot(w, id);
+  put(w, 'projects/Atlas/Atlas.md', typeof next === 'function' ? next(w) : next);
   dailyToday(w);
-  const r = run(w, ['close']);
+}
+const APPENDED = w => page7('2026-12-01', w.today, SEVEN + '- **Merged 9 Dec** — the maps.\n');
+
+test('block: a Current Status appended to is sent back in Claude Code with exit 2 and the message on stderr, only after the push', () => {
+  const w = workspace();
+  pageSession(w, 'b-app', APPENDED);
+  const r = hookRun(w, ['close', '--via=claude'], stopHook('b-app'));
+  assert.strictEqual(r.code, 2, r.out + r.err);
+  assert.strictEqual(r.out, '', 'nothing on stdout: Claude Code reads stderr on exit 2');
+  assert.match(r.err, /^⛔ HAROLD CLOSE: your work is saved and pushed, but these 2 must be fixed before this turn ends:/);
+  assert.match(r.err, /  • projects\/Atlas\/Atlas\.md: Current Status has 8 bullets, the format names exactly 7/);
+  assert.match(r.err, /  • projects\/Atlas\/Atlas\.md: Current Status appended to, not replaced \(8 bullets, not 7; dated progress bullets .*"_Updated" stamp was left at 2026-12-01\): replace the section whole/);
+  assert.match(r.err, /attempt 1 of 3/);
+  assert.match(originHas(w, 'projects/Atlas/Atlas.md'), /Merged 9 Dec/, 'pushed before the block');
+  assert.deepStrictEqual(w.g('status', '--porcelain').stdout.split('\n').filter(l => l && !/\.sessions\//.test(l)), [], 'everything committed');
+  // Another harness gets its own block answer; a terminal gets exit 2.
+  const cx = hookRun(w, ['close', '--via=codex'], { ...stopHook('b-app'), turn_id: 't1', last_assistant_message: 'ok' });
+  assert.strictEqual(JSON.parse(cx.out).decision, 'block', cx.out);
+  const t = run(w, ['close']);
+  assert.strictEqual(t.code, 2, t.out);
+});
+
+test('block: a shallow clone without the boot commit still judges only this session\'s own changes', () => {
+  const w = workspace();
+  pageSession(w, 'b-shallow', APPENDED);
+  const f = path.join(w.ws, 'office/logs/.sessions/b-shallow.json');
+  const st = JSON.parse(fs.readFileSync(f, 'utf8')); st.head = '0123456789abcdef0123456789abcdef01234567';
+  fs.writeFileSync(f, JSON.stringify(st));
+  const r = hookRun(w, ['close', '--via=claude'], stopHook('b-shallow'));
+  assert.strictEqual(r.code, 2, r.out + r.err);
+  assert.match(r.err, /projects\/Atlas\/Atlas\.md: Current Status appended to/);
+  assert.match(originHas(w, 'projects/Atlas/Atlas.md'), /Merged 9 Dec/, 'still saved and pushed');
+});
+
+test('block: a page another session changed and this one only pulled never blocks; this session\'s own page still does', () => {
+  const w = workspace();
+  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01')); commit(w, 'seven bullets'); w.g('push', '-q');
+  hookBoot(w, 'b-pull');
+  // Another session, in its own clone, pushes a page that would block (appended, waiting item with no task).
+  const other = path.join(w.dir, 'other');
+  spawnSync('git', ['clone', '-q', w.bare, other]);
+  const og = (...a) => spawnSync('git', a, { cwd: other, encoding: 'utf8' });
+  og('config', 'user.email', 'o@example.com'); og('config', 'user.name', 'Other');
+  fs.writeFileSync(path.join(other, 'projects/Atlas/Atlas.md'), APPENDED(w));
+  og('add', '-A'); og('commit', '-qm', 'other session'); og('push', '-q', 'origin', 'HEAD:main');
+  // This session pulls it in by hand, then does its own clean work.
+  w.g('pull', '-q', '--ff-only');
+  dailyToday(w);
+  const r = hookRun(w, ['close', '--via=claude'], stopHook('b-pull'));
+  assert.notStrictEqual(r.code, 2, r.out + r.err);
+  assert.doesNotMatch(r.out + r.err, /Atlas\.md: Current Status/);
+  // The same page, now changed by this session itself (committed by hand), is judged against the version it pulled.
+  put(w, 'projects/Atlas/Atlas.md', APPENDED(w).replace('- **Merged 9 Dec** — the maps.\n', '- **Merged 9 Dec** — the maps.\n- **Merged 10 Dec** — more.\n'));
+  commit(w, 'my own edit');
+  const r2 = hookRun(w, ['close', '--via=claude'], stopHook('b-pull'));
+  assert.strictEqual(r2.code, 2, r2.out + r2.err);
+  assert.match(r2.err, /Atlas\.md: Current Status has 9 bullets/);
+});
+
+test('block: none while the push has failed (the findings are listed and the failure reported); never at the final close', () => {
+  const w = workspace();
+  pageSession(w, 'b-nopush', APPENDED);
+  w.g('remote', 'set-url', 'origin', path.join(w.dir, 'gone.git'));
+  const r = hookRun(w, ['close', '--via=claude'], stopHook('b-nopush'));
+  assert.strictEqual(r.code, 0, r.err);
+  const out = JSON.parse(r.out);
+  assert.match(out.systemMessage, /PUSH FAILED|NOT PUSHED/);
+  assert.match(out.systemMessage, /must be fixed \(not blocking while the push has failed\)/);
+  w.g('remote', 'set-url', 'origin', w.bare);
+  const fin = hookRun(w, ['close', '--final', '--via=claude'], { ...stopHook('b-nopush'), hook_event_name: 'SessionEnd' });
+  assert.strictEqual(fin.code, 0, fin.err);
+  assert.match(fin.out, /the final close cannot send the session back/);
+});
+
+test('block: at most three times in a row, then the turn may end; a fixed page clears it', () => {
+  const w = workspace();
+  pageSession(w, 'b-loop', APPENDED);
+  for (let i = 1; i <= 3; i++) {
+    const r = hookRun(w, ['close', '--via=claude'], stopHook('b-loop', { stop_hook_active: i > 1 }));
+    assert.strictEqual(r.code, 2, `try ${i}`); assert.match(r.err, new RegExp(`attempt ${i} of 3`));
+  }
+  const fourth = hookRun(w, ['close', '--via=claude'], stopHook('b-loop', { stop_hook_active: true }));
+  assert.strictEqual(fourth.code, 0);
+  assert.match(JSON.parse(fourth.out).systemMessage, /still unfixed after 3 attempts/);
+  const w2 = workspace();
+  pageSession(w2, 'b-fix', APPENDED);
+  assert.strictEqual(hookRun(w2, ['close', '--via=claude'], stopHook('b-fix')).code, 2);
+  put(w2, 'projects/Atlas/Atlas.md', page7(w2.today, w2.today, SEVEN.replace('the first chapter.', 'the maps (merged 9 Dec).')));
+  const fixed = hookRun(w2, ['close', '--via=claude'], stopHook('b-fix', { stop_hook_active: true }));
+  assert.strictEqual(fixed.code, 0, fixed.err);
+  assert.doesNotMatch(fixed.out, /appended to, not replaced/);
+});
+
+test('block: gross size (50% over) blocks; near the limit stays a warning; a page packed into long lines is caught by characters', () => {
+  const w = workspace();
+  const words = n => ('word '.repeat(n) + '\n');
+  pageSession(w, 'b-size', x => page7(x.today, x.today, SEVEN, '### Scope\n\nThings.\n' + words(1400)));   // Details about 7,000: warn
+  let r = run(w, ['close']);
   assert.strictEqual(r.code, 0, r.out);
-  assert.match(r.out, /Project page projects\/Atlas\/Atlas\.md: Current Status appended to, not replaced \(9 bullets, not 7; dated progress bullets .*"_Updated" stamp was left at 2026-12-01\): replace the section whole .* move dated progress to the day's History line/);
-  assert.match(r.out, /Record format \(formats\/\): projects\/Atlas\/Atlas\.md: Current Status has 9 bullets, the format names exactly 7/);
+  assert.match(r.out, /projects\/Atlas\/Atlas\.md: [^|]*Details is 7,0\d\d characters, budget 6,000/);
+  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN, '### Scope\n\nThings.\n' + words(800).repeat(4)));   // about 16,000 in 4 lines
+  r = run(w, ['close']);
+  assert.strictEqual(r.code, 2, r.out);
+  assert.match(r.out, /  • projects\/Atlas\/Atlas\.md: Details is 16,0\d\d characters, over the hard limit of 9,000/);
+  assert.doesNotMatch(r.out, /\d+ lines, budget/, 'the line budget alone would have passed it');
+  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN.replace('going.', 'going. ' + 'x'.repeat(800))));   // status about 1,100: warn
+  r = run(w, ['close']);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(r.out, /Current Status is 1,\d{3} characters, over its limit of 900/);
 });
 
-test('project pages: a Current Status replaced whole with a fresh stamp is not called appending', () => {
+test('block: lines cut from a project page must already be in its archive file or documents/ folder (archive before cutting)', () => {
   const w = workspace();
-  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01')); commit(w, 'seven bullets');
-  run(w, ['boot']);
-  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN.replace('the first chapter.', 'the second chapter (merged 9 Dec).')));
+  const details = '### Scope\n\nThe atlas covers twelve countries.\n\n### Money\n\nThe printer quoted $4,200 for the first run.\n';
+  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01', SEVEN, details, '- **1 Dec** — started.\n- **Week of 23 Nov** — planned.\n')); commit(w, 'page'); w.g('push', '-q');
+  hookBoot(w, 'b-cut');
+  // The Money section and the weekly History line are cut; today's line is new; the 1 Dec line is untouched.
+  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN.replace('the first chapter.', 'the second chapter.'), '### Scope\n\nThe atlas covers twelve countries.\n', `- **${Number(w.today.slice(8))} Dec** — more.\n- **1 Dec** — started.\n`));
   dailyToday(w);
-  const out = run(w, ['close']).out;
-  assert.doesNotMatch(out, /appended to, not replaced/);
-  assert.doesNotMatch(out, /Atlas\.md: [^|]*(Current Status|Details is|page is)/, 'within budget');
+  let r = run(w, ['close']);
+  assert.strictEqual(r.code, 2, r.out);
+  assert.match(r.out, /  • projects\/Atlas\/Atlas\.md: lines removed with no archive copy \(2\): "The printer quoted \$4,200 for the first run\."; "- \*\*Week of 23 Nov\*\* — planned\.": copy each word for word to archive\/projects\/atlas-YYYY-MM\.md \(linked under History\) or into a file in the project's documents\/ folder, then close again/);
+  put(w, 'archive/projects/atlas-2026-12.md', '# Atlas archive\n\n- **Week of 23 Nov** — planned.\n');
+  put(w, 'projects/Atlas/documents/money.md', '# Money\n\nThe printer   quoted $4,200 for the first run.\n');
+  r = run(w, ['close']);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /no archive copy/);
 });
 
-test('project pages: a page packed into long lines is warned by characters at close-out, though its line count passes', () => {
+test('block: a History line rewritten for the same day is merged by design, not cut', () => {
   const w = workspace();
-  const long = ('word '.repeat(800) + '\n').repeat(4);
-  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN, '### Scope\n\n' + long));
-  dailyToday(w);
-  const out = run(w, ['close']).out;
-  assert.match(out, /projects\/Atlas\/Atlas\.md: [^|]*Details is 16,0\d\d characters, budget 6,000/);
-  assert.match(out, /projects\/Atlas\/Atlas\.md: [^|]*page is [\d,]+ characters, budget 12,000/);
-  assert.doesNotMatch(out, /Atlas\.md: [^|]*\d+ lines, budget/, 'the line budget alone would have passed it');
+  const day = n => `- **${n} Dec** — `;
+  pageSession(w, 'b-day', x => page7(x.today, x.today, SEVEN.replace('the first chapter.', 'the second chapter.'), undefined, `${day(1)}started and planned.\n`));
+  assert.strictEqual(run(w, ['close']).code, 0);
 });
 
-test('check --project-pages measures every active project page against its budgets', () => {
+test('check --project-pages measures every active project page; blocks are marked, it still exits 0', () => {
   const w = workspace();
   put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN + '- extra one\n')); commit(w, 'eight bullets');
   const r = run(w, ['check', '--project-pages']);
   assert.strictEqual(r.code, 0, r.out);
-  assert.match(r.out, /1 active project page/);
   assert.match(r.out, /WARN\s+Atlas — projects\/Atlas\/Atlas\.md: [\d,]+ chars, \d+ lines; Current Status \d+ chars in 8 bullets; Details \d+ chars/);
-  assert.match(r.out, /Current Status has 8 bullets, the format names exactly 7/);
   const j = JSON.parse(run(w, ['check', '--project-pages', '--json']).out);
-  assert.strictEqual(j.budgets.page_chars, 12000);
-  assert.deepStrictEqual(j.pages.map(p => [p.name, p.status_bullets]), [['Atlas', 8]]);
-  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today)); commit(w, 'seven');
-  assert.match(run(w, ['check', '--project-pages']).out, /ok\s+Atlas[\s\S]*RESULT: 0 of 1/);
+  assert.strictEqual(j.budgets.page_hard_chars, 18000);
+  assert.deepStrictEqual(j.pages[0].blocks, ['Current Status has 8 bullets, the format names exactly 7']);
+});
+
+test('close_checks left unset: every finding is a warning (a workspace that has not chosen keeps today\'s behaviour)', () => {
+  const w = workspace();
+  setChecks(w, {});
+  pageSession(w, 'b-warn', APPENDED);
+  const r = hookRun(w, ['close', '--via=claude'], stopHook('b-warn'));
+  assert.strictEqual(r.code, 0, r.err);
+  assert.match(JSON.parse(r.out).systemMessage, /Project page projects\/Atlas\/Atlas\.md: Current Status appended to, not replaced/);
 });

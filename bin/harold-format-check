@@ -4,38 +4,45 @@ harold-format-check — check records rewritten into the record formats (the tem
 against their originals, so no fact is lost; and check roles (roles/<name>.md)
 and playbooks (playbooks/<name>/SKILL.md) against formats/role.md and formats/playbook.md.
 
-  bin/harold-format-check [--base <git-rev>] <file>...
+  bin/harold-format-check [--base <git-rev>] [--bases <json: file to git-rev>] <file>...
   bin/harold-format-check "people/Jane Doe.md<-research/jane-doe-dossier.md"   (a merged record)
 
 For each file, compares the working-tree version with the version at --base (default: the repository's first commit) plus any archive file for the record (archive/*/<slug>*.md).
 
 FAIL (must be fixed before committing):
   - a wiki-link, task or decision reference (H-12, D-16, Q2) or URL in the original that is
-    in neither the new record nor its archive file
+    in neither the new record nor its archive file (for a project page, also its documents/ folder, as for
+    archive before cutting)
   - a required section of the type's format missing or out of order; a leftover "### Heartbeat" section or a
     copied FORMAT block; missing frontmatter
-WARN (a person reads these, the fact check decides):
-  - numbers, amounts, percentages and dates in the original not found in the new record or archive (often just
-    reworded, e.g. "Nov 18, 2026" -> "2026-11-18")
-  - over the format's length budget; extra "##" sections; a "##" title not in Title Case (the format's own titles are
-    Title Case and required exactly)
+WARN (a person reads these):
+  - over the format's length budget; extra "##" sections. Title Case needs no check of its own: the format's own titles
+    are Title Case and required exactly. Numbers and dates that changed are not checked either: a rewrite changes facts
+    on purpose, and text cut from a project page must first be archived (below).
   - a project page over its character budgets (formats/project.md; numbers under "size_budgets" → "project_page" in
     tools/jobs/housekeeping.json): Current Status over its warning size or not exactly the format's seven bullets,
-    Details over its budget, the whole page over its budget; and, when compared with --base, a Current Status that was
-    appended to instead of replaced (more than seven bullets, a second status block, dated progress bullets, or an
-    "_Updated" stamp left behind)
+    Details over its budget, the whole page over its budget, each also against a hard limit 50% over (1,400, 9,000 and
+    18,000 characters); and, when compared with --base, a Current Status that was appended to instead of replaced (more
+    than seven bullets, a second status block, dated progress bullets, or an "_Updated" stamp left behind), and lines
+    cut from the page (outside Current Status) that are in neither its archive file nor its documents/ folder
 
   bin/harold-format-check --sizes [--json] <page>...   the project-page checks alone (sizes and structure, no fact
     comparison), one line of measurements per page; bin/harold check --project-pages runs it over every active page.
 
-Roles and playbooks are checked for structure only, never for lost facts, and only ever warned about:
-the sections of their format missing, out of order or not in Title Case, extra sections, the length budget, and for a
+  A finding the "close_checks" setting (tools/jobs/housekeeping.json) makes a block prints as "block" instead of FAIL
+  or warn: the project-page findings above, lines cut from a project page with no archive copy, and a record, role or
+  playbook missing sections, out of order, missing frontmatter or carrying a copied FORMAT block. A block acts only at
+  close-out, after the work is saved and pushed; it never changes this tool's exit code.
+
+Roles and playbooks are checked for structure only, never for lost facts, and warned about, except
+the structural findings the close_checks setting makes blocks:
+the sections of their format missing or out of order, extra sections, the length budget, and for a
 playbook the SKILL.md frontmatter (name matching its folder, a description that says when to use it). Headings inside
 fenced code blocks are not sections.
 
 Exit 0 when nothing FAILs, 1 otherwise.
 """
-import os, re, subprocess, sys, glob, json
+import os, re, subprocess, sys, glob, json, difflib
 import importlib.machinery, importlib.util
 
 ROOT = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip() or os.getcwd()
@@ -48,7 +55,8 @@ BASE_DEFAULT = None  # None: the repository's first commit
 # Project-page budgets (formats/project.md). The numbers live in the housekeeping settings
 # (tools/jobs/housekeeping.json here) under "size_budgets" → "project_page"; these defaults stand in only where a
 # workspace has not set them. Characters are counted as written (Unicode characters, not bytes).
-PAGE_BUDGET_DEFAULTS = {'lines': 120, 'status_chars': 700, 'status_warn_chars': 900, 'status_bullets': 7, 'details_chars': 6000, 'page_chars': 12000}
+PAGE_BUDGET_DEFAULTS = {'lines': 120, 'status_chars': 700, 'status_warn_chars': 900, 'status_bullets': 7, 'details_chars': 6000, 'page_chars': 12000,
+                        'status_hard_chars': 1400, 'details_hard_chars': 9000, 'page_hard_chars': 18000}   # hard: 50% over budget
 def page_budgets():
     b = dict(PAGE_BUDGET_DEFAULTS)
     try:
@@ -58,6 +66,35 @@ def page_budgets():
     except (OSError, ValueError, KeyError, AttributeError): pass
     return b
 PAGE_BUDGETS = page_budgets()
+# Each finding close-out acts on has a severity, warn or block, from one setting: "close_checks" in the housekeeping
+# settings (tools/jobs/housekeeping.json here), {"<finding>": "warn"|"block"} with the findings named in FINDINGS below.
+# Unset means warn, so a workspace that has not chosen keeps its warnings. A block only ever acts at close-out, after the work is saved and
+# pushed: close sends the session back to fix it. It never changes this tool's exit code.
+FINDINGS = (  # (pattern on the message, finding), first match wins
+    (r'Current Status appended', 'page_appended'),
+    (r'Current Status is [\d,]+ characters, over the hard limit', 'page_status_hard'),
+    (r'Current Status is ', 'page_status_size'),
+    (r'Current Status has |Current Status bullets missing', 'page_status_bullets'),
+    (r'Details is [\d,]+ characters, over the hard limit', 'page_details_hard'),
+    (r'Details is ', 'page_details_size'),
+    (r'page is [\d,]+ characters, over the hard limit', 'page_hard'),
+    (r'page is ', 'page_size'),
+    (r'lines removed with no archive copy', 'page_archive_first'),
+    (r'sections missing|sections out of order', 'format_sections'),
+    (r'FORMAT block copied', 'format_block'),
+    (r'no frontmatter|frontmatter missing', 'format_frontmatter'),
+)
+def close_checks_setting():
+    try: v = json.load(open(os.path.join(ROOT, home('housekeeping')), encoding='utf-8')).get('close_checks', {})
+    except (OSError, ValueError, AttributeError): return {}
+    return v if isinstance(v, dict) else {}
+CLOSE_CHECKS = close_checks_setting()
+def finding_key(msg): return next((k for p, k in FINDINGS if re.match(p, msg)), None)
+def severity(msg, setting=None):
+    """'block' or 'warn' for one finding, from the close_checks setting; anything not named there is a warning."""
+    k, v = finding_key(msg), CLOSE_CHECKS if setting is None else setting
+    if not k or not isinstance(v, dict): return 'warn'
+    return 'block' if str(v.get(k, 'warn')).strip().lower() == 'block' else 'warn'
 TYPES = {  # folder -> (template, line budget)
     home('people') + '/': ('person', 50), home('companies') + '/': ('company', 60),
     home('intel') + '/': ('intel', 150), home('meetings') + '/': ('meeting', 80),
@@ -102,8 +139,6 @@ def check_procedure(rel, kind):
     if missing: warns.append(f'sections missing: {", ".join(missing)}')
     order = [h for h in have if h in want]
     if order != [h for h in want if h in have]: warns.append(f'sections out of order: {" / ".join(order)}')
-    notitle = [h for h in have if h != title_case(h)]
-    if notitle: warns.append(f'section titles not in Title Case: {", ".join(notitle)}')
     extra = [h for h in have if h not in want and h not in OPTIONAL.get(t, ())]
     if extra: warns.append(f'extra sections: {", ".join(extra)}')
     n = new.count('\n')
@@ -115,7 +150,6 @@ def project_pages():
     except OSError: return set()
     return set(re.findall(r'(?m)^-\s+card:[ \t]*(.+?)[ \t]*$', t))
 PAGES = project_pages()
-MONTHS = {m: i + 1 for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'])}
 
 def template_headings(t):
     text = open(os.path.join(ROOT, home('templates'), t + '.md'), encoding='utf-8').read().split('<!-- FORMAT')[0]
@@ -152,16 +186,22 @@ def page_size_warnings(text):
     b, m, warns = PAGE_BUDGETS, page_measure(text), []
     st = section(text, 'Current Status')
     if st is not None:
-        if m['status_chars'] > b['status_warn_chars']:
-            warns.append(f"Current Status is {m['status_chars']:,} characters, budget about {b['status_chars']:,} (warned over {b['status_warn_chars']:,}): replace it whole with the seven short bullets; dated progress goes to History, deeper detail to Details or a file in documents/")
+        if m['status_chars'] > b['status_hard_chars']:
+            warns.append(f"Current Status is {m['status_chars']:,} characters, over the hard limit of {b['status_hard_chars']:,} (budget about {b['status_chars']:,}): replace it whole with the seven short bullets; dated progress goes to History, deeper detail to Details or a file in documents/")
+        elif m['status_chars'] > b['status_warn_chars']:
+            warns.append(f"Current Status is {m['status_chars']:,} characters, over its limit of {b['status_warn_chars']:,} (budget about {b['status_chars']:,}): replace it whole with the seven short bullets; dated progress goes to History, deeper detail to Details or a file in documents/")
         want = status_labels()
         have = [mm.group(1).strip() for x in top_bullets(st) for mm in [BULLET_LABEL.match(x)] if mm]
         missing = [w for w in want if w not in have]
         if m['status_bullets'] != b['status_bullets']: warns.append(f"Current Status has {m['status_bullets']} bullets, the format names exactly {b['status_bullets']}{(' (missing: ' + ', '.join(missing) + ')') if missing else ''}")
         elif missing: warns.append(f"Current Status bullets missing: {', '.join(missing)}")
-    if m['details_chars'] is not None and m['details_chars'] > b['details_chars']:
+    if m['details_chars'] is not None and m['details_chars'] > b['details_hard_chars']:
+        warns.append(f"Details is {m['details_chars']:,} characters, over the hard limit of {b['details_hard_chars']:,} (budget {b['details_chars']:,}): move the deeper detail to a file in the project's documents/ folder, summarised and linked from Details")
+    elif m['details_chars'] is not None and m['details_chars'] > b['details_chars']:
         warns.append(f"Details is {m['details_chars']:,} characters, budget {b['details_chars']:,}: move the deeper detail to a file in the project's documents/ folder, summarised and linked from Details")
-    if m['chars'] > b['page_chars']:
+    if m['chars'] > b['page_hard_chars']:
+        warns.append(f"page is {m['chars']:,} characters, over the hard limit of {b['page_hard_chars']:,} (budget {b['page_chars']:,}): rewrite it to the format (the old text goes word for word to the archive file, linked under History)")
+    elif m['chars'] > b['page_chars']:
         warns.append(f"page is {m['chars']:,} characters, budget {b['page_chars']:,}: rewrite it to the format (the old text goes word for word to the archive file, linked under History)")
     return warns
 
@@ -190,15 +230,46 @@ def appended_status(old, new):
     if not why: return []
     return [f"Current Status appended to, not replaced ({'; '.join(why)}): replace the section whole with the format's seven bullets and a fresh \"_Updated\" stamp, and move dated progress to the day's History line"]
 
-SMALL_WORDS = {'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'vs', 'via', 'per', 'with'}
-
-def title_case(h):
-    """A section title in Title Case (Harold's rule): words keep any capitals they have; small words stay lower after the first."""
+def archive_pool(rel):
+    """Where a line cut from a project page may live word for word: archive/projects/<slug>*.md (any month) and every
+    text file under the project's own documents/ and archive/ folders. Whitespace is normalised."""
+    stem = os.path.splitext(os.path.basename(rel))[0].lower()
+    keys = {stem, stem.replace(' ', '-'), re.sub(r'[^a-z0-9]+', '-', stem).strip('-')}
+    files = [f for f in glob.glob(os.path.join(ROOT, home('archive'), 'projects', '*')) if any(os.path.basename(f).lower().startswith(k) for k in keys)]
+    pdir = os.path.dirname(os.path.join(ROOT, rel))
+    for sub in ('documents', 'archive'):
+        for r, _, fs in os.walk(os.path.join(pdir, sub)): files += [os.path.join(r, f) for f in fs]
     out = []
-    for i, w in enumerate(h.split(' ')):
-        if not re.search(r'[A-Za-z]', w) or any(c.isupper() for c in w) or re.search(r'[\d`\[\]_/@\\.:]|https?', w) or (i and w.lower() in SMALL_WORDS): out.append(w)
-        else: out.append('-'.join(p[:1].upper() + p[1:] for p in w.split('-')))
-    return ' '.join(out)
+    for f in files:
+        try:
+            if os.path.getsize(f) <= 4_000_000: out.append(open(f, encoding='utf-8').read())
+        except (OSError, UnicodeDecodeError): pass
+    return ' '.join(' '.join(t.split()) for t in out)
+HISTORY_DAY = re.compile(r'^[-*+]\s+\*\*([^*]+)\*\*')
+def body_lines(text):
+    """A page's lines outside its frontmatter, the old Current Status section and its "_Updated" stamp."""
+    t = re.sub(r'\A---\n.*?\n---\n', '', text, flags=re.S)
+    t = re.sub(r'(?ms)^## Current Status[ \t]*\n.*?(?=^## |\Z)', '', t)
+    return [l.strip() for l in t.split('\n')]
+def archive_first(rel, old, new):
+    """Archive before cutting: every line a session removed from a project page (outside Current
+    Status, which is replaced by design) must already be in the project's archive file or its documents/ folder. A
+    History line rewritten for the same day is merged by design, and a line edited in place is revised, not cut."""
+    now = set(body_lines(new))
+    days = {m.group(1).strip() for l in now for m in [HISTORY_DAY.match(l)] if m}
+    cut = [l for l in body_lines(old) if len(l) >= 4 and l not in now and not re.fullmatch(r'#+ .*|[-*_=|: ]+', l)
+           and not ((m := HISTORY_DAY.match(l)) and m.group(1).strip() in days)]
+    # A line edited in place (a fact fixed, a name changed, a link added) is not a cut: it is still on the page, revised.
+    # It counts as edited when a line added this time is close to it (difflib ratio 0.6) or carries it whole.
+    added = [l for l in now if l not in set(body_lines(old))]
+    cut = [l for l in cut if not any(l in a for a in added) and not difflib.get_close_matches(l, added, n=1, cutoff=0.6)]
+    if not cut: return []
+    pool = archive_pool(rel)
+    lost = [l for l in dict.fromkeys(cut) if ' '.join(l.split()) not in pool]
+    if not lost: return []
+    slug = re.sub(r'[^a-z0-9]+', '-', os.path.splitext(os.path.basename(rel))[0].lower()).strip('-')
+    shown = '; '.join(f'"{l[:70]}{"…" if len(l) > 70 else ""}"' for l in lost[:4])
+    return [f"lines removed with no archive copy ({len(lost)}): {shown}{f' (+{len(lost) - 4} more)' if len(lost) > 4 else ''}: copy each word for word to archive/projects/{slug}-YYYY-MM.md (linked under History) or into a file in the project's documents/ folder, then close again"]
 
 def git_show(rev, rel):
     r = subprocess.run(['git', '-C', ROOT, 'show', f'{rev}:{rel}'], capture_output=True, text=True)
@@ -207,19 +278,6 @@ def git_show(rev, rel):
 def links(t): return {re.split(r'[|#]', m)[0].strip().lower().split('/')[-1] for m in re.findall(r'\[\[([^\]]+)\]\]', t)}
 def refs(t): return set(re.findall(r'\b(?:H|DUS|PRI|D|Q)-\d+\b', t)) | set(re.findall(r'\bL\d{2,}\b', t))
 def urls(t): return {u.rstrip('.,);*`') for u in re.findall(r'https?://[^\s)\]>`"]+', t)}
-
-def dates(t):
-    out = set(re.findall(r'\b\d{4}-\d{2}-\d{2}\b', t))
-    for m, d, y in re.findall(r'\b([A-Z][a-z]{2})[a-z]*\.? (\d{1,2}),? (\d{4})\b', t):
-        if m.lower() in MONTHS: out.add(f'{y}-{MONTHS[m.lower()]:02d}-{int(d):02d}')
-    for d, m, y in re.findall(r'\b(\d{1,2}) ([A-Z][a-z]{2})[a-z]* (\d{4})\b', t):
-        if m.lower() in MONTHS: out.add(f'{y}-{MONTHS[m.lower()]:02d}-{int(d):02d}')
-    return out
-
-def numbers(t):
-    t = re.sub(r'\b\d{4}-\d{2}-\d{2}\b', ' ', t)
-    t = re.sub(r'https?://\S+', ' ', t)
-    return {n.replace(',', '') for n in re.findall(r'\$?\d[\d,]*(?:\.\d+)?\s?(?:%|[KMB]\b|x\b)?', t) if len(re.sub(r'\D', '', n)) >= 2}
 
 FOLD_OVERRIDES = {}
 
@@ -255,16 +313,13 @@ def check(rel, base, src=None):
     new = open(path, encoding='utf-8', errors='replace').read()
     old = git_show(base, src or rel)
     pool = new + '\n' + archive_text(rel)
+    if rel in PAGES: pool += '\n' + archive_pool(rel)   # a project page's cut text may live in its documents/ folder
     if old is not None:
         norm = lambda s: {x.lower() for x in s}
         for name, fn in (('link', links), ('reference', refs), ('URL', urls)):
             miss = sorted(norm(fn(old)) - norm(fn(pool)))
             if name == 'link': miss = [m for m in miss if not folded_into(m, pool)]
             if miss: fails.append(f'{name}s lost: {", ".join(miss[:15])}{" …" if len(miss) > 15 else ""}')
-        nd = sorted(dates(old) - dates(pool) - set(re.findall(r'\b\d{4}-\d{2}-\d{2}\b', pool)))
-        if nd: warns.append(f'dates not found: {", ".join(nd[:15])}')
-        nn = sorted(numbers(old) - numbers(pool))
-        if nn: warns.append(f'numbers not found: {", ".join(nn[:20])}{" …" if len(nn) > 20 else ""}')
     else:
         warns.append(f'not in {base}: new record, no original to compare')
     if not new.startswith('---\n') and os.path.basename(rel) != 'README.md': fails.append('no frontmatter')
@@ -278,8 +333,6 @@ def check(rel, base, src=None):
         if missing: fails.append(f'sections missing: {", ".join(missing)}')
         order = [h for h in have if h in want]
         if order != [h for h in want if h in have]: fails.append(f'sections out of order: {" / ".join(order)}')
-        notitle = [h for h in have if h != title_case(h)]
-        if notitle: warns.append(f'section titles not in Title Case: {", ".join(notitle)}')
         extra = [h for h in have if h not in want and h not in OPTIONAL.get(t, set())]
         if extra: warns.append(f'extra sections: {", ".join(extra)}')
         n = new.count('\n')
@@ -288,7 +341,7 @@ def check(rel, base, src=None):
         if n > budget: warns.append(f'{n} lines, budget about {budget}')
         if t == 'project':
             warns += page_size_warnings(new)
-            if old is not None: warns += appended_status(old, new)
+            if old is not None: warns += appended_status(old, new) + archive_first(rel, old, new)
     return fails, warns
 
 def structure_warnings(rel, new):
@@ -315,13 +368,14 @@ def sizes(argv):
         path = os.path.join(ROOT, rel)
         if not os.path.exists(path): rows.append({'file': rel, 'missing': True, 'warnings': ['file missing']}); continue
         new = open(path, encoding='utf-8', errors='replace').read()
-        rows.append({'file': rel, **page_measure(new), 'warnings': structure_warnings(rel, new) + page_size_warnings(new)})
-    if as_json: print(json.dumps({'budgets': PAGE_BUDGETS, 'pages': rows}, indent=1)); return 0
+        w = structure_warnings(rel, new) + page_size_warnings(new)
+        rows.append({'file': rel, **page_measure(new), 'warnings': w, 'blocks': [x for x in w if severity(x) == 'block']})
+    if as_json: print(json.dumps({'budgets': PAGE_BUDGETS, 'close_checks': CLOSE_CHECKS, 'pages': rows}, indent=1)); return 0
     for r in rows:
         if r.get('missing'): print(f"warn {r['file']}: file missing"); continue
         f = lambda v: 'none' if v is None else f'{v:,}'
         print(f"{'warn' if r['warnings'] else 'ok  '} {r['file']}: {r['chars']:,} chars, {r['lines']} lines; Current Status {f(r['status_chars'])} chars in {f(r['status_bullets'])} bullets; Details {f(r['details_chars'])} chars")
-        for w in r['warnings']: print('  warn ' + w)
+        for w in r['warnings']: print(f'  {severity(w)} ' + w)
     return 0
 
 def main(argv):
@@ -331,16 +385,21 @@ def main(argv):
     if base is None:
         roots = subprocess.run(['git', 'rev-list', '--max-parents=0', 'HEAD'], capture_output=True, text=True, cwd=ROOT).stdout.split()
         base = roots[-1] if roots else 'HEAD'
+    # --bases '{"<file>": "<rev>"}': a base per file (close-out passes the version before this session first changed
+    # each file, so another session's edit it only pulled is never judged as its own); --base covers the rest.
+    bases = {}
+    if argv[:1] == ['--bases']: bases, argv = json.loads(argv[1]), argv[2:]
     bad = 0
     for rel in argv:
         src = None
         if '<-' in rel: rel, src = rel.split('<-', 1); src = os.path.relpath(os.path.abspath(src), ROOT)
         rel = os.path.relpath(os.path.abspath(rel), ROOT)
-        fails, warns = check(rel, base, src)
+        fails, warns = check(rel, bases.get(rel, base), src)
         if src: rel = f'{rel} (facts from {src})'
         print(('FAIL ' if fails else 'ok   ') + rel)
-        for f in fails: print('  FAIL ' + f)
-        for w in warns: print('  warn ' + w)
+        # "block" (the close_checks setting): close-out sends the session back. It never changes this tool's exit code.
+        for f in fails: print('  ' + ('block' if severity(f) == 'block' else 'FAIL') + ' ' + f)
+        for w in warns: print(f'  {severity(w)} ' + w)
         bad += bool(fails)
     print(f'\n{len(argv) - bad} ok, {bad} failing')
     return 1 if bad else 0

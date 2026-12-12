@@ -48,7 +48,8 @@ harness shows it to the agent from its skills folder (`bin/harold-playbook-wirin
   template it fills in, a reference table) but are warned about, so they stay rare.
 - About 250 lines at most; detail beyond that goes to a reference file in the playbook's own folder, linked.
 - A new playbook is proposed to the operator first and written only on their yes (`AGENTS.md`, "Harold changes only when the operator decides").
-  Close warns when a new or changed playbook does not match this format; it never blocks.
+  When a new or changed playbook is missing its frontmatter or a section, or has them out of order, close sends the
+  session back to fix it (after saving; close_checks in tools/jobs/housekeeping.json); anything else it only warns about.
 
 Example (shortened):
 

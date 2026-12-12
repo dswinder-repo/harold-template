@@ -5,13 +5,32 @@
   "prompt": "tools/jobs/housekeeping-prompt.md",
   "size_budgets": {
     "project_page": {
-      "decided": "Project-page budgets (formats/project.md): Current Status about 700 characters in exactly seven bullets, warned over 900; Details up to 6,000 characters; the whole page under 12,000 characters and about 120 lines. Read by bin/harold-format-check; change the numbers to suit you.",
+      "decided": "Project-page budgets (formats/project.md): Current Status about 700 characters in exactly seven bullets, warned over 900; Details up to 6,000 characters; the whole page under 12,000 characters and about 120 lines. Hard limits 50% over budget: 1,400, 9,000 and 18,000 characters. Read by bin/harold-format-check; change the numbers to suit you.",
       "status_chars": 700,
       "status_warn_chars": 900,
       "status_bullets": 7,
       "details_chars": 6000,
       "page_chars": 12000,
-      "lines": 120
+      "lines": 120,
+      "status_hard_chars": 1400,
+      "details_hard_chars": 9000,
+      "page_hard_chars": 18000
     }
+  },
+  "close_checks": {
+    "about": "What close-out does with each finding: \"block\" sends the session back to fix it, after the work is committed and pushed (in a terminal, exit 2 with the message on stderr); \"warn\" lists it; unset is warn. Read by bin/harold and bin/harold-format-check; change any value to suit you.",
+    "page_status_bullets": "block",
+    "page_appended": "block",
+    "page_status_hard": "block",
+    "page_details_hard": "block",
+    "page_hard": "block",
+    "page_status_size": "warn",
+    "page_details_size": "warn",
+    "page_size": "warn",
+    "page_archive_first": "block",
+    "format_sections": "block",
+    "format_frontmatter": "block",
+    "format_block": "block",
+    "waiting_task": "block"
   }
 }

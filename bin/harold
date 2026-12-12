@@ -12,7 +12,8 @@
  *                  alerts, open Blocker tasks. Register the session. `boot --project <name>` is a manager's view of one project.
  *   harold check   the contract test alone (read-only, every supported harness, any cwd)
  *   harold close   pull from origin first; warn about anything unfiled; clear session state;
- *                  commit + push the records. Warns about missing filing; blocks only on a secret or a conflict.
+ *                  commit + push the records. Warns about missing filing; blocks only on a secret or a conflict,
+ *                  and (after saving) on a finding the close_checks setting makes a block.
  *   harold file    deposit knowledge (daily | contact: log an interaction on, or upsert, a person or company card; `crm` is an older name for contact)
  *   harold task    Harold's task list: one card per task in tasks/ (list | create | start | done | cancel | reopen | update)
  *   harold alerts  what needs attention, worked out from the cards each time and never saved [--json]
@@ -612,6 +613,40 @@ function gitChangedSet(root, base) {
   if (d.code !== 0 || u.code !== 0) return null;
   return new Set([...d.out.split('\0'), ...u.out.split('\0')].map(s => s.trim()).filter(Boolean));
 }
+// What THIS session changed, so a block never judges pages other sessions pushed and this one only pulled.
+// Its own work is what is uncommitted now plus the commits this clone made since boot: HEAD's reflog entries written by a
+// commit, an amend or a rebase replaying one ("commit…", "… (pick)", "(reword)", …), never the moves a pull, merge,
+// fetch-and-checkout or reset makes. A merge commit counts only for files it resolved (combined diff). Only commits still in
+// HEAD's history count, so a commit rewritten by a rebase or an amend is counted once, as its new self. Each file's
+// `base` is the version just before this session first changed it (the parent of its first own commit, else HEAD), so
+// a comparison never charges this session with another's edit. null when the reflog cannot be read.
+const OWN_REFLOG = /^commit\b|\((pick|reword|edit|squash|fixup|continue)\)/;
+function ownChanges(root, sinceMs, bootCommit) {
+  const files = new Set(), base = new Map();
+  const u = git(root, ['diff', '--relative', '--name-only', '-z', 'HEAD', '--']), un = git(root, ['ls-files', '-z', '--others', '--exclude-standard']);
+  if (u.code !== 0 || un.code !== 0) return null;
+  const log = git(root, ['log', '-g', '--format=%H%x09%gd%x09%gs', '--date=unix', 'HEAD']);
+  if (log.code !== 0 && git(root, ['rev-parse', '--verify', '--quiet', 'HEAD']).code === 0) return null;
+  const reach = new Set(git(root, ['rev-list', '--max-count=5000', 'HEAD']).out.split('\n').filter(Boolean));
+  // The reflog keeps whole seconds: a second's slack, and the boot commit's own history excluded, settle the boundary.
+  const before = bootCommit && git(root, ['cat-file', '-e', `${bootCommit}^{commit}`]).code === 0
+    ? new Set(git(root, ['rev-list', '--max-count=5000', bootCommit]).out.split('\n').filter(Boolean)) : new Set();
+  const own = [];
+  for (const line of (log.out || '').split('\n')) {
+    const [sha, gd, gs] = line.split('\t'); if (!sha || !gs) continue;
+    const t = Number((gd.match(/\{(\d+)\}/) || [])[1]) * 1000;
+    if (t && t < sinceMs - 1000) break;               // newest first: everything after this is older than the session
+    if (OWN_REFLOG.test(gs) && reach.has(sha) && !before.has(sha) && !own.includes(sha)) own.push(sha);
+  }
+  for (const sha of own.reverse()) {                  // oldest first, so a file's base is before its first own change
+    const parent = git(root, ['rev-parse', '--verify', '--quiet', `${sha}^`]).out;
+    for (const f of git(root, ['diff-tree', '-r', '--cc', '--name-only', '--no-commit-id', '--root', '--relative', sha]).out.split('\n').map(s => s.trim()).filter(Boolean)) {
+      files.add(f); if (!base.has(f) && parent) base.set(f, parent);
+    }
+  }
+  for (const f of [...u.out.split('\0'), ...un.out.split('\0')].map(s => s.trim()).filter(Boolean)) { files.add(f); if (!base.has(f)) base.set(f, 'HEAD'); }
+  return { files, base };
+}
 function statePath(root, id) { return path.join(root, STATE_DIR, `${id.replace(/[^A-Za-z0-9_-]/g, '_')}.json`); }
 function loadState(root, id) { try { return JSON.parse(readFull(statePath(root, id))); } catch (_) { return null; } }
 function saveState(root, id, st) { const p = statePath(root, id); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(st, null, 2)); }
@@ -791,10 +826,10 @@ function cmdCheckProjectPages(root, today, opts) {
   if (opts.json) { console.log(JSON.stringify({ today: today.iso, derived: dp.ok, budgets, pages: out }, null, 1)); return 0; }
   const n = v => v == null ? '–' : Number(v).toLocaleString('en-US');
   const buf = [`harold check --project-pages — ${today.iso}: ${out.length} active project page(s)${dp.ok ? '' : ` (derived status unavailable: ${dp.err}; the map's status: active stands in)`}`];
-  if (budgets.page_chars) buf.push(`budgets: page ${n(budgets.page_chars)} chars and about ${budgets.lines} lines; Current Status about ${n(budgets.status_chars)} chars (warned over ${n(budgets.status_warn_chars)}) in ${budgets.status_bullets} bullets; Details ${n(budgets.details_chars)} chars`);
+  if (budgets.page_chars) buf.push(`budgets: page ${n(budgets.page_chars)} chars and about ${budgets.lines} lines; Current Status about ${n(budgets.status_chars)} chars (warned over ${n(budgets.status_warn_chars)}, blocked over ${n(budgets.status_hard_chars)}) in ${budgets.status_bullets} bullets; Details ${n(budgets.details_chars)} chars (blocked over ${n(budgets.details_hard_chars)}); page blocked over ${n(budgets.page_hard_chars)}`);
   for (const x of out) {
     buf.push(`${(x.warnings || []).length ? 'WARN' : 'ok  '}  ${x.name} — ${x.file || 'no page'}${x.file ? `: ${n(x.chars)} chars, ${n(x.lines)} lines; Current Status ${n(x.status_chars)} chars in ${n(x.status_bullets)} bullets; Details ${n(x.details_chars)} chars` : ''}`);
-    (x.warnings || []).forEach(w => buf.push(`      ${w}`));
+    (x.warnings || []).forEach(w => buf.push(`      ${(x.blocks || []).includes(w) ? 'block' : 'warn '} ${w}`));
   }
   buf.push(`RESULT: ${over.length} of ${out.length} over budget or off the format`);
   console.log(buf.join('\n'));
@@ -1939,13 +1974,17 @@ function memoryRelianceLines(hook) {
 // "Waiting on the operator" items on a project page each have an open task card (by H-ref, or sharing key words with a card of that project).
 const WAIT_STOP = new Set(['waiting', 'decision', 'needs', 'about', 'which', 'their', 'there', 'would', 'before', 'after', 'whether', 'until', 'other', 'these', 'those', 'while', 'being', 'going']);
 const keyWords = t => [...new Set(String(t).toLowerCase().match(/[a-z]{5,}/g) || [])].filter(w => !WAIT_STOP.has(w));
-function waitingWithoutTaskLines(root, changed) {
+// Every item in a changed active project page's "Waiting on the operator" line names its task number (H-123), and the task
+// exists and is open (formats/project.md). Keyword matching against the project's open tasks is
+// only a hint in the message. A block when close_checks.waiting_task is "block", else a warning.
+function waitingWithoutTaskLines(root, changed, blocks = []) {
   // Only pages changed in this close are checked, so a session is told about the page it just wrote, not every page every time.
   const touched = Array.isArray(changed) ? new Set(changed) : null;
   const { projects } = loadProjects(root); if (!projects || !projects.length) return [];
-  const open = openTasks(taskCards(root)), refs = new Set(open.map(t => t.ref));
+  const cards = taskCards(root), byRef = new Map([...archivedTaskCards(root), ...cards].map(t => [t.ref.toUpperCase(), t]));
+  const open = openTasks(cards);
   const out = [];
-  // Only active projects (a manager running, or work within HAROLD_PULSE_DAYS) are nagged; quiet ones never are.
+  // Only active projects (a manager running, or work within HAROLD_PULSE_DAYS) are checked; quiet ones never are.
   const dp = derivedProjects(root, projects);
   for (const p of projects) {
     if (['archived', 'autonomous'].includes(setStatusWord(p))) continue;
@@ -1955,19 +1994,32 @@ function waitingWithoutTaskLines(root, changed) {
     const m = readFull(path.join(root, page)).match(/^\s*[-*]\s+\*\*Waiting on the operator:?\*\*:?\s*(.+)$/mi); if (!m) continue;
     const val = m[1].trim(); if (/^(nothing|none|no\b|n\/a|—|-|\.)/i.test(val)) continue;
     const mine = open.filter(t => String(t.project || '').toLowerCase() === p.name.toLowerCase());
-    const missing = val.split(/;\s+|\s\(\d\)\s/).map(x => x.trim()).filter(x => x.length >= 8).filter(item => {
-      if ((item.match(/\bH-\d+\b/gi) || []).some(r => refs.has(r.toUpperCase()))) return false;
+    const bad = [];
+    for (const item of val.split(/;\s+|\s\(\d\)\s/).map(x => x.trim()).filter(x => x.length >= 3)) {
+      const refs = [...new Set((item.match(/\bH-\d+\b/gi) || []).map(r => r.toUpperCase()))];
+      const short = `"${item.slice(0, 60)}${item.length > 60 ? '…' : ''}"`;
+      if (refs.length) {
+        const wrong = refs.filter(r => !byRef.has(r) || !TASK_OPEN.includes(byRef.get(r).status));
+        if (wrong.length) bad.push(`${short} names ${wrong.map(r => byRef.has(r) ? `${r}, which is ${byRef.get(r).status}` : `${r}, which does not exist`).join(' and ')}`);
+        continue;
+      }
       const kw = keyWords(item), need = Math.min(2, kw.length);
-      return !mine.some(t => { const tw = new Set(keyWords(`${t.title} ${t.text.slice(0, 600)}`)); return need > 0 && kw.filter(w => tw.has(w)).length >= need; });
-    });
-    if (missing.length) out.push(`${p.name}: ${missing.slice(0, 2).map(x => `"${x.slice(0, 60)}"`).join(', ')}`);
+      const guess = mine.find(t => { const tw = new Set(keyWords(`${t.title} ${t.text.slice(0, 600)}`)); return need > 0 && kw.filter(w => tw.has(w)).length >= need; });
+      bad.push(`${short} names no task${guess ? ` (perhaps ${guess.ref} "${guess.title.slice(0, 50)}")` : ''}`);
+    }
+    if (bad.length) out.push(`${page}: ${bad.slice(0, 3).join('; ')}${bad.length > 3 ? ` (+${bad.length - 3} more)` : ''}`);
   }
-  return out.length ? [`"Waiting on the operator" item(s) with no open task card (create one with bin/harold task create, project set): ${out.slice(0, 6).join('; ')}${out.length > 6 ? ` (+${out.length - 6} more)` : ''}`] : [];
+  if (!out.length) return [];
+  const how = `each item must name its open task, e.g. "the vendor choice (H-123, asked 9 Dec)"; make one with ${CLI(root)} task create "<title>" --project <name>`;
+  if (closeCheckSeverity(root, 'waiting_task') === 'block') { out.forEach(o => blocks.push(`"Waiting on the operator" without an open task: ${o} (${how})`)); return []; }
+  return [`"Waiting on the operator" item(s) that name no open task (${how}): ${out.slice(0, 6).join(' | ')}${out.length > 6 ? ` (+${out.length - 6} more)` : ''}`];
 }
 // Records changed this session against the headings of their format in the templates home (formats/ here), and roles and
 // playbooks changed this session against formats/role.md and formats/playbook.md (bin/harold-format-check). Only the structure
-// findings are shown; its fact-loss findings are for a person rewriting a record. Warnings, never a block.
-function formatWarningLines(root, changed, base) {
+// findings are shown; its lost-link findings are for a person rewriting a record. Warnings, except that a finding
+// close_checks makes a block (bin/harold-format-check prints it as "block") goes to `blocks` instead: close saves and
+// pushes everything first, then sends the session back to fix the file.
+function formatWarningLines(root, changed, base, blocks = []) {
   const { projects } = loadProjects(root);
   const cards = new Set((projects || []).map(p => p.card).filter(Boolean));
   const homes = ['people', 'companies', 'intel', 'meetings'].map(k => { try { return L(k) + '/'; } catch (_) { return null; } }).filter(Boolean);
@@ -1978,15 +2030,18 @@ function formatWarningLines(root, changed, base) {
   const fmt = k => exists(`${L('templates')}/${k}.md`);   // a repository without the role or playbook format is not checked against one
   const procs = changed.filter(f => ((isRole(f) && fmt('role')) || (isPlaybook(f) && fmt('playbook'))) && exists(f));
   const tool = path.join(root, 'bin', 'harold-format-check');
-  const files = [...records, ...procs];
+  const files = [...new Set([...records, ...procs])];   // a path can appear twice in the changed list
   if (!files.length || !fs.existsSync(tool)) return [];
-  const r = spawnSync('python3', [tool, '--base', base || 'HEAD', ...files], { cwd: root, encoding: 'utf8', timeout: 60000 });
+  // base: one commit for every file, or a Map of each file's own base (ownChanges), passed as --bases.
+  const baseArgs = base instanceof Map ? ['--base', 'HEAD', '--bases', JSON.stringify(Object.fromEntries(files.filter(f => base.has(f)).map(f => [f, base.get(f)])))] : ['--base', base || 'HEAD'];
+  const r = spawnSync('python3', [tool, ...baseArgs, ...files], { cwd: root, encoding: 'utf8', timeout: 60000 });
   if (r.error || !r.stdout) return [];
   const out = []; let cur = null;
   for (const line of r.stdout.split('\n')) {
     const h = line.match(/^(?:FAIL|ok)\s+(\S.*)$/); if (h) { cur = { file: h[1], bits: [] }; out.push(cur); continue; }
+    const bl = line.match(/^\s+block\s+(.+)$/); if (bl && cur) { const b = `${cur.file}: ${bl[1]}`; if (!blocks.includes(b)) blocks.push(b); continue; }
     const d = line.match(/^\s+(?:FAIL|warn)\s+(.+)$/);
-    if (d && cur && /^(sections missing|sections out of order|section titles not in Title Case|extra sections|no frontmatter|frontmatter|title is not|no \*\*|leftover|FORMAT block|\d+ lines, budget|Current Status |Details is [\d,]+ characters|page is [\d,]+ characters)/.test(d[1])) cur.bits.push(d[1]);
+    if (d && cur && /^(sections missing|sections out of order|extra sections|no frontmatter|frontmatter|title is not|no \*\*|leftover|FORMAT block|\d+ lines, budget|Current Status |Details is [\d,]+ characters|page is [\d,]+ characters)/.test(d[1])) cur.bits.push(d[1]);
   }
   // A Current Status grown by appending is said plainly, one line per page, apart from the format list.
   const appended = [];
@@ -2174,6 +2229,21 @@ function ruleGuardLines(root, st, sinceMs, sinceBase) {
   return [`${who}Role, playbook, format or constitution change(s): ${list}. Only the Chief of Staff edits roles, playbooks, formats and AGENTS.md; if this is not the Chief of Staff, revert and propose it to the Chief of Staff instead.`];
 }
 
+const BLOCK_TRIES = 3;   // blocks in a row before close stops sending the session back
+// What close-out does with one finding: "block" or "warn", from "close_checks" in the housekeeping settings
+// (tools/jobs/housekeeping.json here). Unset is "warn". bin/harold-format-check reads the same setting.
+function closeCheckSeverity(root, key) {
+  const c = readHousekeeping(root).close_checks;
+  return c && typeof c === 'object' && String(c[key] || '').trim().toLowerCase() === 'block' ? 'block' : 'warn';
+}
+// A close-out block. Claude Code: exit 2 with the message on stderr, which its Stop hook reads as "do not stop" and
+// hands to the model. Every other harness: its own block answer
+// (closeReply). A terminal: the summary on stdout, the refusal on stderr, exit 2.
+function closeBlockReply(hook, why, full) {
+  if (!hook) { console.log(full); console.error(why); return 2; }
+  if (hook._harness === 'claude') { console.error(`${why}\n\n${full}`); return 2; }
+  return closeReply(hook, 'block', `${why}\n\n${full}`);
+}
 function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   // A scheduled job, not a session, on any machine: the job is the unit of work (see currentJob).
   const job = currentJob(root, today);
@@ -2185,7 +2255,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   if (!st && sess.lastBoot) st = { id, bootedAtMs: sess.lastBoot.bootedAtMs, head: sess.lastBoot.head, blocks: 0 };
   const final = !!opts.final;
   const stopHookActive = !!(hook && hook.stop_hook_active);
-  const problems = [], notes = [];
+  const problems = [], notes = [], closeBlocks = [];
   const nowMs = Date.now();
   if (st && st.lastCloseOkMs && nowMs - st.lastCloseOkMs < 20000 && !final) {
     if (hook) closeReply(hook, 'ok'); else console.log('harold close: already closed cleanly seconds ago, nothing to do');
@@ -2223,7 +2293,11 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   // 2. knowledge changed this session → today's daily note must exist and be fresh
   const kbDirs = knowledgeDirs(root);
   const sinceBase = gitChangedSet(root, baseCommit);
-  const changed = changedSince(root, sinceMs, kbDirs).filter(f => !f.startsWith(`${L('daily')}/`) && !f.startsWith(STATE_DIR) && f !== L('graph') && !f.endsWith('search.db') && !isHeartbeatPath(f) && (!sinceBase || sinceBase.has(f)));
+  // Only this session's own changes count, never what it pulled from other sessions (ownChanges); without a readable
+  // reflog, the older measure against the boot commit, and no block (below).
+  const own = (() => { try { return ownChanges(root, sinceMs, st ? st.head : null); } catch (_) { return null; } })();
+  const mine = own ? own.files : sinceBase;
+  const changed = changedSince(root, sinceMs, kbDirs).filter(f => !f.startsWith(`${L('daily')}/`) && !f.startsWith(STATE_DIR) && f !== L('graph') && !f.endsWith('search.db') && !isHeartbeatPath(f) && (!mine || mine.has(f)));
   // 2a. new work must belong to a project. A synthesis note or decision filed this session names its project in
   // frontmatter (`project: <name, alias or folder from office/projects.md>`, or `project: global`), and a new
   // top-level folder must be a project's folder. Without this a venture lived for days as a person card plus a loose
@@ -2247,10 +2321,16 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
     const unmapped = tops.filter(t => !shared.has(t) && !pj.some(p => (p.folder || '').split('/')[0] === t));
     if (unmapped.length) problems.push(`new top-level folder(s) with no project in ${L('projects_map')}: ${unmapped.join(', ')}. Run ${procPath('project-intake')} (map entry, project page) or move the files under an existing project's folder.`);
   }
-  // 2b. project pages kept current, waiting items tied to tasks, records in their format. Warnings, never a block.
-  for (const fn of [() => stalePageLines(root), () => waitingWithoutTaskLines(root, changed), () => formatWarningLines(root, changed, baseCommit), () => playbookWiringLines(root), () => ruleGuardLines(root, st, sinceMs, sinceBase), () => memoryRelianceLines(hook), () => followThroughLines(root, today.iso)]) {
+  // 2b. project pages kept current, waiting items tied to tasks, records in their format. Warnings; a finding the
+  //     close_checks setting makes a block is collected in closeBlocks and acts only after the save (below).
+  //     They judge only this session's own changes, each against its version before this session touched it. When close
+  //     cannot tell what this session changed (no readable reflog), the findings are listed but never block, so no
+  //     session is sent back for pages it never touched.
+  const pageBlocks = own ? closeBlocks : [];
+  for (const fn of [() => stalePageLines(root), () => waitingWithoutTaskLines(root, changed, pageBlocks), () => formatWarningLines(root, changed, own ? own.base : baseCommit, pageBlocks), () => playbookWiringLines(root), () => ruleGuardLines(root, st, sinceMs, sinceBase), () => memoryRelianceLines(hook), () => followThroughLines(root, today.iso)]) {
     try { problems.push(...fn()); } catch (e) { notes.push(`a close check could not run: ${String(e.message).slice(0, 100)}`); }
   }
+  if (!own && pageBlocks.length) problems.push(`not blocking: close cannot tell which files this session changed (git's reflog could not be read). These would otherwise send it back: ${pageBlocks.slice(0, 6).join(' | ')}${pageBlocks.length > 6 ? ` (+${pageBlocks.length - 6} more)` : ''}`);
   const dailyDir = path.join(root, L('daily'));
   const todaysNotes = fs.existsSync(dailyDir) ? fs.readdirSync(dailyDir).filter(f => f.startsWith(today.iso)) : [];
   const freshNote = todaysNotes.some(f => fs.statSync(path.join(dailyDir, f)).mtimeMs >= sinceMs);
@@ -2379,9 +2459,19 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   }
   st = st || { id, bootedAtMs: bootMs, blocks: 0 };
   const isHook = !!hook;
-  // Instruction-first: filing problems are a printed warning list, never a block. The work is saved either way.
+  // Instruction-first: filing problems are a printed warning list, never a block. The work is saved either way. The
+  // exceptions are the findings the close_checks setting makes blocks (closeCheckSeverity). A block never loses work:
+  // it acts only once everything is committed and pushed, then sends the session back to fix what it names. When the
+  // push itself failed, the block waits (the findings are listed and the push failure is reported), so no session is
+  // held while its work is unpushed. Never at the final close (nothing can be sent back), and at most BLOCK_TRIES
+  // times in a row, so a finding a session cannot fix never traps it: after that the findings fall back to the
+  // warning list.
+  const pushOk = !/^((PUSH|SAVE) FAILED|NOT PUSHED)/.test(gitNote);
+  st.closeBlocks = closeBlocks.length ? (st.closeBlocks || 0) + 1 : 0;
+  const blocking = closeBlocks.length > 0 && !final && pushOk && st.closeBlocks <= BLOCK_TRIES;
+  if (closeBlocks.length && !blocking) problems.push(`must be fixed (${final ? 'the final close cannot send the session back' : !pushOk ? 'not blocking while the push has failed' : `still unfixed after ${BLOCK_TRIES} attempts`}); fix in the next session: ${closeBlocks.join(' | ')}`);
   const warnList = problems.length ? `⚠ HAROLD CLOSE: filing not complete. Fix when you can (nothing is blocked, the work was saved):\n` + problems.map(p => `  • ${p}`).join('\n') : '';
-  st.blocks = 0; if (problems.length) st.lastProblems = problems.slice(0, 8); else { delete st.lastProblems; st.lastCloseOkMs = Date.now(); }
+  st.blocks = 0; if (problems.length || blocking) st.lastProblems = [...closeBlocks, ...problems].slice(0, 8); else { delete st.lastProblems; st.lastCloseOkMs = Date.now(); }
   if (final) {
     try { fs.unlinkSync(statePath(root, id)); } catch (_) {}
     const lb = readLastBoot(root); if (lb && lb.id === id) { try { fs.unlinkSync(path.join(root, LAST_BOOT)); } catch (_) {} }
@@ -2389,6 +2479,10 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   const summary = [`harold close ${final ? '(final) ' : ''}OK — ${today.iso} ${today.hm}`, ...notes.map(n => `  ${n}`), `  git: ${gitNote || 'skipped'}`].filter(Boolean).join('\n');
   const pushFailed = /^((PUSH|SAVE) FAILED|NOT PUSHED)/.test(gitNote);
   const full = warnList ? `${summary}\n${warnList}` : summary;
+  if (blocking) {
+    const why = `⛔ HAROLD CLOSE: your work is saved and pushed, but ${closeBlocks.length === 1 ? 'this must' : `these ${closeBlocks.length} must`} be fixed before this turn ends:\n` + closeBlocks.map(b => `  • ${b}`).join('\n') + `\nFix ${closeBlocks.length === 1 ? 'it' : 'them'}, then end your turn again (attempt ${st.closeBlocks} of ${BLOCK_TRIES}).`;
+    return closeBlockReply(hook, why, full);
+  }
   if (isHook) { return closeReply(hook, pushFailed || warnList ? 'notice' : 'ok', pushFailed || warnList ? full : ''); }
   console.log(full); return pushFailed ? 1 : 0;
 }
