@@ -1950,21 +1950,47 @@ function cmdHeartbeats(root, today, args) {
 // One close per session at a time. Two wirings of the same Stop event (project hooks plus another tool's plugin, or a
 // harness that loads another tool's hook file) can start close twice at once, and two closes racing
 // through git add/commit/push corrupt each other. The second one steps aside; the first does the work.
+// The lock (a folder, made atomically) holds owner.json: the close's pid, host and boot id. A close cut off by a container
+// restart left its lock behind, and every close for five minutes stepped aside for a process that no longer existed.
+// So a lock whose process is gone, or that was taken on another host or boot (a pid reused in a new
+// container is not the old close), is stale at once and taken over, with a note. A live lock is respected; the
+// five-minute age limit stays as the backstop, and is the only rule for a lock with no owner.json.
+const CLOSE_LOCK_MAX_MS = 300000;
+function bootId() { try { return fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch (_) { return ''; } }
+function closeLockOwner() { return { pid: process.pid, host: os.hostname(), boot: bootId(), at: new Date().toISOString() }; }
+function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+// Why a held lock is stale ('' when it is live and must be respected).
+function closeLockStale(lock) {
+  let age = 0; try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch (_) { return 'it is gone'; }
+  if (age >= CLOSE_LOCK_MAX_MS) return `it is ${Math.round(age / 60000)} min old`;
+  let o = null; try { o = JSON.parse(fs.readFileSync(path.join(lock, 'owner.json'), 'utf8')); } catch (_) {}
+  if (!o || !Number.isInteger(o.pid)) return '';                                   // no owner (yet, or an older lock): age alone
+  if (o.host && o.host !== os.hostname()) return `it was taken on another host (${o.host})`;
+  const b = bootId(); if (o.boot && b && o.boot !== b) return 'it was taken before this machine restarted';
+  if (!pidAlive(o.pid)) return `its close (pid ${o.pid}) is no longer running`;
+  return '';
+}
+function takeCloseLock(lock) {
+  fs.mkdirSync(lock);
+  try { fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify(closeLockOwner()) + '\n'); } catch (_) {}
+}
 function cmdClose(root, today, opts, hook) {
   const sess = closeSession(root, hook);
   const lock = statePath(root, sess.id).replace(/\.json$/, '.closing');
-  try { fs.mkdirSync(path.dirname(lock), { recursive: true }); fs.mkdirSync(lock); }
+  try { fs.mkdirSync(path.dirname(lock), { recursive: true }); takeCloseLock(lock); }
   catch (e) {
-    let fresh = false; try { fresh = Date.now() - fs.statSync(lock).mtimeMs < 300000; } catch (_) {}
+    const stale = closeLockStale(lock);
+    let fresh = !stale;
     // The final close must still run (it ends the session): wait up to 2 minutes for the other close to finish.
     if (fresh && opts.final) {
       const until = Date.now() + 120000, nap = new Int32Array(new SharedArrayBuffer(4));
       while (fs.existsSync(lock) && Date.now() < until) Atomics.wait(nap, 0, 0, 500);
-      try { fs.mkdirSync(lock); fresh = false; } catch (_) {}
+      try { takeCloseLock(lock); fresh = false; } catch (_) {}
       if (!fresh) { try { return closeOnce(root, today, opts, hook, sess); } finally { try { fs.rmSync(lock, { recursive: true, force: true }); } catch (_) {} } }
     }
     if (fresh) { if (hook) closeReply(hook, 'ok'); else console.log('harold close: another close for this session is running right now; it does the work'); return 0; }
-    try { fs.rmSync(lock, { recursive: true, force: true }); fs.mkdirSync(lock); } catch (_) {}
+    try { fs.rmSync(lock, { recursive: true, force: true }); takeCloseLock(lock); } catch (_) {}
+    opts = { ...opts, lockNote: `took over a stale close lock: ${stale}` };
   }
   try { return closeOnce(root, today, opts, hook, sess); } finally { try { fs.rmSync(lock, { recursive: true, force: true }); } catch (_) {} }
 }
@@ -2363,6 +2389,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   const baseCommit = st ? st.head : gitHead(root);
   if (sess.lastBoot && !explicitSessionId(hook)) notes.push(`no session id from the harness: using the latest boot in this repository (${sess.lastBoot.bootedAt || new Date(sess.lastBoot.bootedAtMs).toISOString()})`);
   if (!st) notes.push('no boot record in this repository (boot did not run) — only uncommitted changes from the last 6h count');
+  if (opts.lockNote) notes.push(opts.lockNote);
   // A harness that never shows session-start output to the model (HARNESSES[].noStartContext): until the agent has
   // run boot itself, it is working without its instructions.
   if (hook && (HARNESSES[hook._harness] || {}).noStartContext && st && st.contextDelivered === false && !st.adoptedAt) problems.push(`Harold's context is not loaded: ${hook._harness} does not pass session-start hook output to the model. Run ${CLI(root)} boot now, read what it prints, and check your work against it before you finish.`);

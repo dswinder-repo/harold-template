@@ -181,6 +181,52 @@ test('A second close for the same session while one is running steps aside', () 
   assert.ok(!fs.existsSync(lock), 'close releases its lock');
 });
 
+// A close cut off by a container restart left its lock behind, and every close stepped aside for five minutes. The lock
+// names its owner (pid, host, boot id): a dead or foreign owner is stale at once; a live one blocks; a lock with no owner
+// expires on age only.
+function staleLockCase(w, id, owner, ageMs = 0) {
+  run(w, ['boot'], '', { HAROLD_SESSION_ID: id });
+  dirty(w); daily(w);
+  const lock = path.join(w.ws, `office/logs/.sessions/${id}.closing`);
+  fs.mkdirSync(lock, { recursive: true });
+  if (owner) fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify(owner));
+  if (ageMs) { const t = (Date.now() - ageMs) / 1000; fs.utimesSync(lock, t, t); }
+  const r = run(w, ['close'], '', { HAROLD_SESSION_ID: id });
+  return { r, lock };
+}
+const here = () => { let boot = ''; try { boot = fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch (_) {} return { host: os.hostname(), boot }; };
+
+test('a close lock whose process is gone is taken over at once', () => {
+  const dead = spawnSync(process.execPath, ['-e', '0']).pid;
+  const { r, lock } = staleLockCase(workspace(), 'lock-dead', { pid: dead, ...here() });
+  assert.match(r.out, /took over a stale close lock: its close \(pid \d+\) is no longer running/);
+  assert.match(r.out, /harold close OK/);
+  assert.ok(!fs.existsSync(lock), 'the lock is released after the close');
+});
+
+test('a close lock held by a live process blocks', () => {
+  const { r, lock } = staleLockCase(workspace(), 'lock-live', { pid: process.pid, ...here() });
+  assert.match(r.out, /another close for this session is running right now/);
+  assert.ok(fs.existsSync(lock), 'a live lock is left alone');
+});
+
+test('a close lock taken on another host, or before a restart, is taken over even if its pid is in use here', () => {
+  const host = staleLockCase(workspace(), 'lock-host', { pid: process.pid, host: 'some-other-container', boot: here().boot });
+  assert.match(host.r.out, /took over a stale close lock: it was taken on another host \(some-other-container\)/);
+  if (here().boot) {
+    const boot = staleLockCase(workspace(), 'lock-boot', { pid: process.pid, host: os.hostname(), boot: 'an-earlier-boot' });
+    assert.match(boot.r.out, /took over a stale close lock: it was taken before this machine restarted/);
+  }
+});
+
+test('a close lock with no owner (the older format) still blocks while young and expires on age', () => {
+  const young = staleLockCase(workspace(), 'lock-young', null);
+  assert.match(young.r.out, /another close for this session is running right now/);
+  const old = staleLockCase(workspace(), 'lock-old', null, 6 * 60000);
+  assert.match(old.r.out, /took over a stale close lock: it is 6 min old/);
+  assert.match(old.r.out, /harold close OK/);
+});
+
 test('Close never loops: every attempt warns and returns, however many times the filing is left undone', () => {
   const w = workspace();
   run(w, ['boot', '--via=claude'], claude('SessionStart', 'loop-1'));
