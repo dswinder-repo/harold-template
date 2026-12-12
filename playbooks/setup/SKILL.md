@@ -51,6 +51,8 @@ Ask for the operator's name (as Harold should address them) and their time zone 
 
 Then make the operator's own person card, `people/<Their Name>.md`, in the format of `formats/person.md` (type `team`, no warmth), with their location and anything they say about how drafts should read. Other playbooks read it for the operator's own context and style rules.
 
+Record the new card in today's daily note under `## Playbook run: contacts`, naming it, with the contacts playbook's completion checklist (`playbooks/contacts/SKILL.md`) ticked or marked skipped with the reason. For the operator's own card the duplicate check, the analyst handoff, the interaction, the commitments and the corrections do not apply: mark each of those items not applicable. Do the same for any person or company card setup makes directly rather than through the contacts playbook. Close checks that every new card was followed through, so the first close then passes clean.
+
 ### 4. Where Tasks and Contacts Live
 
 Harold keeps tasks and contacts itself, as cards. Someone who already uses a task manager or a CRM should not end up with two lists, so ask once, in plain words:
@@ -110,7 +112,7 @@ When you finish, write this checklist into today's daily note under '## Playbook
 
 - [ ] `origin` is the operator's own private repository, and a push to it worked (step 1)
 - [ ] Git name and email set (step 2)
-- [ ] `HAROLD_TZ` and the operator's name written to `office/settings`, and the operator's person card made (step 3)
+- [ ] `HAROLD_TZ` and the operator's name written to `office/settings`, and the operator's person card made and recorded under `## Playbook run: contacts` (step 3)
 - [ ] `HAROLD_TASKS` and `HAROLD_CONTACTS` set, and any named tool's connector checked (step 4)
 - [ ] The operator's harnesses wired with their one-time steps done, and the playbook folders synced (step 5)
 - [ ] `bin/harold update` run once, so `tools/upstream.json` records the baseline (step 6)
