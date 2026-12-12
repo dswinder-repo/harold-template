@@ -15,7 +15,7 @@ name: Harold scheduled job
 #      with bin/harold boot and to finish with bin/harold close.
 #   2. Edit the two lines marked EDIT below: the cron (UTC) and PROMPT_FILE. For several jobs, copy this file
 #      under another name, one per job.
-#   3. Copy it into .github/workflows/ and commit:  cp .github/workflows-optional/scheduled-job.yml .github/workflows/
+#   3. Copy it into .github/workflows/ and commit:  mkdir -p .github/workflows && cp .github/workflows-optional/scheduled-job.yml .github/workflows/
 #   4. Add the model secret for your agent and, if it is not Claude, the variable HAROLD_AGENT. The secrets, per
 #      agent, are listed at the top of morning-brief.yml (for example CLAUDE_CODE_OAUTH_TOKEN, CODEX_AUTH_JSON,
 #      GROK_AUTH_JSON, KIMI_API_KEY, QWEN_CODING_PLAN_KEY, or an API key).

@@ -5,7 +5,7 @@
  * grok, ... are tiny scripts that record their arguments, stdin and environment), with stub npm and curl,
  * so nothing is installed and no model provider is contacted. Fake credentials only.
  *
- *   node --test tests/agent-action.test.js
+ *   node --test tools/tests/agent-action.test.js
  */
 'use strict';
 const test = require('node:test');
@@ -188,7 +188,7 @@ test('a failing agent fails the step and shows the end of its log', () => {
   assert.match(r.stdout, /model said no/); assert.match(r.stdout, /the claude run failed/);
 });
 
-const needsStarter = SRC ? {} : { skip: 'the workflow files live in the starter commit, which is not in this clone (tests/fixture.js)' };
+const needsStarter = SRC ? {} : { skip: 'the workflow files live in the starter commit, which is not in this clone (tools/tests/fixture.js)' };
 test('credential choice: if-no-credential=skip ends green with a notice and auth=none (a job not set up yet)', needsStarter, () => {
   for (const agent of ['claude', 'codex', 'grok', 'kimi', 'qwen']) {
     const r = creds(sandbox(), { AGENT: agent, ON_MISSING: 'skip' });

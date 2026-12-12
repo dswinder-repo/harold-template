@@ -55,7 +55,7 @@ Harold needs a harness (the AI agent program you work in) that can read `AGENTS.
 | Hermes Agent | `tools/harnesses/hermes-config.yaml` | merge into `~/.hermes/config.yaml`, approve hooks |
 | OpenClaw | `tools/harnesses/openclaw/` | install the plugin, allow conversation hooks |
 
-Each harness finds the playbooks through its own skills folder (links in `.claude/skills` and `.agents/skills`, short stubs that point at the playbook in the others, and OpenClaw reading `playbooks/` directly through `skills.load.extraDirs`), kept in step by `bin/harold-playbook-wiring.js sync`.
+Each harness finds the playbooks through its own skills folder (links in `.claude/skills` and `.agents/skills`, short stubs that point at the playbook in the others, and OpenClaw reading `playbooks/` directly through `skills.load.extraDirs`), kept in step by `bin/harold-playbook-wiring.js sync`; on a machine that cannot make links, such as Windows without Developer Mode, sync writes stubs in those folders instead and says so; they work the same.
 
 Where a harness can't run a hook, or doesn't pass a hook's output to the AI, the AI runs `bin/harold boot` itself, as `AGENTS.md` tells it to. That is the case at the start of a session in Kimi Code and Grok Build, and the fallback everywhere else. What each harness runs at the start of a session, after compaction, at the end of every turn and at the end of a session is in `office/harness-wiring.md`, from each harness's own documentation rather than from live testing.
 

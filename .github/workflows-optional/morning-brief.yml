@@ -50,7 +50,7 @@ name: Harold morning brief
 #
 # To enable:
 #   1. Copy this file into .github/workflows/ and commit it:
-#        cp .github/workflows-optional/morning-brief.yml .github/workflows/
+#        mkdir -p .github/workflows && cp .github/workflows-optional/morning-brief.yml .github/workflows/
 #   2. Add the repository secret for your agent (above). With no HAROLD_AGENT variable that is
 #      CLAUDE_CODE_OAUTH_TOKEN (subscription) or ANTHROPIC_API_KEY.
 #   3. Set the two variables above (and HAROLD_AGENT if you are not using Claude Code).

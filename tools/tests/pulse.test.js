@@ -2,7 +2,7 @@
 /*
  * Tests for Project Pulse: `bin/harold pulse` and the PROJECT PULSE section of `bin/harold boot`.
  *
- *   node --test tests/pulse.test.js
+ *   node --test tools/tests/pulse.test.js
  *
  * End to end in a throwaway copy of this repository (its own git repo with a fixed commit date, no remote,
  * HOME pointed at an empty directory), with HAROLD_NOW pinning "today". The procedure itself is unit-tested
@@ -16,8 +16,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', 'graph.json', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', '__pycache__']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));

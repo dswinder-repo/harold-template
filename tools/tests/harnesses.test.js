@@ -4,7 +4,7 @@
  * and the Grok Build desktop app (those are in tests/hooks.test.js): Qwen Code, Grok Build, Kimi Code,
  * Hermes Agent, Amp and OpenClaw.
  *
- *   node --test tests/harnesses.test.js
+ *   node --test tools/tests/harnesses.test.js
  *
  * Same method as tests/hooks.test.js: each workspace is a throwaway copy of this repository with HOME pointed at
  * an empty directory. The input is what each harness documents (or, where its source is the documentation, what that
@@ -20,8 +20,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -304,4 +304,31 @@ test('Playbook wiring: every playbook is linked or stubbed for each harness, and
   assert.ok(pw.check(root, 'playbooks').some(p => /\.grok\/skills\/alpha.*no longer matches/.test(p)));
   fs.mkdirSync(path.join(root, 'playbooks/beta')); fs.writeFileSync(path.join(root, 'playbooks/beta/SKILL.md'), '---\nname: beta\ndescription: "b"\n---\n');
   assert.ok(pw.check(root, 'playbooks').some(p => /\.kimi\/skills\/beta: missing/.test(p)));
+});
+
+test('Playbook wiring: where links cannot be made, sync writes stubs in the link folders, says so, and check accepts them', () => {
+  const pw = require(path.join(SRC, 'bin/harold-playbook-wiring.js'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-pw-')); dirs.push(root);
+  fs.mkdirSync(path.join(root, 'playbooks/alpha'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'playbooks/alpha/SKILL.md'), '---\nname: alpha\ndescription: "Does alpha. Use when asked."\n---\n# Playbook: Alpha\n');
+  // A git checkout with core.symlinks off leaves the link as a plain file holding its target.
+  fs.mkdirSync(path.join(root, '.claude/skills'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.claude/skills/alpha'), '../../playbooks/alpha');
+  assert.ok(pw.check(root, 'playbooks').some(p => /\.claude\/skills\/alpha: neither a link/.test(p)));
+  const real = fs.symlinkSync;
+  fs.symlinkSync = () => { const e = new Error('EPERM: operation not permitted, symlink'); e.code = 'EPERM'; throw e; };
+  let stubbed;
+  try { stubbed = pw.sync(root, 'playbooks'); } finally { fs.symlinkSync = real; }
+  assert.deepStrictEqual(stubbed, ['.claude/skills', '.agents/skills']);
+  for (const d of ['.claude/skills', '.agents/skills']) {
+    assert.ok(!fs.lstatSync(path.join(root, d, 'alpha')).isSymbolicLink());
+    assert.match(fs.readFileSync(path.join(root, d, 'alpha/SKILL.md'), 'utf8'), /^---\nname: alpha\n[\s\S]*playbooks\/alpha\/SKILL\.md/);
+  }
+  assert.deepStrictEqual(pw.check(root, 'playbooks'), []);
+  fs.writeFileSync(path.join(root, 'playbooks/alpha/SKILL.md'), '---\nname: alpha\ndescription: "Changed."\n---\n');
+  assert.ok(pw.check(root, 'playbooks').some(p => /\.claude\/skills\/alpha\/SKILL\.md: name or description no longer matches/.test(p)));
+  // With links available again, sync puts the links back.
+  assert.deepStrictEqual(pw.sync(root, 'playbooks'), []);
+  assert.ok(fs.lstatSync(path.join(root, '.claude/skills/alpha')).isSymbolicLink());
+  assert.deepStrictEqual(pw.check(root, 'playbooks'), []);
 });

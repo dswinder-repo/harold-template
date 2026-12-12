@@ -13,7 +13,7 @@ dependency: one file, the search database (bin/harold-layout.json "search_db"), 
   harold-index related <note|title|topic> [--depth 1|2] [--limit N] [--all] [--json]
                                        follow the links: neighbours, how they link, gaps
   harold-index backlinks <note> [--json]   every note that links to <note>
-  harold-index graph-json              write the graph file (layout "graph"; compact graph, no bodies) if it changed
+  harold-index graph-json              write the graph file (layout "graph"; compact graph, no bodies; gitignored, built on demand) if it changed
   harold-index pulse [--json] [--all] [--boot]
                                        which projects are active (a manager named in the project page's `manager:` field,
                                        or activity within HAROLD_PULSE_DAYS) and which are quiet; --all adds the
@@ -23,7 +23,7 @@ dependency: one file, the search database (bin/harold-layout.json "search_db"), 
 Indexed unit: one row per markdown section (split at headings), with path, title (file H1 or
 filename), heading, tags/category from frontmatter, and body text. Every markdown file at the root
 (AGENTS.md, README.md, ...) and under the knowledge homes the layout names (bin/harold-layout.json: the record, role,
-playbook and project homes, whichever the workspace has), plus every `folder:` in the project map, is indexed, archive/ folders
+playbook and project homes (projects/ whole, so a project folder with no map entry is searchable too), plus every `folder:` in the project map, is indexed, archive/ folders
 included; node_modules, .git, .claude, .obsidian and build output are skipped.
 
 Link graph (same database, same incremental pass):
@@ -51,6 +51,37 @@ import os, re, sys, sqlite3, json, time, subprocess, datetime
 import importlib.machinery, importlib.util
 from urllib.parse import unquote
 
+def zone_info(name):
+    """The IANA zone `name` as a tzinfo. zoneinfo arrived in Python 3.9; on 3.8 the zone is read through the C library
+    (TZ and time.tzset, POSIX only), which gives the same offsets. An unknown zone raises, as zoneinfo does."""
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(name)
+    except ImportError:
+        pass
+    if not hasattr(time, 'tzset') or not os.path.isfile(os.path.join('/usr/share/zoneinfo', name)):
+        raise ValueError(f'unknown time zone: {name}')
+    import calendar
+
+    class PosixZone(datetime.tzinfo):
+        def _local(self, f):
+            old = os.environ.get('TZ'); os.environ['TZ'] = name; time.tzset()
+            try: return f()
+            finally:
+                if old is None: os.environ.pop('TZ', None)
+                else: os.environ['TZ'] = old
+                time.tzset()
+        def utcoffset(self, dt):
+            tt = dt.replace(tzinfo=None).timetuple()[:8] + (-1,)
+            return datetime.timedelta(seconds=self._local(lambda: time.localtime(time.mktime(tt)).tm_gmtoff))
+        def dst(self, dt): return None
+        def tzname(self, dt): return name
+        def fromutc(self, dt):
+            e = calendar.timegm(dt.replace(tzinfo=None).timetuple())
+            lt = self._local(lambda: time.localtime(e))
+            return dt.replace(year=lt.tm_year, month=lt.tm_mon, day=lt.tm_mday, hour=lt.tm_hour, minute=lt.tm_min, second=lt.tm_sec)
+    return PosixZone()
+
 # The layout table (bin/harold-layout.json via bin/harold_layout.py): every home is read from it, never spelled here.
 _ll = importlib.machinery.SourceFileLoader('harold_layout', os.path.join(os.path.dirname(os.path.realpath(__file__)), 'harold_layout.py'))
 harold_layout = importlib.util.module_from_spec(importlib.util.spec_from_loader('harold_layout', _ll)); _ll.exec_module(harold_layout)
@@ -64,7 +95,7 @@ def set_root(root):
     LAYOUT = harold_layout.load(ROOT)
     DB = os.path.join(ROOT, home("search_db"))
     GRAPH_JSON = os.path.join(ROOT, home("graph"))
-    STANDARD_DIRS = [home(k) for k in ('vault', 'state', 'memory', 'dashboard', 'roles', 'playbooks', 'inbox', 'people', 'companies', 'tasks', 'project_cards',
+    STANDARD_DIRS = [home(k) for k in ('vault', 'state', 'memory', 'dashboard', 'roles', 'playbooks', 'inbox', 'people', 'companies', 'tasks', 'projects', 'project_cards',
                                         'meetings', 'intel', 'daily', 'decisions', 'priorities', 'templates', 'archive')]
 
 # Typed homes: a note under one of these is that type (archive is checked first, by any `archive` folder in its path).
@@ -182,7 +213,8 @@ LINK_FIELDS = {'company': 'company', 'companies': 'company', 'organization': 'co
                'project': 'project', 'projects': 'project', 'people': 'person', 'person': 'person',
                'attendees': 'person', 'participants': 'person', 'contacts': 'person', 'related': None,
                'superseded_by': 'decision', 'supersedes': 'decision', 'source_log': None, 'parent': None}
-NOT_A_NAME = {'', 'none', 'null', 'n/a', 'na', 'tbd', '-', '—', '~', 'unknown', '...', '…', 'independent', 'self-employed', 'freelance'}
+NOT_A_NAME = {'', 'none', 'null', 'n/a', 'na', 'tbd', '-', '—', '~', 'unknown', '...', '…', 'independent', 'self-employed', 'freelance',
+             'global'}   # project: global means the task or note belongs to no one project (formats/task.md)
 TYPE_BY_TAG = {'person': 'person', 'people': 'person', 'company': 'company', 'project': 'project',
                'decision': 'decision', 'meeting': 'meeting', 'intel': 'intel', 'daily': 'daily'}
 EVENT_TYPES = {'daily', 'meeting', 'archive'}  # dated records and archives, not maintained notes: never flagged stale
@@ -567,7 +599,7 @@ def today():
     if os.environ.get('HAROLD_TODAY'): return os.environ['HAROLD_TODAY']
     try:
         from datetime import datetime
-        from zoneinfo import ZoneInfo
+        ZoneInfo = zone_info
         tz = os.environ.get('HAROLD_TZ')
         return (datetime.now(ZoneInfo(tz)) if tz else datetime.now()).strftime('%Y-%m-%d')
     except Exception:
@@ -842,7 +874,7 @@ def search(q, limit=15, as_json=False):
     print(f'\nNext: bin/harold related "<path or title>" follows the links from any hit.')
     return 0
 
-# ───────────────────────── graph.json for chat surfaces ─────────────────────────
+# ───────────────────────── the graph file, built on demand ─────────────────────────
 def repo_paths():
     """Paths git would keep (tracked, or untracked but not ignored). None when ROOT is not a git repo."""
     try:
@@ -878,7 +910,8 @@ def graph_json(quiet=False):
     [src, target, kind] and mentions [src, project] (daily and meeting notes that name a project in
     the project map), one per line and sorted, so a new note or link is a one-line diff. No text, no
     context lines. Files git ignores (nested repos) are left out. last_updated is '' when the note carries
-    no date of its own. Written only when it changed, so the same repo gives the same file on any machine."""
+    no date of its own. Written only when it changed, so the same repo gives the same file on any machine.
+    Gitignored: nothing reads it from a fresh clone, so it is built when wanted, never committed."""
     rows = graph_rows()
     nodes, edges, broken, mentions = rows['nodes'], rows['edges'], rows['broken'], rows['mentions']
     j = lambda x: json.dumps(list(x), ensure_ascii=False, separators=(',', ':'))
@@ -1018,7 +1051,7 @@ def local_date(epoch):
     tz = os.environ.get('HAROLD_TZ')
     try:
         from datetime import datetime
-        from zoneinfo import ZoneInfo
+        ZoneInfo = zone_info
         return (datetime.fromtimestamp(epoch, ZoneInfo(tz)) if tz else datetime.fromtimestamp(epoch)).strftime('%Y-%m-%d')
     except Exception:
         return time.strftime('%Y-%m-%d', time.localtime(epoch))
@@ -1129,7 +1162,7 @@ def hb_utc_key(h):
     if not re.match(r'^\d{2}:\d{2}$', t): return h['date'] + 'T00:00'
     if h.get('zone') == 'UTC': return f"{h['date']}T{t}"
     try:
-        from zoneinfo import ZoneInfo
+        ZoneInfo = zone_info
         import datetime as _dt
         tz = os.environ.get('HAROLD_TZ')
         d = _dt.datetime.strptime(f"{h['date']} {t}", '%Y-%m-%d %H:%M')
@@ -1401,7 +1434,7 @@ def pulse_text(data, show_all=False):
     other = [x for x in data['projects'] if x['status'] not in ('active', 'quiet')]
     if show_all and other: L += ['', 'Not judged (archived or autonomous):'] + [f"- {x['name']} [{x['status']}]" for x in other]
     L += ['', 'Activity: meeting and daily notes linked with the project card (either way), files in its folder, meeting notes that name it without a link (dates written in the notes), '
-              f'open task cards due ({home('tasks')}/), and meeting notes dated ahead, all within HAROLD_PULSE_DAYS of today, '
+              f'open task cards due ({home("tasks")}/), and meeting notes dated ahead, all within HAROLD_PULSE_DAYS of today, '
               f'and git commits that add or change files in its folder and touch no more than {PULSE_BULK_PROJECTS} projects\' folders. The page\'s Current Status "_Updated" stamp, where it has one, decides alone, unless its "Just finished" says nothing was done (then the dated notes and commits decide); the card\'s frontmatter date and links from person, company or intel cards do not count. A project is active with a manager (its page\'s manager: field) '
               f'or activity within HAROLD_PULSE_DAYS ({days}) days; archived (in {home("projects_map")} or on the page) and autonomous (in {home("projects_map")} only) are not judged. '
               f"Record the next step on the project page: Current Status → Next step, and next_step: in its frontmatter."]
@@ -1451,6 +1484,7 @@ def positional(argv, valued=('depth', 'limit', 'starts')):
 def main(argv):
     cmd = argv[0] if argv else 'build'
     rest = argv[1:]
+    if cmd in ('-h', '--help', 'help'): print(__doc__.strip()); return 0
     try:
         if cmd == 'build':
             if '--if-stale' in rest:

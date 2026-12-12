@@ -12,6 +12,7 @@ GitHub runs only the files in `.github/workflows/`. These are the fallback for a
 To turn one on:
 
 ```bash
+mkdir -p .github/workflows
 cp .github/workflows-optional/morning-brief.yml .github/workflows/
 cp .github/workflows-optional/housekeeping.yml .github/workflows/
 git add .github/workflows && git commit -m "Turn on scheduled jobs" && git push

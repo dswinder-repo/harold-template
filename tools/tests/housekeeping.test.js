@@ -3,7 +3,7 @@
  * Tests for the housekeeping gate and job in bin/harold (`housekeeping start | finish | status`), and for
  * what sessions do with the one housekeeping trigger (the clean-up audit, the 1st and the 15th; the weekly scan and month-end review were retired 25 Nov) when tools/jobs/housekeeping.json says "cloud": true.
  *
- *   node --test tests/housekeeping.test.js
+ *   node --test tools/tests/housekeeping.test.js
  *
  * Each workspace is a throwaway copy of this repository (its own git repo, no remote), with HOME pointed
  * at an empty directory (no real ~/.harold/env is read) and HAROLD_NOW fixing the clock. HAROLD_NOW
@@ -23,8 +23,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -184,6 +184,16 @@ test('finish --anyway saves an unfinished job, notes it for the brief, and does 
   assert.match(notes, /## New\n\n- 2026-11-01 full-audit: the unattended job ended unfinished/);
   assert.match(x.git('show', '--name-only', 'HEAD').stdout, /research\/half-done\.md/);
   assert.match(harold(x, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-11-01T06:00:00' }).out, /^NOT DUE: .*full-audit: already done today/);
+  // A fresh checkout (the next scheduled wake-up) has no job file: the committed daily note, written saying the run
+  // ended unfinished, is what stops the job starting again today.
+  const shown = x.git('show', '--name-only', '--format=', 'HEAD').stdout;
+  const note = shown.split('\n').find(f => /2026-11-01 Full Audit\.md$/.test(f));
+  assert.ok(note, shown);
+  assert.match(fs.readFileSync(path.join(x.ws, note), 'utf8'), /ended unfinished \(no daily note\)[\s\S]*does not start again today/);
+  const jobFile = x.git('ls-files', '--others', '--ignored', '--exclude-standard').stdout.split('\n').find(f => f.endsWith('.housekeeping-job.json'));
+  assert.ok(jobFile, 'the job file is local and gitignored');
+  fs.rmSync(path.join(x.ws, jobFile));
+  assert.match(harold(x, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-11-01T09:00:00' }).out, /^NOT DUE: .*full-audit: already done today/);
   // boot points at the waiting note
   assert.match(harold(x, ['boot'], { ...env, HAROLD_SESSION_ID: 'notes-check' }).out, /Housekeeping notes: 1 new/);
 });

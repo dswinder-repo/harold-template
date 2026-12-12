@@ -140,6 +140,17 @@ test('close merges, not rebases, when local history holds a merge commit', () =>
   assert.ok(Number(w.g('rev-list', '--merges', '--count', 'HEAD').stdout) >= 1, 'the local merge commit is kept');
 });
 
+test('a change to code (bin/, tools/) never makes close ask for a daily note; a change to a record does', () => {
+  const w = workspace();
+  put(w, 'tools/tests/fixture.js', '// an edited test fixture\n');
+  put(w, 'tools/jobs/notes.js', '// a script\n');
+  put(w, 'bin/extra-tool.js', '// a helper\n');
+  const r = run(w, ['close']);
+  assert.doesNotMatch(r.out, /knowledge file\(s\) changed[^\n]*Changed: [^\n]*(tools\/|bin\/)/, r.out);
+  put(w, 'people/Ada Obi.md', '---\ntags: [person]\n---\n# Ada Obi\n');
+  assert.match(run(w, ['close']).out, /knowledge file\(s\) changed this session[^\n]*Changed: [^\n]*people\/Ada Obi\.md/);
+});
+
 test('a live manager whose project page is over a day behind its newest daily note: warned', () => {
   const w = workspace();
   put(w, 'daily/2026-12-01-atlas-more.md', '---\ntags: [daily]\ndate: 2026-12-01\nproject: Atlas\n---\n\n# Atlas more\n');

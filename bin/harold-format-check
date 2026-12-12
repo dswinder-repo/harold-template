@@ -14,7 +14,8 @@ FAIL (must be fixed before committing):
     in neither the new record nor its archive file (for a project page, also its archive/ and documents/
     folders, as for archive before cutting)
   - a required section of the type's format missing or out of order; a leftover "### Heartbeat" section or a
-    copied FORMAT block; missing frontmatter
+    copied FORMAT block; missing frontmatter, or frontmatter that is not valid YAML (any record: task cards and
+    daily notes too)
 WARN (a person reads these):
   - over the format's length budget; extra "##" sections. Title Case needs no check of its own: the format's own titles
     are Title Case and required exactly. Numbers and dates that changed are not checked either: a rewrite changes facts
@@ -125,6 +126,132 @@ def frontmatter(text):
     m = re.match(r'---\n(.*?)\n---\n', text, re.S)
     if not m: return None
     return {k: fm_value(v) for k, v in re.findall(r'(?m)^([A-Za-z_][\w-]*):[ \t]*(.*)$', m.group(1))}
+# ───── YAML frontmatter validity (standard library only, so no YAML package is needed) ─────
+# A frontmatter block every YAML reader can read: each top-level line a "key: value" whose value YAML takes as
+# written. Stricter than YAML in a few corners Harold never writes (an anchor, a tag, text straight after a
+# closing quote).
+_DQ_ESC = set('0abt\tnvfre "/\\N_LPxuU')
+def _dq_end(v, i):
+    """Index after the closing quote of a double-quoted scalar starting at v[i], or an error string."""
+    j = i + 1
+    while j < len(v):
+        c = v[j]
+        if c == '\\':
+            if j + 1 >= len(v): return 'a backslash at the end of a quoted value'
+            if v[j + 1] not in _DQ_ESC: return f'"\\{v[j + 1]}" is not a YAML escape (write \\\\ for a backslash)'
+            j += 2; continue
+        if c == '"': return j + 1
+        j += 1
+    return 'a double quote is never closed'
+def _sq_end(v, i):
+    j = i + 1
+    while j < len(v):
+        if v[j] == "'":
+            if j + 1 < len(v) and v[j + 1] == "'": j += 2; continue
+            return j + 1
+        j += 1
+    return 'a single quote is never closed'
+def _rest_ok(v, j):
+    rest = v[j:]
+    return rest.strip() == '' or re.match(r'\s+#', rest) is not None
+def _flow_end(v, i):
+    """Index after the bracket that closes the flow collection opening at v[i], or an error string."""
+    stack, j = [], i
+    while j < len(v):
+        c = v[j]
+        if c in '[{': stack.append(']' if c == '[' else '}')
+        elif c in ']}':
+            if not stack or stack.pop() != c: return f'an unmatched "{c}"'
+            if not stack: return j + 1
+        elif c == '"' and (j == 0 or v[j - 1] in ' [{,'):
+            e = _dq_end(v, j)
+            if isinstance(e, str): return e
+            j = e; continue
+        elif c == "'" and (j == 0 or v[j - 1] in ' [{,'):
+            e = _sq_end(v, j)
+            if isinstance(e, str): return e
+            j = e; continue
+        elif c == '#' and j > 0 and v[j - 1] == ' ': return 'a "#" inside brackets starts a comment'
+        j += 1
+    return 'a bracket is never closed'
+def _flow_items_problem(inner):
+    """The first unquoted item inside brackets that YAML cannot read, or None."""
+    items, depth, cur, q = [], 0, '', None
+    for ch in inner:
+        if q:
+            cur += ch
+            if ch == q: q = None
+            continue
+        if ch in '"\'' and not cur.strip(): q = ch
+        if ch in '[{': depth += 1
+        elif ch in ']}': depth -= 1
+        if ch == ',' and depth == 0: items.append(cur); cur = ''
+        else: cur += ch
+    items.append(cur)
+    for i, it in enumerate(items):
+        it = it.strip()
+        if not it and i < len(items) - 1: return 'an empty item inside brackets'
+        if not it or it[0] in '"\'': continue
+        if it[0] in '[{':
+            p = _flow_items_problem(it[1:-1])
+            if p: return p
+            continue
+        if it[0] in '@`|>%*!&#:': return f'an item inside brackets starts with "{it[0]}" unquoted'
+    return None
+def scalar_problem(v):
+    """Why `key: v` is not valid YAML, or None."""
+    v = v.strip()
+    if not v or v.startswith('#'): return None
+    c = v[0]
+    if c == '"':
+        e = _dq_end(v, 0)
+        if isinstance(e, str): return e
+        return None if _rest_ok(v, e) else 'text after a closing quote'
+    if c == "'":
+        e = _sq_end(v, 0)
+        if isinstance(e, str): return e
+        return None if _rest_ok(v, e) else 'text after a closing quote'
+    if c in '[{':
+        if v.startswith(('{{', '{[')): return 'a "{{" is read as a mapping whose key is itself a mapping or list'
+        e = _flow_end(v, 0)
+        if isinstance(e, str): return e
+        if not _rest_ok(v, e): return 'text after a closing bracket'
+        return _flow_items_problem(v[1:e - 1])
+    if c in '@`]},': return f'a value cannot start with "{c}" unquoted'
+    if c == '*': return 'a value starting with "*" is read as an alias'
+    if c == '!' and v != '!': return 'a value starting with "!" is read as a tag'
+    if c == '&': return 'a value starting with "&" is read as an anchor'
+    if c in '|>':
+        return None if re.match(r'^[|>]([-+]?[1-9]?|[1-9][-+])(\s+#.*)?$', v) else f'text after a block indicator "{c}"'
+    if c == '%': return 'a value cannot start with "%" unquoted'
+    if re.match(r'^[-?:](\s|$)', v): return f'a value cannot start with "{c} " unquoted'
+    body = re.split(r'\s#', v, 1)[0].rstrip()
+    if '\t' in body: return 'a tab inside an unquoted value'
+    if re.search(r':(\s|$)', body): return 'an unquoted ": " (quote the value)'
+    if ']' in body or '}' in body: return None
+    return None
+def frontmatter_problems(block):
+    """Problems that make a frontmatter block invalid YAML, one per line at fault."""
+    out, prev_open = [], False
+    for n, line in enumerate(block.split('\n'), 1):
+        if not line.strip() or line.lstrip().startswith('#'): continue
+        if line[0] in ' \t':
+            if line[0] == '\t': out.append(f'line {n}: a tab indents it'); continue
+            item = re.match(r'^\s+-(\s+(.*))?$', line)
+            if item:
+                p = scalar_problem(item.group(2) or '')
+                if p: out.append(f'line {n}: {p}')
+            continue
+        m = re.match(r'^([^\s#\'"\[\]{},&*!|>%@`?:-][^:]*?|-[^\s:][^:]*?):(?:\s+(.*)|\s*)$', line)
+        if not m: out.append(f'line {n}: not a "key: value" line'); continue
+        p = scalar_problem(m.group(2) or '')
+        if p: out.append(f'line {n} ({m.group(1)}): {p}')
+    return out
+def yaml_failure(text):
+    m = re.match(r'---\n(.*?)\n---(?:\n|$)', text, re.S)
+    probs = frontmatter_problems(m.group(1)) if m else []
+    return f'frontmatter is not valid YAML: {"; ".join(probs[:3])}{" …" if len(probs) > 3 else ""}' if probs else None
+
 def check_procedure(rel, kind):
     """Structure warnings for a role or playbook; never a FAIL."""
     t, budget = kind
@@ -134,6 +261,8 @@ def check_procedure(rel, kind):
     warns = []
     if t == 'playbook':
         fm = frontmatter(new)
+        yf = yaml_failure(new) if new.startswith('---\n') else None
+        if yf: warns.append(yf)
         if fm is None: warns.append('frontmatter missing: name, description (SKILL.md starts with --- name / description ---)')
         else:
             miss = [k for k in ('name', 'description') if not fm.get(k)]
@@ -158,7 +287,7 @@ def check_procedure(rel, kind):
     if n > budget: warns.append(f'{n} lines, budget about {budget}')
     return [], warns
 def project_pages():
-    """Project pages live in their project folders (folder plan, stage 3): every `- card:` in the project map is one."""
+    """Project pages live in their project folders: every `- card:` in the project map is one."""
     try: t = open(os.path.join(ROOT, home('projects_map')), encoding='utf-8', errors='replace').read()
     except OSError: return set()
     return set(re.findall(r'(?m)^-\s+card:[ \t]*(.+?)[ \t]*$', t))
@@ -293,23 +422,8 @@ def git_show(rev, rel):
     return r.stdout if r.returncode == 0 else None
 
 def links(t): return {re.split(r'[|#]', m)[0].strip().lower().split('/')[-1] for m in re.findall(r'\[\[([^\]]+)\]\]', t)}
-def refs(t): return set(re.findall(r'\b(?:H|DUS|PRI|D|Q)-\d+\b', t)) | set(re.findall(r'\bL\d{2,}\b', t))
+def refs(t): return set(re.findall(r'\b[A-Z][A-Z0-9]{0,9}-\d+\b', t))   # task refs: Harold's own (H-12) and tracker keys (ABC-123), as bin/harold reads them
 def urls(t): return {u.rstrip('.,);*`') for u in re.findall(r'https?://[^\s)\]>`"]+', t)}
-
-FOLD_OVERRIDES = {}
-
-def folded_into(target, pool):
-    """A link to a retired decision note counts as kept when the record links the card the note was folded into."""
-    if any(l.startswith(target + '-20') for l in links(pool)): return True  # repointed to the record's archive copy
-    arch = glob.glob(os.path.join(ROOT, home('archive'), 'decisions', '*.md'))
-    hit = next((f for f in arch if os.path.basename(f)[:-3].lower().startswith(target)), None)
-    if not hit: return False
-    card = FOLD_OVERRIDES.get(target)
-    if not card:
-        m = re.search(r'^project:[ \t]*(.*)$', open(hit, encoding='utf-8', errors='replace').read(), re.M)
-        m = re.match(r'\[?([^\],]+)', fm_value(m.group(1))) if m else None
-        card = m.group(1).strip().lower() if m else ''
-    return bool(card) and card in links(pool)
 
 def archive_text(rel):
     stem = os.path.splitext(os.path.basename(rel))[0]
@@ -336,14 +450,15 @@ def check(rel, base, src=None):
         norm = lambda s: {x.lower() for x in s}
         for name, fn in (('link', links), ('reference', refs), ('URL', urls)):
             miss = sorted(norm(fn(old)) - norm(fn(pool)))
-            if name == 'link': miss = [m for m in miss if not folded_into(m, pool)]
             if miss: fails.append(f'{name}s lost: {", ".join(miss[:15])}{" …" if len(miss) > 15 else ""}')
     else:
         warns.append(f'not in {base}: new record, no original to compare')
     if not new.startswith('---\n') and os.path.basename(rel) != 'README.md': fails.append('no frontmatter')
+    yf = yaml_failure(new) if new.startswith('---\n') else None
+    if yf: fails.append(yf)
     if re.search(r'^#{2,3} Heartbeat ', new, re.M): fails.append('leftover "Heartbeat" section')
     if '<!-- FORMAT' in new: fails.append('FORMAT block copied into the record')
-    if kind and not rel.endswith('decision-log-2026.md'):
+    if kind:
         t, budget = kind
         want = template_headings(t)
         have = re.findall(r'^## (.+?)\s*$', new, re.M)

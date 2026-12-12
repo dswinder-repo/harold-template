@@ -2,13 +2,13 @@
 /*
  * Tests for the search index and link graph (bin/harold-index) and the bin/harold commands on top of it.
  *
- *   node --test tests/index.test.js
+ *   node --test tools/tests/index.test.js
  *
  * 1. The unit tests in tests/test_harold_index.py (link resolution, backlinks, traversal, stale and
  *    broken flags, archives, incremental rebuilds, graph.json), run with python3.
  * 2. The commands end to end in a throwaway copy of this repository (its own git repo, no remote,
  *    HOME pointed at an empty directory): search lists linked notes, related ends with a gaps line,
- *    backlinks, and close writing tools/index/graph.json into its commit.
+ *    backlinks, and the graph file (tools/index/graph.json) built on demand and kept out of git.
  */
 'use strict';
 const test = require('node:test');
@@ -18,8 +18,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', 'graph.json', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', '__pycache__']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -85,20 +85,27 @@ test('the index refreshes itself: a new note and a newly linked archive are foun
   fs.rmSync(path.join(w.ws, 'archive'), { recursive: true });
 });
 
-test('close writes tools/index/graph.json into its commit, and only rewrites it when the graph changed', () => {
+test('the graph file (tools/index/graph.json) is built on demand and never committed; close untracks a copy an older close committed', () => {
   assert.strictEqual(run(w, ['boot']).code, 0);
-  const c1 = run(w, ['close']);
-  assert.strictEqual(c1.code, 0, c1.out + c1.err);
-  assert.match(c1.out, /graph\.json written/);
-  assert.match(w.git('ls-files', 'tools/index/graph.json'), /tools\/index\/graph\.json/);
+  const idx = () => spawnSync('python3', [path.join(w.ws, 'bin/harold-index'), 'graph-json'], { cwd: w.ws, encoding: 'utf8', timeout: 120000, env: { ...process.env, HAROLD_ROOT: w.ws } });
+  const b1 = idx();
+  assert.strictEqual(b1.status, 0, b1.stderr);
+  assert.match(b1.stdout, /graph\.json written/);
   const g = JSON.parse(fs.readFileSync(path.join(w.ws, 'tools/index/graph.json'), 'utf8'));
   assert.deepStrictEqual(g.node_fields, ['path', 'title', 'type', 'last_updated']);
   assert.ok(g.edges.some(([s, d]) => s === 'people/Jane Doe.md' && d === 'companies/Acme Corp.md'));
-  assert.ok(!fs.readFileSync(path.join(w.ws, 'tools/index/graph.json'), 'utf8').includes('VP Partnerships'), 'graph.json carries no note text');
-  assert.strictEqual(w.git('status', '--porcelain', 'tools/index/graph.json'), '');
-  const head = w.git('rev-parse', 'HEAD');
+  assert.ok(!fs.readFileSync(path.join(w.ws, 'tools/index/graph.json'), 'utf8').includes('VP Partnerships'), 'the graph file carries no note text');
+  assert.match(idx().stdout, /graph\.json unchanged/);
+  assert.strictEqual(w.git('status', '--porcelain', '--', 'tools/index/graph.json'), '', 'gitignored');
+  const c1 = run(w, ['close']);
+  assert.strictEqual(c1.code, 0, c1.out + c1.err);
+  assert.strictEqual(w.git('ls-files', '--', 'tools/index/graph.json'), '', 'close never commits it');
+  // A workspace whose older close committed it: close takes it out of git and leaves the file on disk.
+  w.git('add', '-f', '--', 'tools/index/graph.json'); w.git('commit', '-qm', 'old close');
+  assert.match(w.git('ls-files', '--', 'tools/index/graph.json'), /tools\/index\/graph\.json/);
   const c2 = run(w, ['close', '--final']);
   assert.strictEqual(c2.code, 0, c2.out + c2.err);
-  assert.doesNotMatch(c2.out, /graph\.json written/);
-  assert.strictEqual(w.git('diff', '--name-only', head, 'HEAD', '--', 'tools/index/graph.json'), '');
+  assert.match(c2.out, /no longer kept in git \(it is built on demand\); untracked it/);
+  assert.strictEqual(w.git('ls-files', '--', 'tools/index/graph.json'), '');
+  assert.ok(fs.existsSync(path.join(w.ws, 'tools/index/graph.json')));
 });

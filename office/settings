@@ -23,6 +23,16 @@
 #
 # Characters AGENTS.md may hold before check warns (default 36000).
 # HAROLD_AGENTS_BUDGET="36000"
+
+# Characters boot's printout stays under (default 9000); past it, the lowest-priority sections shrink to a pointer.
+# HAROLD_HOOK_BUDGET="9000"
+
+# Days since last_contact before a person of each warmth has gone cold, in boot and `bin/harold cold`
+# (defaults: Hot 14, Warm 30, Lukewarm 60, Cold 90). People with no warmth are not tracked.
+# HAROLD_COLD_DAYS_HOT="14"
+# HAROLD_COLD_DAYS_WARM="30"
+# HAROLD_COLD_DAYS_LUKEWARM="60"
+# HAROLD_COLD_DAYS="90"
 #
 # Boot looks at most twice a day at whether the public starter has newer machinery (git ls-remote, nothing is
 # changed). `bin/harold update --dry-run` shows what would change. HAROLD_UPDATE_CHECK set to "0" turns the look off.

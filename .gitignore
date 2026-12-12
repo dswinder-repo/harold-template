@@ -53,4 +53,5 @@ office/logs/.housekeeping-context.md
 office/logs/.last-boot
 office/logs/*.tmp-*
 tools/index/search.db*
+tools/index/graph.json
 

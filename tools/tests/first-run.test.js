@@ -2,7 +2,7 @@
 /*
  * A fresh install: the starter copied as-is into a new private repository, first boot, first close.
  *
- *   node --test tests/first-run.test.js
+ *   node --test tools/tests/first-run.test.js
  *
  * The example content (Jane Doe, Acme Corp and the example event) must not
  * block the first close, whatever date it runs on.
@@ -15,8 +15,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const dirs = [];
 // These tests are about the starter as published (the trigger log is gone from the machinery, so no workspace counts as used).
 const firstRun = (name, fn) => test(name, fn);
@@ -65,10 +65,13 @@ for (const now of ['2026-10-12T09:00:00', '2026-10-30T09:00:00', '2026-12-01T09:
     assert.doesNotMatch(b.out, /over its \d+k budget/, 'the starter\'s own startup files fit their budgets');
     const c = run(w, ['close'], env);
     assert.strictEqual(c.code, 0, c.out + c.err);
-    assert.match(c.out, /git: pushed 1 commit/);
+    // Nothing the first session wrote is kept in git (the graph is built on demand), so there is nothing to commit.
+    assert.match(c.out, /git: nothing to push/);
+    assert.doesNotMatch(c.out, /NOT SAVED|SAVE FAILED/);
     const f = run(w, ['close', '--final'], env);
     assert.strictEqual(f.code, 0, f.out + f.err);
-    assert.match(w.remoteLog(), /chore\(session\)/);
+    assert.strictEqual(w.git('status', '--porcelain'), '', 'the first run leaves nothing uncommitted');
+    assert.strictEqual(w.remoteLog().split('\n').length, 1, 'and nothing new to push');
   });
 }
 
@@ -107,7 +110,7 @@ firstRun('no hooks, no session id: close finds the latest boot, and the starter\
   assert.strictEqual(c.code, 0, c.out + c.err);
   assert.match(c.out, /using the latest boot in this repository/);
   assert.doesNotMatch(c.out, /session file/i);
-  assert.match(c.out, /git: pushed 1 commit/);
+  assert.match(c.out, /git: nothing to push/, 'the starter\'s own files are unchanged, so nothing is committed');
 });
 
 firstRun('no hooks, no session id: what the session changed still has to be filed, and only that', () => {

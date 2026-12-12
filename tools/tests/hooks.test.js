@@ -2,7 +2,7 @@
 /*
  * Tests for bin/harold as a lifecycle hook in Claude Code, Codex and the Grok Build desktop app.
  *
- *   node --test tests/hooks.test.js
+ *   node --test tools/tests/hooks.test.js
  *
  * Each workspace is a throwaway copy of this repository (its own git repo, no remote), with HOME
  * pointed at an empty directory so no real ~/.harold/env credentials are read. The
@@ -20,7 +20,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));

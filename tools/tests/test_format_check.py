@@ -17,6 +17,24 @@ class FrontmatterComments(unittest.TestCase):
         fm = hfc.frontmatter("---\nname: x   # the folder's name\ndescription: # what it does\ntitle: PR #40 merged\n---\n")
         self.assertEqual((fm['name'], fm['description'], fm['title']), ('x', '', 'PR #40 merged'))
 
+class FrontmatterYaml(unittest.TestCase):
+    """Frontmatter must be valid YAML (checked with the standard library only)."""
+    def test_valid_values_pass(self):
+        ok = ['title: "CEO: Africa & Middle East"', 'label: "@founder"', 'location: "#1 Main St"', "name: 'it''s'", 'tags: [task]',
+              'people: [[Jane Doe]]', 'company: "[[Acme, Inc.]]"', 'due: 2026-12-12', 'url: https://x.com/a', 'time: 10:30', 'note: PR #40 merged',
+              'blocked_by:    # optional', 'aliases:\n  - Jo\n  - "J: D"', 'labels: ["@founder", "board, advisory"]', 'empty:']
+        for v in ok: self.assertEqual(hfc.frontmatter_problems(v), [], v)
+    def test_invalid_values_fail(self):
+        bad = {'title: CEO: Africa': 'unquoted ": "', 'label: @founder': '"@"', 'people: [[A]], [[B]]': 'after a closing bracket',
+               'x: "unclosed': 'never closed', 'x: [a, b': 'never closed', 'x: "a \\d"': 'not a YAML escape', 'x: `y`': '"`"',
+               'x: - item': '"- "', 'just text': 'not a "key: value"', 'x: | text': 'block indicator', 'date: {{date}}': '"{{"', '\tx: 1': 'a tab indents it'}
+        for v, why in bad.items():
+            p = hfc.frontmatter_problems(v)
+            self.assertTrue(p and why in p[0], f'{v!r}: {p}')
+    def test_check_fails_a_task_card_or_daily_note_with_invalid_yaml(self):
+        self.assertIn('frontmatter is not valid YAML', hfc.yaml_failure('---\ntitle: Plan: Q1\n---\n# Plan\n'))
+        self.assertIsNone(hfc.yaml_failure('---\ntitle: "Plan: Q1"\n---\n# Plan\n'))
+
 class TitleCase(unittest.TestCase):
     """The check has no Title Case finding of its own: a record's titles must match its format's
     exactly, so the formats' own titles carry the rule. They are checked here."""

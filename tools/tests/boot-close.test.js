@@ -5,7 +5,7 @@
  * HAROLD_HOOK_BUDGET, cutting its lowest-priority sections to a pointer line when it grows past it. Close pulls from origin
  * before it checks, so files the connector wrote during the turn count; its checks block exactly as before.
  *
- *   node --test tests/boot-close.test.js
+ *   node --test tools/tests/boot-close.test.js
  */
 'use strict';
 const test = require('node:test');
@@ -16,7 +16,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { SRC } = require('./fixture');
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));

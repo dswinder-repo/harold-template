@@ -6,7 +6,7 @@
  * Actions) pushes to the default branch and must say so too when origin cannot be reached; on a named
  * feature branch it pushes to that branch instead, so unreviewed work never lands on the default branch.
  *
- *   node --test tests/close-push.test.js
+ *   node --test tools/tests/close-push.test.js
  *
  * Each workspace is a throwaway copy of this repository with a local bare repository as origin, and HOME
  * pointed at an empty directory so no real credentials are read.
@@ -20,7 +20,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { SRC } = require('./fixture');
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -296,6 +296,8 @@ test('a merge stopped on a conflict is never committed or pushed', () => {
   const r = run(w, ['close']);
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out + r.err, /refusing to save: a merge is stopped part-way/);
+  assert.doesNotMatch(r.out + r.err, /work (was|is) saved/, 'a refused save is never called saved');
+  assert.match(r.out + r.err, /git: NOT SAVED/);
   assert.match(r.out + r.err, /unresolved conflicts in conflict\.md/);
   assert.strictEqual(head(w), before, 'no commit may be made');
   assert.strictEqual(onOrigin(w, 'refs/heads/main'), originBefore, 'nothing may be pushed');

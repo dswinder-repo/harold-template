@@ -20,7 +20,10 @@ name: Harold housekeeping
 # Secrets and variables → Actions → Variables):
 #   HAROLD_TZ   your IANA time zone, e.g. America/Chicago (unset = UTC here, and every run warns);
 #               or set it once in the committed office/settings, which bin/harold reads too
-# If a run fails (a missing secret, a model error), the next wake-up tries again, for the rest of that day.
+# A day's job runs once. If it fails or ends unfinished (a missing secret, a model error), the Finish step still
+# saves what it did, with its daily note saying it ended unfinished and a line in office/briefs/housekeeping-notes.md
+# for the next brief; that committed daily note is what stops later wake-ups starting it again that day. To run it
+# again the same day, use "Run workflow" with force, or run it from a session.
 #
 # WHICH HARNESS DOES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
 # claude, codex, grok, kimi, qwen, or custom (any other headless agent CLI, through
@@ -44,7 +47,7 @@ name: Harold housekeeping
 #
 # To enable:
 #   1. Copy this file into .github/workflows/ and commit it:
-#        cp .github/workflows-optional/housekeeping.yml .github/workflows/
+#        mkdir -p .github/workflows && cp .github/workflows-optional/housekeeping.yml .github/workflows/
 #   2. The model secret for your agent (above). If the morning brief already runs, it is already there.
 #   3. HAROLD_TZ (the variable, or office/settings), and the variable HAROLD_AGENT if you are not using Claude Code.
 #   4. Set "cloud": true in tools/jobs/housekeeping.json, commit and push.
@@ -146,9 +149,10 @@ jobs:
           # Only a custom agent that names secrets gets them, and only the ones it names (bin/harold-agent-auth).
           all-secrets: ${{ vars.HAROLD_AGENT == 'custom' && vars.HAROLD_AGENT_SECRETS != '' && toJSON(secrets) || '' }}
 
-      # Saves what the job did even if it ended unfinished (the checkout is thrown away after this run):
-      # the problems go to office/briefs/housekeeping-notes.md for the next brief, the job is recorded as
-      # skipped so it does not start again today, and the run is marked failed so you can see it.
+      # Runs even when the agent step failed, and saves what the job did (the checkout is thrown away after this
+      # run). If it ended unfinished, the problems go to office/briefs/housekeeping-notes.md for the next brief, its
+      # daily note is written saying so (the committed record that stops it starting again today), and the run is
+      # marked failed so you can see it.
       - name: Finish (verify, commit everything the job changed, push)
-        if: ${{ steps.gate.outputs.due == 'true' && env.DRY_RUN != 'true' }}
+        if: ${{ always() && steps.gate.outputs.due == 'true' && env.DRY_RUN != 'true' }}
         run: bin/harold housekeeping finish --anyway

@@ -1,0 +1,24 @@
+# Every text file is checked out with LF line endings on every system. Git for Windows checks text out with CRLF by
+# default, and then the scripts cannot start ("node\r": no such file) and the frontmatter readers find nothing.
+* text=auto eol=lf
+
+# Never converted: binary files, and CSV data kept exactly as the program that exported it wrote it.
+*.csv binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.tif binary
+*.tiff binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.db binary
+*.sqlite binary
+*.woff binary
+*.woff2 binary
+*.docx binary
+*.xlsx binary
+*.pptx binary

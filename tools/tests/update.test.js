@@ -3,7 +3,7 @@
  * Tests for `harold update` (bringing Harold's own files up to the starter) and for office/settings (the
  * committed, non-secret settings file).
  *
- *   node --test tests/update.test.js
+ *   node --test tools/tests/update.test.js
  *
  * The "starter" is a throwaway copy of this repository committed into a local bare repository; the workspace is
  * another copy with its own unrelated history, the way "Use this template" creates one. HOME points at an empty
@@ -17,8 +17,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', '__pycache__']);
 const copyFilter = s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\.upstream$/.test(s);
 const dirs = [];
@@ -245,6 +245,8 @@ test('office/settings: credential-like names are never read, and a key there is 
   assert.match(harold(w.ws, w.home, ['check']).out, /looks like it holds a credential/);
   const close = harold(w.ws, w.home, ['close', '--final']);
   assert.match(close.out + close.err, /refusing to commit: possible secrets in office\/settings/);
+  assert.doesNotMatch(close.out + close.err, /work (was|is) saved/, 'a refused commit is never called saved');
+  assert.match(close.out + close.err, /your work is NOT saved: close refused to commit it/);
   assert.match(w.g('status', '--porcelain').out, /office\/settings/, 'not committed');
 });
 

@@ -20,8 +20,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-// The workspace root: the nearest folder above this file holding bin/harold-layout.json (the tests sit in tests/ in the
-// starter and in tools/tests/ in a workspace that moved them). Paths below are in the starter's layout; relocate() finds
+// The workspace root: the nearest folder above this file holding bin/harold-layout.json (the tests sit in tools/tests/,
+// where the starter keeps them, or wherever the layout key "tests" puts them). Paths below are in the starter's layout; relocate() finds
 // each one in this workspace's.
 const REPO = (() => { let d = __dirname; while (!fs.existsSync(path.join(d, 'bin', 'harold-layout.json')) && path.dirname(d) !== d) d = path.dirname(d); return d; })();
 const layoutMod = require(path.join(REPO, 'bin', 'harold-layout.js'));

@@ -1,10 +1,10 @@
 """Tests for bin/harold-index: link resolution, backlinks, traversal, stale and broken flags,
-incremental rebuilds, archives and graph.json. Run: python3 -m unittest discover -s tests -p 'test_*.py' (tools/tests here)
+incremental rebuilds, archives and the graph file. Run: python3 -m unittest discover -s tools/tests -p 'test_*.py'
 (index.test.js beside it runs it as part of the node suite)."""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, sqlite3, tempfile, textwrap, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The workspace root: the nearest folder above this file holding bin/harold-layout.json (tests/ in the starter, tools/tests/ here).
+# The workspace root: the nearest folder above this file holding bin/harold-layout.json (tools/tests/ here, or wherever the layout key "tests" puts them).
 ROOT = HERE
 while not os.path.exists(os.path.join(ROOT, 'bin', 'harold-layout.json')) and os.path.dirname(ROOT) != ROOT: ROOT = os.path.dirname(ROOT)
 _loader = importlib.machinery.SourceFileLoader('harold_index', os.path.join(ROOT, 'bin', 'harold-index'))
@@ -319,6 +319,17 @@ class IndexTest(unittest.TestCase):
 
     def test_project_map_folders_are_indexed(self):
         self.assertIn(('projects/side/notes.md', 'people/Bob Smith.md', 'wikilink'), self.edges())
+
+    def test_a_project_folder_missing_from_the_map_is_indexed_too(self):
+        write(self.root, 'projects/unmapped/plan.md', '# Plan\n\nOwner: [[Bob Smith]].\n')
+        self.build()
+        self.assertTrue(any(s == 'projects/unmapped/plan.md' and d.endswith('people/Bob Smith.md') for s, d, k in self.edges()))
+
+    def test_project_global_is_never_a_broken_link(self):
+        write(self.root, 'tasks/Call the bank.md', '---\ntags: [task]\nid: H-1\ntitle: Call the bank\nproject: global\nstatus: open\n---\n# Call the bank\n')
+        self.build()
+        g = self.graph()
+        self.assertEqual([t for t, _, _ in g.broken.get('tasks/Call the bank.md', [])], [])
 
     def test_nested_repository_is_not_indexed(self):
         write(self.root, 'projects/side/app/README.md', '# App\n\nSee [[Bob Smith]].\n')

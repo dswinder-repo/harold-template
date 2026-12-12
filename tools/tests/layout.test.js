@@ -5,7 +5,7 @@
  * several homes at once in a copy of the example workspace and check that check, boot, close, search and the
  * format check all follow, and that a missing table refuses loudly instead of guessing.
  *
- *   node --test tests/layout.test.js
+ *   node --test tools/tests/layout.test.js
  */
 'use strict';
 const test = require('node:test');

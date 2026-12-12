@@ -23,8 +23,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -85,7 +85,8 @@ test('a task title YAML would misread is quoted, read back whole, and blocked_by
   assert.ok(t.indexOf('blocked_by:') < t.indexOf('created:') && t.indexOf('created:') < t.indexOf('completed:'), 'the task format\'s order');
   assert.match(run(w, ['task', 'list']).out, /Draft the Q1 plan: budget & hiring/, 'read back without the quotes');
   assert.strictEqual(run(w, ['task', 'update', 'H-2', '--title', 'Say "yes": then go']).code, 0);
-  assert.match(read(w, 'tasks/Draft the Q1 plan - budget & hiring.md'), /^title: "Say \\"yes\\": then go"$/m);
+  assert.ok(!fs.existsSync(path.join(w.ws, 'tasks/Draft the Q1 plan - budget & hiring.md')), 'a renamed task\'s card is renamed with it');
+  assert.match(read(w, 'tasks/Say yes - then go.md'), /^title: "Say \\"yes\\": then go"$/m);
   assert.match(run(w, ['task', 'list']).out, /Say "yes": then go/);
   assert.strictEqual(run(w, ['task', 'update', 'H-1', '--blocked-by', 'H-2']).code, 0);
   const t1 = read(w, 'tasks/First thing.md');
@@ -133,6 +134,15 @@ test('--help and -h exit 0; an unknown command still exits 2; the wiring program
   assert.strictEqual(u.code, 0); assert.match(u.out, /usage: .*\[check \| sync\]/);
   assert.strictEqual(run(w, ['bogus'], {}, 'bin/harold-playbook-wiring.js').code, 2);
   assert.match(run(w, ['brief', 'nonsense']).out, /brief start \[--force\] \[--ignore-time\]/);
+  // The two helper programs too: --help prints their usage and exits 0; anything unknown still exits 2.
+  const auth = run(w, ['--help'], {}, 'bin/harold-agent-auth');
+  assert.strictEqual(auth.code, 0, auth.out); assert.match(auth.out, /^harold-agent-auth — /);
+  assert.strictEqual(run(w, ['bogus'], {}, 'bin/harold-agent-auth').code, 2);
+  for (const a of ['--help', '-h', 'help']) {
+    const idx = spawnSync('python3', [path.join(w.ws, 'bin/harold-index'), a], { cwd: w.ws, encoding: 'utf8' });
+    assert.strictEqual(idx.status, 0, a + idx.stderr); assert.match(idx.stdout, /^harold-index — /);
+  }
+  assert.strictEqual(spawnSync('python3', [path.join(w.ws, 'bin/harold-index'), 'bogus'], { cwd: w.ws, encoding: 'utf8' }).status, 2);
 });
 
 test('close lists each changed file once and labels its commit with the whole short session id', () => {

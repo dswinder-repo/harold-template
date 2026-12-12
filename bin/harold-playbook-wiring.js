@@ -11,6 +11,8 @@
  * stub  every other harness: a folder with a SKILL.md carrying the playbook's own name and description and a body that
  *       says "follow playbooks/<name>/SKILL.md". check flags a stub whose name or description no longer matches, a
  *       playbook with no stub or link, and a stub or link whose playbook is gone.
+ * Where links cannot be made (Windows without Developer Mode or administrator rights, or a checkout with
+ * core.symlinks off), sync writes stubs in the link folders too, says so, and check accepts them there.
  */
 'use strict';
 const fs = require('fs');
@@ -65,14 +67,18 @@ function check(root, home) {
     for (const p of pbs) {
       const at = path.join(root, t.dir, p.folder);
       if (!have.has(p.folder)) { problems.push(`${t.dir}/${p.folder}: missing (${t.who})`); continue; }
-      if (t.mode === 'link') {
+      let isLink = false;
+      try { isLink = fs.lstatSync(at).isSymbolicLink(); } catch (_) {}
+      if (t.mode === 'link' && isLink) {
         let ok = false;
-        try { ok = fs.lstatSync(at).isSymbolicLink() && fs.realpathSync(at) === fs.realpathSync(path.join(root, home, p.folder)); } catch (_) {}
+        try { ok = fs.realpathSync(at) === fs.realpathSync(path.join(root, home, p.folder)); } catch (_) {}
         if (!ok) problems.push(`${t.dir}/${p.folder}: not a link to ${home}/${p.folder}`);
       } else {
+        // A stub; in a link folder, the stand-in sync writes where links cannot be made.
         let got = {};
         try { got = frontmatter(fs.readFileSync(path.join(at, 'SKILL.md'), 'utf8')); } catch (_) {}
-        if (got.name !== (p.name || p.folder) || got.description !== p.description) problems.push(`${t.dir}/${p.folder}/SKILL.md: name or description no longer matches the playbook`);
+        if (t.mode === 'link' && !got.name) problems.push(`${t.dir}/${p.folder}: neither a link to ${home}/${p.folder} nor a stub`);
+        else if (got.name !== (p.name || p.folder) || got.description !== p.description) problems.push(`${t.dir}/${p.folder}/SKILL.md: name or description no longer matches the playbook`);
       }
     }
     for (const n of have) if (!pbs.some(p => p.folder === n)) problems.push(`${t.dir}/${n}: no playbook of that name`);
@@ -80,24 +86,25 @@ function check(root, home) {
   return problems;
 }
 
+// Returns the link folders that got stubs because links could not be made here ([] when every link was made).
 function sync(root, home) {
-  const pbs = playbooks(root, home);
+  const pbs = playbooks(root, home), stubbed = new Set();
   for (const t of TARGETS) {
     const base = path.join(root, t.dir);
     fs.mkdirSync(base, { recursive: true });
     for (const n of listDir(root, t.dir)) if (!pbs.some(p => p.folder === n)) fs.rmSync(path.join(base, n), { recursive: true, force: true });
     for (const p of pbs) {
       const at = path.join(base, p.folder);
+      fs.rmSync(at, { recursive: true, force: true });
       if (t.mode === 'link') {
-        fs.rmSync(at, { recursive: true, force: true });
-        fs.symlinkSync(path.relative(base, path.join(root, home, p.folder)), at);
-      } else {
-        fs.rmSync(at, { recursive: true, force: true });
-        fs.mkdirSync(at, { recursive: true });
-        fs.writeFileSync(path.join(at, 'SKILL.md'), stubText(home, p));
+        try { fs.symlinkSync(path.relative(base, path.join(root, home, p.folder)), at, 'dir'); continue; }
+        catch (e) { if (!['EPERM', 'EACCES', 'ENOSYS', 'ENOTSUP', 'EINVAL'].includes(e.code)) throw e; stubbed.add(t.dir); }
       }
+      fs.mkdirSync(at, { recursive: true });
+      fs.writeFileSync(path.join(at, 'SKILL.md'), stubText(home, p));
     }
   }
+  return [...stubbed];
 }
 
 module.exports = { TARGETS, check, sync };
@@ -112,7 +119,11 @@ if (require.main === module) {
     (help ? console.log : console.error)('usage: bin/harold-playbook-wiring.js [check | sync]\n  check  list any playbook a harness cannot reach (the default; exit 1 if any)\n  sync   write or refresh every harness\'s stub or link for every playbook, then check');
     process.exit(help ? 0 : 2);
   }
-  if (cmd === 'sync') { sync(root, home); console.log('playbook wiring synced'); }
+  if (cmd === 'sync') {
+    const stubbed = sync(root, home);
+    console.log('playbook wiring synced');
+    if (stubbed.length) console.log(`links cannot be made on this machine, so ${stubbed.join(' and ')} hold stubs that point at the playbooks instead; they work the same`);
+  }
   const probs = check(root, home);
   if (probs.length) { console.log(probs.join('\n')); process.exit(1); }
   if (cmd === 'check') console.log('playbook wiring: every playbook is reachable from every harness');

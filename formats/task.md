@@ -18,7 +18,7 @@ completed:     # YYYY-MM-DD when done or cancelled, else blank
 
 <!-- FORMAT: task card. Copy only the skeleton above, never this block.
 
-One card per task in `tasks/`, named after a short readable title; the `id` in the frontmatter is the key.
+One card per task in `tasks/`, named after its title as written (cut to about 60 characters, and without the characters `formats/README.md` says a file name leaves out, so `[question] Which vendor?` is `question Which vendor.md`); the `id` in the frontmatter is the key. When another card already has that name in any letter case, the new card's name ends with its ref, `<title> (H-n).md`, and a renamed task's card is renamed to match.
 - **Where tasks live.** Every task goes in the operator's task manager if they use one (`HAROLD_TASKS` in `office/settings` names it), otherwise it is a task card. That holds for every kind of task: ordinary tasks, `[question]` tasks and Blocker tasks alike. With a task manager, agents create, update, read and close tasks there through the harness's connector, Harold makes no task cards, nothing is synced, and notes link to the tool's tasks (a meeting note's action item carries the tool's task link or key). Everything below describes task cards; with a task manager the same rules apply to its tasks, as far as the tool allows. Wherever a role or playbook says "a task" or names `bin/harold task`, this rule decides where it goes.
 - Frontmatter is the whole record: change status, due, urgency and completed there. `bin/harold task` sets `urgency` with `--priority` and `people` with `--contact`; the flags keep their older names.
 - Body: one to three plain sentences, rewritten when the task changes. Not a log.

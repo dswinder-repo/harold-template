@@ -2,7 +2,7 @@
 /*
  * Tests for filing contacts on person and company cards (`bin/harold file crm`).
  *
- *   node --test tests/crm.test.js
+ *   node --test tools/tests/crm.test.js
  *
  * 1. Contacts are cards: `harold file crm` logs an interaction on the person or company card (Timeline line and
  *    last_contact), upserts card fields, and `harold close` warns about a contact touched in today's daily note whose
@@ -19,8 +19,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -113,7 +113,7 @@ test('file crm upsert_contact creates a card, then edits only the lines that cha
   assert.match(z, /## Timeline\n\n- \*\*\d{4}-\d{2}-\d{2}\*\* — Intro call \(call\)/);
   assert.match(up('Zeta Holdings', { status: 'dormant' }).out, /updated Zeta Holdings: status/);
   // a task for a contact is a task card linking the person
-  const ct = run(w, ['file', 'crm', JSON.stringify({ contact: 'Ana Ruiz', action: 'crm_task', payload: { title: 'Send Ana the deck', due_date: '2026-12-01' } })]);
+  const ct = run(w, ['file', 'crm', JSON.stringify({ contact: 'Ana Ruiz', action: 'crm_task', payload: { title: 'Send Ana the deck', due_date: '2026-12-01', project: 'global' } })]);
   assert.match(ct.out, /created H-\d+ "Send Ana the deck"/, ct.out + ct.err);
   assert.match(fs.readFileSync(path.join(w.ws, 'tasks', fs.readdirSync(path.join(w.ws, 'tasks')).find(f => /Send Ana/.test(f))), 'utf8'), /^people: \[\[Ana Ruiz\]\]$/m);
   assert.strictEqual(run(w, ['file', 'crm', JSON.stringify({ contact: 'Ana Ruiz', action: 'log_interaction', applied: 'connector' })]).code, 2, 'no "applied" shortcut: the card is the record');
@@ -177,7 +177,7 @@ test('file daily: a new note gets the daily format\'s skeleton, and each line la
   const w = workspace();
   const rel = run(w, ['file', 'daily', 'Probe Session', '- first thing']).out.trim();
   assert.match(rel, /^daily\/\d{4}-\d{2}-\d{2} Probe Session\.md$/, 'named as written, date first');
-  assert.strictEqual(run(w, ['file', 'daily', 'probe session', '- second thing']).out.trim(), rel, 'the same name in other capitals is the same note');
+  assert.strictEqual(run(w, ['file', 'daily', 'probe session', 'second thing']).out.trim(), rel, 'the same name in other capitals is the same note; a line without its bullet gets one');
   const t = read(w, rel);
   assert.match(t, /^---\ntags: \[daily\]\ndate: \d{4}-\d{2}-\d{2}\nsession: Probe Session\nproject:\n---\n# \d{4}-\d{2}-\d{2} — Probe Session\n/);
   assert.deepStrictEqual(t.match(/^## .+$/gm), ['## What Was Done', '## Contacts Touched', '## Files Changed', '## Next']);
@@ -195,7 +195,7 @@ test('file daily: today\'s note under the old lowercase-hyphen name is kept and 
   assert.match(run(w, ['file', 'daily', 'A/B: test #2?', '- x']).out.trim(), new RegExp(`^daily/${w.today} A B - test 2\\.md$`), 'a colon becomes a dash; characters no file system or wikilink allows become spaces');
 });
 
-test('file contact: a new card has no empty role, a Timeline line keeps a blank line before the next section, and a contact task names its project or says it has none', () => {
+test('file contact: a new card has no empty role, a Timeline line keeps a blank line before the next section, and a contact task without a project takes the one on the contact card, or is refused', () => {
   const w = workspace();
   const up = (contact, payload) => run(w, ['file', 'crm', JSON.stringify({ contact, action: 'upsert_contact', payload })]);
   const made = r => { const m = r.out.match(/created person card (.+?\.md)/); assert.ok(m, r.out + r.err); return m[1]; };
@@ -208,7 +208,12 @@ test('file contact: a new card has no empty role, a Timeline line keeps a blank 
   assert.match(read(w, lee), /— First call\n\n## Related/);
   const task = payload => run(w, ['file', 'crm', JSON.stringify({ contact: 'Lee Park', action: 'crm_task', payload })]);
   const none = task({ title: 'Call Lee back' });
-  assert.match(none.out, /created H-\d+ "Call Lee back"[\s\S]*note: no project/, none.out + none.err);
+  assert.strictEqual(none.code, 2, 'a contact task with no project, for a contact with none, is refused');
+  assert.match(none.err, /crm_task needs a project: Lee Park's card names none/);
+  fs.writeFileSync(path.join(w.ws, lee), read(w, lee).replace(/^projects:.*$/m, 'projects: [[Example Project]]'));
+  const own = task({ title: 'Call Lee back' });
+  assert.match(own.out, /created H-\d+ "Call Lee back" \(Example Project, Lee Park's project\)/, own.out + own.err);
+  assert.match(fs.readFileSync(path.join(w.ws, 'tasks', fs.readdirSync(path.join(w.ws, 'tasks')).find(f => /Call Lee back/.test(f))), 'utf8'), /^project: Example Project$/m);
   const g = task({ title: 'Send Lee the notes', project: 'global' });
   assert.doesNotMatch(g.out, /no project/);
   assert.match(fs.readFileSync(path.join(w.ws, 'tasks', fs.readdirSync(path.join(w.ws, 'tasks')).find(f => /Send Lee/.test(f))), 'utf8'), /^project: global$/m);
@@ -223,11 +228,16 @@ test('--help (or -h) on any command prints its usage and acts on nothing', () =>
   for (const c of [['update', '--help'], ['close', '--help'], ['close', '-h'], ['boot', '--help'], ['task', '--help'], ['brief', '--help']]) {
     const r = run(w, c);
     assert.strictEqual(r.code, 0, c.join(' '));
-    assert.match(r.out, new RegExp(`^usage:\n  ${c[0]}`), c.join(' '));
+    assert.match(r.out, new RegExp(`^usage:(\n  | \\S*harold )${c[0]}`), c.join(' '));
   }
   assert.strictEqual(git('rev-parse', 'HEAD'), head, 'close --help made no commit');
   assert.match(git('status', '--porcelain'), /\?\? scratch-note\.md/);
   assert.match(run(w, ['boot', '--help']).out, /boot \[--full\] \[--project <name>\]/);
+  for (const c of ['task', 'file']) {   // the full usage of a command with sub-commands, flags and a JSON shape
+    const r = run(w, [c, '--help']);
+    assert.strictEqual(r.code, 0, c);
+    assert.match(r.out, c === 'task' ? /task create "<title>" \[--project <name>\][\s\S]*task update <ref> \[--title <t>\]/ : /file daily "<session name>"[\s\S]*log_interaction[\s\S]*upsert_contact[\s\S]*crm_task/, c);
+  }
   const help = run(w, ['help']); assert.strictEqual(help.code, 0); assert.match(help.out, /^harold/);
 });
 

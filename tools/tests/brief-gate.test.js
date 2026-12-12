@@ -2,7 +2,7 @@
 /*
  * Tests for the morning-brief gate in bin/harold (`brief start` / `brief status`).
  *
- *   node --test tests/brief-gate.test.js
+ *   node --test tools/tests/brief-gate.test.js
  *
  * Each test runs bin/harold against a throwaway copy of this workspace, with HOME pointed at an empty
  * directory (so no real ~/.harold/env credentials are read) and HAROLD_NOW fixing the
@@ -17,8 +17,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.last-boot']);
 
 function workspace() {

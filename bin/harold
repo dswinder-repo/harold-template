@@ -225,59 +225,10 @@ function dateOf(iso) { const [y, m, d] = iso.split('-').map(Number); return new 
 function daysBetween(aIso, bIso) { return Math.round((dateOf(bIso) - dateOf(aIso)) / 86400000); }
 function isoFromDate(dt) { return dt.toISOString().slice(0, 10); }
 function addDays(iso, n) { const dt = dateOf(iso); dt.setUTCDate(dt.getUTCDate() + n); return isoFromDate(dt); }
-const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-// "Aug 7" | "Jan 26, 2026" | "March 6, 2026" | "2026-02-25" | "May 3-6, 2026" → iso | null
-function parseLooseDate(s, today) {
-  if (!s) return null;
-  let m = s.match(/(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = s.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:\s*[-–]\s*\d{1,2})?(?:,?\s*(\d{4}))?/);
-  if (m && MONTHS[m[1].slice(0, 3).toLowerCase()] !== undefined) {
-    const mon = MONTHS[m[1].slice(0, 3).toLowerCase()];
-    let y = m[3] ? +m[3] : today.y;
-    if (!m[3] && mon > today.m + 1) y = today.y - 1;
-    return `${y}-${String(mon).padStart(2, '0')}-${String(+m[2]).padStart(2, '0')}`;
-  }
-  return null;
-}
 
 // ───────────────────────── io helpers ─────────────────────────
 function readFull(p) { return fs.readFileSync(p).toString('utf8'); } // whole body: iCloud eviction surfaces here, not later
 function tryRead(p) { try { const t = readFull(p); return { ok: t.trim().length > 0, text: t, err: t.trim().length ? null : 'empty' }; } catch (e) { return { ok: false, text: '', err: e.code || e.message }; } }
-function readJsonl(p) {
-  const rows = [], errors = [];
-  if (!fs.existsSync(p)) return { rows, errors };
-  readFull(p).split('\n').forEach((line, i) => { if (!line.trim()) return; try { rows.push(JSON.parse(line)); } catch (e) { errors.push(`line ${i + 1}: ${e.message}`); } });
-  return { rows, errors };
-}
-function appendLine(p, obj) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.appendFileSync(p, JSON.stringify(obj) + '\n'); }
-
-/**
- * Run fn while holding an exclusive lock on a file.
- *
- * mkdir is atomic on every filesystem we care about, so the directory itself is the
- * lock. Needed because assigning the next id is a read-then-write: two sessions that
- * both read "the highest id is 102" both write L103, and `harold check` then refuses
- * to boot on duplicate ids. That happened twice in one afternoon.
- *
- * A lock older than 30 seconds is assumed to belong to a session that died and is
- * broken, because a stuck lock that blocks filing forever is worse than a rare race.
- */
-function withLock(target, fn) {
-  const lock = target + '.lock';
-  const deadline = Date.now() + 5000;
-  for (;;) {
-    try { fs.mkdirSync(lock); break; } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > 30000) { fs.rmSync(lock, { recursive: true, force: true }); continue; }
-      } catch (_) { continue; }
-      if (Date.now() > deadline) { fs.rmSync(lock, { recursive: true, force: true }); continue; }
-      const until = Date.now() + 50; while (Date.now() < until) { /* brief spin */ }
-    }
-  }
-  try { return fn(); } finally { try { fs.rmSync(lock, { recursive: true, force: true }); } catch (_) {} }
-}
 // A frontmatter value as written. A quoted value is taken whole; otherwise " # ..." after a space is a comment, and a
 // value that starts with # is blank (a format's hint, such as `manager:   # session id ...`, is never a value).
 function fmValue(v) {
@@ -1172,12 +1123,25 @@ function fmGet(text, key) { return frontmatter(text)[key] || ''; }
 // A frontmatter value written so any YAML reader takes it as plain text: quoted when it holds ": " or " #", starts with a
 // character YAML reads specially, or has spaces at either end (a task title "Draft the Q1 plan: budget & hiring").
 function yamlText(v) {
-  v = String(v);
+  v = String(v).replace(/\s*\r?\n\s*/g, ' ');   // one line: a line break would end the value and break the frontmatter
   return /: |:$| #|^[\s\-?:,\[\]{}#&*!|>'"%@`]|\s$/.test(v) ? `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : v;
 }
+// A wiki-link value, "[[Acme Corp]]": bare where YAML reads it as written, quoted when the name holds a character that
+// would change its meaning inside YAML's brackets.
+function yamlLink(name) {
+  const n = String(name).replace(/\s*\r?\n\s*/g, ' ').trim();
+  return /[,\[\]{}#"'`]|: |:$/.test(n) ? `"[[${n.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}]]"` : `[[${n}]]`;
+}
+// A YAML list, [a, b], each item quoted when it holds a comma, a bracket or anything yamlText would quote.
+function yamlList(items) {
+  return `[${items.map(x => { const t = yamlText(x); return t === x && /[,\[\]{}]/.test(x) ? `"${x.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : t; }).join(', ')}]`;
+}
+// Every value is written through yamlText, so it reads back as written ("CEO: Africa & Middle East", "@founder",
+// "#1 Main St"); { raw } passes a value already built as YAML (yamlLink, yamlList).
 function fmSet(text, key, val) {
   const sp = fmSplit(text); if (!sp) throw new Error('card has no frontmatter');
-  const line = `${key}:${val === '' || val === null || val === undefined ? '' : ' ' + val}`;
+  const enc = val === '' || val === null || val === undefined ? '' : typeof val === 'object' && 'raw' in val ? val.raw : yamlText(val);
+  const line = `${key}:${enc === '' ? '' : ' ' + enc}`;
   const re = new RegExp(`^${key}:.*$`, 'm');
   // A new key goes where its format puts it: blocked_by before created (formats/task.md); others at the end.
   const before = key === 'blocked_by' && /^created:/m.test(sp.head) ? /^created:/m : null;
@@ -1388,16 +1352,23 @@ function setBody(text, title, desc) {
   const sp = fmSplit(text);
   return `${text.slice(0, sp.end)}\n# ${title}\n\n${String(desc || '').trim()}\n`;
 }
+// A task card's path: its title as written. When another file in the folder already has that name in any letter case
+// (macOS and Windows treat those as one path, so a clone would lose a card), the ref goes on the end: "<title> (H-n).md".
+// `own` is the card's present file name, which never counts as a clash with itself.
+function taskFilePath(dir, title, ref, own) {
+  const name = slugTitle(title);
+  const taken = new Set((fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter(f => f !== own).map(f => f.toLowerCase()));
+  return path.join(dir, taken.has(`${name}.md`.toLowerCase()) ? `${name} (${ref}).md` : `${name}.md`);
+}
 function createTaskCard(root, today, rec) {
   const dup = openTasks(taskCards(root)).find(t => t.title.toLowerCase() === rec.title.toLowerCase() && (t.project || '').toLowerCase() === (rec.project || '').toLowerCase());
   if (dup) return { existed: true, task: dup };
   pullQuietly(root);
   const ref = nextTaskRef(root);
   const dir = path.join(root, TASKS_DIR()); fs.mkdirSync(dir, { recursive: true });
-  let name = slugTitle(rec.title), file = path.join(dir, `${name}.md`);
-  if (fs.existsSync(file)) file = path.join(dir, `${name} (${ref}).md`);
-  const people = (rec.contact_name ? [rec.contact_name] : []).map(n => `[[${n}]]`).join(', ');
-  const text = `---\ntags: [task]\nid: ${ref}\ntitle: ${yamlText(rec.title)}\nproject: ${rec.project || ''}\ndue: ${rec.due_date || ''}\nurgency: ${rec.priority || 'medium'}\nstatus: open\npeople: ${people}\nsource: ${rec.source || ''}\n${rec.blocked_by ? `blocked_by: ${rec.blocked_by}\n` : ''}created: ${today.iso}\ncompleted:\n---\n# ${rec.title}\n\n${String(rec.description || '').trim()}\n`;
+  const file = taskFilePath(dir, rec.title, ref);
+  const people = rec.contact_name ? yamlLink(rec.contact_name) : '';
+  const text = `---\ntags: [task]\nid: ${ref}\ntitle: ${yamlText(rec.title)}\nproject: ${yamlText(rec.project || '')}\ndue: ${rec.due_date || ''}\nurgency: ${yamlText(rec.priority || 'medium')}\nstatus: open\npeople: ${people}\nsource: ${yamlText(rec.source || '')}\n${rec.blocked_by ? `blocked_by: ${rec.blocked_by}\n` : ''}created: ${today.iso}\ncompleted:\n---\n# ${rec.title}\n\n${String(rec.description || '').trim()}\n`;
   fs.writeFileSync(file, text);
   return { ref, file: path.relative(root, file), existed: false };
 }
@@ -1409,14 +1380,20 @@ function patchTaskCard(root, today, ref, patch) {
     text = fmSet(text, 'status', patch.status);
     text = fmSet(text, 'completed', patch.status === 'done' || patch.status === 'cancelled' ? today.iso : '');
   }
-  if (patch.title !== undefined) { text = fmSet(text, 'title', yamlText(patch.title)); text = text.replace(/^# .*$/m, () => `# ${patch.title}`); }
+  if (patch.title !== undefined) { text = fmSet(text, 'title', patch.title); text = text.replace(/^# .*$/m, () => `# ${patch.title}`); }
   if (patch.due_date !== undefined) text = fmSet(text, 'due', patch.due_date || '');
   if (patch.priority !== undefined) text = fmSet(text, 'urgency', patch.priority);
   if (patch.project !== undefined) text = fmSet(text, 'project', patch.project || '');
   if (patch.blocked_by !== undefined) text = fmSet(text, 'blocked_by', patch.blocked_by || '');
   if (patch.description !== undefined) text = setBody(text, patch.title !== undefined ? patch.title : (text.match(/^# (.+)$/m) || [, t.title])[1], patch.description);
   fs.writeFileSync(p, text);
-  return readTaskCard(root, t.file);
+  // A new title renames the file too, so the card stays named as written (a case-only change is a rename as well).
+  let file = t.file;
+  if (patch.title !== undefined) {
+    const to = taskFilePath(path.dirname(p), patch.title, t.ref, path.basename(p));
+    if (to !== p) { fs.renameSync(p, to); file = path.relative(root, to); }
+  }
+  return readTaskCard(root, file);
 }
 
 // ── arguments ──
@@ -1436,15 +1413,18 @@ function parseTaskArgs(argv) {
   return { f, pos };
 }
 
-function cmdTask(root, today, argv) {
-  const sub = argv[0];
-  const parsed = parseTaskArgs(argv.slice(1));
-  const usage = `usage: ${CLI(root)} task list [--project <name>] [--all] [--json]
+function taskUsage(root) {
+  return `usage: ${CLI(root)} task list [--project <name>] [--all] [--json]
        ${CLI(root)} task create "<title>" [--project <name>] [--due YYYY-MM-DD] [--priority high|medium|low] [--contact <name>] [--blocked-by H-n] [--desc "<text>"]
        ${CLI(root)} task start|done|cancel|reopen <ref>
        ${CLI(root)} task update <ref> [--title <t>] [--due YYYY-MM-DD|none] [--priority <p>] [--project <name>|none] [--blocked-by H-n|none] [--desc <text>]
        ${CLI(root)} task conflicts
 Tasks are cards in ${TASKS_DIR()}/ (one file each, ref in the frontmatter).`;
+}
+function cmdTask(root, today, argv) {
+  const sub = argv[0];
+  const parsed = parseTaskArgs(argv.slice(1));
+  const usage = taskUsage(root);
   if (!sub || sub === 'help') { console.log(usage); return sub ? 0 : 2; }
   if (parsed.error) { console.error(`${parsed.error}\n${usage}`); return 2; }
   const { f, pos } = parsed;
@@ -1519,7 +1499,7 @@ function taskChangeCmd(root, today, sub, pos, f) {
     if (taskSecret(patch.title, patch.description)) { console.error('refused: the title or description looks like it contains a key or secret'); return 2; }
   } else patch = TASK_OPS[sub];
   const r = patchTaskCard(root, today, ref, patch);
-  console.log(sub === 'update' ? `updated ${r.ref} "${r.title}" [${r.status}${r.due ? `, due ${r.due}` : ''}${r.project ? `, ${r.project}` : ''}]` : `${r.ref} "${r.title}" → ${r.status}`);
+  console.log(sub === 'update' ? `updated ${r.ref} "${r.title}" [${r.status}${r.due ? `, due ${r.due}` : ''}${r.project ? `, ${r.project}` : ''}]${patch.title !== undefined ? ` — ${r.file}` : ''}` : `${r.ref} "${r.title}" → ${r.status}`);
   return 0;
 }
 
@@ -1679,7 +1659,12 @@ function cardFiles(root, dirKey) {
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => path.join(L(dirKey), f)) : [];
 }
 // { path (relative), kind: person|company, name } or { error }. Exact file name first, then an alias, then one unique partial match.
-function findCard(root, name, kind, exact) {
+// A shell-safe single-quoted argument: a name with an apostrophe (O'Brien) still pastes as one argument.
+function shQuote(s) { return `'${String(s).replace(/'/g, `'\\''`)}'`; }
+// The card for a contact: the card named exactly so (any case), or the one listing the name among its aliases. Never a
+// card whose name merely contains it ("Ann" is not Joanne Smith): with no exact match the error names the near
+// matches, so the caller can use the full name or add the alias.
+function findCard(root, name, kind) {
   const q = normName(stripLinks(name));
   if (!q) return { error: 'no contact name given' };
   const kinds = kind ? [kind] : ['person', 'company'];
@@ -1687,9 +1672,11 @@ function findCard(root, name, kind, exact) {
   const qf = normName(fileName(stripLinks(name)));   // a name whose card file was made safe ("Acme: Europe" → "Acme - Europe.md")
   let m = all.filter(c => normName(c.name) === q || normName(c.name) === qf);
   if (!m.length) m = all.filter(c => { try { return (fmGet(readFull(path.join(root, c.path)), 'aliases').match(/[^,\[\]"']+/g) || []).some(a => normName(a) === q); } catch (_) { return false; } });
-  if (!m.length && !exact) { const part = all.filter(c => normName(c.name).includes(q)); if (part.length === 1) m = part; else if (part.length > 1) return { error: `${part.length} cards match "${name}": ${part.slice(0, 5).map(c => c.name).join('; ')}` }; }
   if (m.length > 1) return { error: `${m.length} cards are named "${name}": ${m.map(c => c.path).join('; ')}` };
-  if (!m.length) return { error: `no person or company card for "${name}" (create one with: ${CLI(root)} file contact '{"contact":"${name}","action":"upsert_contact"}')` };
+  if (!m.length) {
+    const near = all.filter(c => { const n = normName(c.name); return n.includes(q) || (n.length > 2 && q.includes(n)); }).map(c => c.name);
+    return { error: `no person or company card for "${name}"${near.length ? ` (near matches, not used: ${near.slice(0, 5).join('; ')}; give the full name, or add "${stripLinks(name).trim()}" to that card's aliases)` : ''} (create one with: ${CLI(root)} file contact ${shQuote(JSON.stringify({ contact: stripLinks(name).trim(), action: 'upsert_contact' }))})`, near };
+  }
   return m[0];
 }
 function addTimelineLine(text, line, when) {
@@ -1722,9 +1709,9 @@ function identityLine(role, comp, location) {
 }
 function newCardText(kind, name, today, p) {
   // A company card is built from formats/company.md: its fields and its sections, in its order.
-  if (kind === 'company') return `---\ntags: [company]\ntype: ${p.category || p.type || ''}\nlocation: ${p.location || ''}\nwebsite: ${p.website || ''}\nstatus: ${p.status || 'active'}\nprojects:\nlast_updated: ${today.iso}\n---\n# ${name}\n\n## Facts\n\n## Where Things Stand\n\n${p.notes || ''}\n\n## People\n\n## Timeline\n\n## Related\n`;
-  const org = p.org || p.company; const comp = org ? `[[${stripLinks(org)}]]` : '';
-  return `---\ntags: [person]\ntype: ${p.category || p.type || ''}\nlabels: []\ncompany: ${comp}\nrole: ${p.role || ''}\nlocation: ${p.location || ''}\nemail: ${p.email || ''}\nphone: ${p.phone || ''}\nwebsite: ${p.website || ''}\nregion: ${p.region || ''}\ninvestor_type: ${p.investor_type || ''}\npriority: ${p.priority || ''}\nwarmth: ${p.warmth || ''}\nstatus: ${p.status || 'active'}\nlast_contact: ${cardDate(p.last_contact)}\nnext_followup: ${cardDate(p.next_followup)}\nstage: ${p.stage || ''}\nprojects:\nlast_updated: ${today.iso}\n---\n# ${name}\n\n${identityLine(p.role, comp, p.location)}## Who They Are\n\n## Where Things Stand\n\n${p.notes || ''}\n\n## Timeline\n\n## Related\n`;
+  if (kind === 'company') return `---\ntags: [company]\ntype: ${yamlText(p.category || p.type || '')}\nlocation: ${yamlText(p.location || '')}\nwebsite: ${yamlText(p.website || '')}\nstatus: ${yamlText(p.status || 'active')}\nprojects:\nlast_updated: ${today.iso}\n---\n# ${name}\n\n## Facts\n\n## Where Things Stand\n\n${p.notes || ''}\n\n## People\n\n## Timeline\n\n## Related\n`;
+  const org = p.org || p.company; const comp = org ? yamlLink(stripLinks(org)) : '';
+  return `---\ntags: [person]\ntype: ${yamlText(p.category || p.type || '')}\nlabels: []\ncompany: ${comp}\nrole: ${yamlText(p.role || '')}\nlocation: ${yamlText(p.location || '')}\nemail: ${yamlText(p.email || '')}\nphone: ${yamlText(p.phone || '')}\nwebsite: ${yamlText(p.website || '')}\nregion: ${yamlText(p.region || '')}\ninvestor_type: ${yamlText(p.investor_type || '')}\npriority: ${yamlText(p.priority || '')}\nwarmth: ${yamlText(p.warmth || '')}\nstatus: ${yamlText(p.status || 'active')}\nlast_contact: ${cardDate(p.last_contact)}\nnext_followup: ${cardDate(p.next_followup)}\nstage: ${yamlText(p.stage || '')}\nprojects:\nlast_updated: ${today.iso}\n---\n# ${name}\n\n${identityLine(p.role, org ? `[[${stripLinks(org)}]]` : '', p.location)}## Who They Are\n\n## Where Things Stand\n\n${p.notes || ''}\n\n## Timeline\n\n## Related\n`;
 }
 function logInteraction(root, today, name, p, kind) {
   const c = findCard(root, name, kind); if (c.error) throw new Refusal(c.error);
@@ -1750,7 +1737,7 @@ function upsertContact(root, today, name, p, kind) {
   if (p.warmth !== undefined && !WARMTH_VALUES.includes(p.warmth)) throw new Refusal(`warmth "${p.warmth}" is not one of: ${WARMTH_VALUES.map(a => a || '(blank)').join(', ')}`);
   if (p.priority !== undefined && p.priority !== '' && !PRIORITIES.includes(p.priority)) throw new Refusal(`priority "${p.priority}" is not one of: ${PRIORITIES.join(', ')}`);
   for (const k of ['last_contact', 'next_followup']) if (p[k] && !validDue(cardDate(p[k]))) throw new Refusal(`${k} must be YYYY-MM-DD`);
-  const found = findCard(root, name, kind, true);
+  const found = findCard(root, name, kind);
   if (found.error && !/^no person or company card/.test(found.error)) throw new Refusal(found.error);
   const isCompany = (found.error ? kind : found.kind) === 'company';
   const statuses = isCompany ? COMPANY_STATUSES : CONTACT_STATUSES;
@@ -1768,9 +1755,9 @@ function upsertContact(root, today, name, p, kind) {
   let text = readFull(path.join(root, found.path)); const changed = [];
   for (const [k, key] of Object.entries(FIELD_KEYS)) if (p[k] !== undefined) { text = fmSet(text, key, k.endsWith('_contact') || k === 'next_followup' ? cardDate(p[k]) : p[k]); changed.push(key); }
   if (p.category !== undefined) { text = fmSet(text, 'type', p.category); changed.push('type'); }
-  if (p.org !== undefined && found.kind === 'person') { text = fmSet(text, 'company', p.org ? `[[${stripLinks(p.org)}]]` : ''); changed.push('company'); }
+  if (p.org !== undefined && found.kind === 'person') { text = fmSet(text, 'company', p.org ? { raw: yamlLink(stripLinks(p.org)) } : ''); changed.push('company'); }
   const lab = p.categories !== undefined ? p.categories : p.labels;
-  if (lab !== undefined) { text = fmSet(text, 'labels', `[${(Array.isArray(lab) ? lab : String(lab).split(',')).map(x => String(x).trim()).filter(Boolean).join(', ')}]`); changed.push('labels'); }
+  if (lab !== undefined) { text = fmSet(text, 'labels', { raw: yamlList((Array.isArray(lab) ? lab : String(lab).split(',')).map(x => String(x).trim()).filter(Boolean)) }); changed.push('labels'); }
   if (!changed.length) return `${found.name}: nothing to change${p.notes ? ' (notes are not saved here: edit the card\'s Where Things Stand)' : ''}`;
   text = fmSet(text, 'last_updated', today.iso);
   fs.writeFileSync(path.join(root, found.path), text);
@@ -1788,11 +1775,18 @@ function cardTask(root, today, name, p) {
   }
   if (!p.title) throw new Refusal('crm_task create needs a title');
   const c = findCard(root, p.contact_name || name); if (c.error) throw new Refusal(c.error);
-  // The project resolves exactly as `task create --project` does; with none given, the card is written and the note says so.
-  let project = '';
-  if (p.project) { const pr = resolveTaskProject(root, p.project); if (pr.error) throw new Refusal(pr.error); project = pr.name; }
+  // The project resolves exactly as `task create --project` does. With none given, the contact's own project is used when
+  // their card names exactly one (its `projects:`); otherwise the task is refused, since every task belongs to a project.
+  let raw = p.project;
+  if (!raw) {
+    const own = linkList(fmGet(readFull(path.join(root, c.path)), 'projects'));
+    if (own.length !== 1) throw new Refusal(`crm_task needs a project: ${c.name}'s card names ${own.length ? `${own.length} projects (${own.join('; ')})` : 'none'}. Add "project" to the payload ("global" when the task belongs to no one project)`);
+    raw = own[0];
+  }
+  const pr = resolveTaskProject(root, raw); if (pr.error) throw new Refusal(pr.error);
+  const project = pr.name;
   const r = createTaskCard(root, today, { title: p.title, description: p.description, priority: p.priority, due_date: cardDate(p.due_date), project, contact_name: c.name });
-  return r.existed ? `${r.task.ref} already open: "${r.task.title}", nothing written` : `created ${r.ref} "${p.title}" — ${r.file}${project ? '' : '\nnote: no project; add "project" to the payload or set one in the card (a task always belongs to a project, "global" when it belongs to none)'}`;
+  return r.existed ? `${r.task.ref} already open: "${r.task.title}", nothing written` : `created ${r.ref} "${p.title}" (${project}${p.project ? '' : `, ${c.name}'s project`}) — ${r.file}`;
 }
 
 // Names under "Contacts touched" in daily notes: a heading's bullets, or an inline "Contacts touched: A; B (detail)" line.
@@ -1866,11 +1860,15 @@ function coldLines(root, r, max) {
 // Derived from the table and the project map, never hard-coded, so a moved home or a new project is covered at once.
 function knowledgeDirs(root) {
   const std = [...new Set(['vault', 'state', 'memory', 'dashboard', 'playbooks', 'inbox'].map(L))];
-  // A home moved outside those (e.g. alerts into office/) brings its own folder; tests/ is code, never knowledge.
+  // A home moved outside those (e.g. alerts into office/) brings its own folder. Code, settings and generated files are
+  // never knowledge: the keys below, and anything in bin/ or tools/, where the code and tests live (AGENTS.md), so
+  // editing a test or a job prompt asks for no daily note.
+  const code = new Set(['tests', 'upstream', 'update_manifest', 'search_db', 'graph', 'brief_prompt', 'housekeeping_prompt', 'housekeeping', 'sync_map']);
   for (const [k, v] of Object.entries(layout())) {
-    if (k === 'tests') continue;
+    if (code.has(k)) continue;
     const d = /\.[A-Za-z0-9]+$/.test(path.basename(v)) ? path.dirname(v) : v;
-    if (d && d !== '.' && !std.some(x => d === x || d.startsWith(x + '/'))) std.push(d);
+    if (!d || d === '.' || /^(bin|tools)(\/|$)/.test(d)) continue;
+    if (!std.some(x => d === x || d.startsWith(x + '/'))) std.push(d);
   }
   const folders = loadProjects(root).projects.map(p => (p.folder || '').trim().replace(/\/+$/, ''))
     .filter(f => f && f !== '.' && !path.isAbsolute(f) && !f.split('/').includes('..'));
@@ -2056,7 +2054,7 @@ function cmdClose(root, today, opts, hook) {
 // waits for the save (which commits first and replays onto origin, aborting cleanly on a conflict), so close never
 // leaves conflict markers in the working tree. Offline or no upstream: it says so and checks the local copy.
 // Close's pull replays local commits on origin's (rebase). A rebase flattens or fails on a merge commit in local
-// history (30 Nov: a merged catch-up branch left the checkout detached), so when the local commits not yet on
+// history (a merged branch can leave the checkout detached), so when the local commits not yet on
 // `upstream` include a merge, bring origin in by merging instead. Aborts itself on failure.
 function localHasMerge(root, upstream) { const r = git(root, ['rev-list', '--merges', '--count', `${upstream}..HEAD`]); return r.code === 0 && Number(r.out) > 0; }
 function saveRenumbered(root, files) {
@@ -2200,7 +2198,8 @@ function waitingWithoutTaskLines(root, changed, blocks = []) {
 function formatWarningLines(root, changed, base, blocks = []) {
   const { projects } = loadProjects(root);
   const cards = new Set((projects || []).map(p => p.card).filter(Boolean));
-  const homes = ['people', 'companies', 'intel', 'meetings'].map(k => { try { return L(k) + '/'; } catch (_) { return null; } }).filter(Boolean);
+  // Task cards and daily notes have no sections to check, but their frontmatter must still be valid YAML.
+  const homes = ['people', 'companies', 'intel', 'meetings', 'tasks', 'daily'].map(k => { try { return L(k) + '/'; } catch (_) { return null; } }).filter(Boolean);
   const exists = f => fs.existsSync(path.join(root, f));
   const records = changed.filter(f => f.endsWith('.md') && (cards.has(f) || homes.some(h => f.startsWith(h))) && !f.endsWith('/README.md') && exists(f));
   const isRole = f => f.startsWith(L('roles') + '/') && f.split('/').length === L('roles').split('/').length + 1 && f.endsWith('.md') && !f.endsWith('/README.md');
@@ -2481,8 +2480,8 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   const changed = [...new Set(changedSince(root, sinceMs, kbDirs))].filter(f => !f.startsWith(`${L('daily')}/`) && !f.startsWith(STATE_DIR) && f !== L('graph') && !f.endsWith('search.db') && !isHeartbeatPath(f) && (!mine || mine.has(f)));
   // 2a. new work must belong to a project. A synthesis note or decision filed this session names its project in
   // frontmatter (`project: <name, alias or folder from office/projects.md>`, or `project: global`), and a new
-  // top-level folder must be a project's folder. Without this a venture lived for days as a person card plus a loose
-  // intel note, with no folder, map entry or card (seen 2026-10-29 to 11-02).
+  // top-level folder must be a project's folder. Without this, new work can live for days as a person card plus a
+  // loose note, with no folder, map entry or card.
   if (sinceBase && baseCommit) {
     const pj = loadProjects(root).projects || [];
     const resolves = v => { const q = String(v || '').trim().replace(/^\[\[|\]\]$/g, '').toLowerCase(); if (!q) return false; if (q === 'global') return true;
@@ -2523,7 +2522,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   for (const name of contactsTouched(todaysNotes.map(f => { try { return readFull(path.join(dailyDir, f)); } catch (_) { return ''; } }))) {
     const c = findCard(root, name);
     if (c.error) { problems.push(`contact touched but no card: ${name} — ${c.error}`); continue; }
-    if (!cardReflectsDay(readFull(path.join(root, c.path)), today.iso)) problems.push(`contact touched but not filed: ${c.name} — set last_contact: ${today.iso} and add a Timeline line dated ${today.iso} in ${c.path} (${CLI(root)} file contact '{"contact":"${c.name}","action":"log_interaction","payload":{"subject":"..."}}' does both)`);
+    if (!cardReflectsDay(readFull(path.join(root, c.path)), today.iso)) problems.push(`contact touched but not filed: ${c.name} — set last_contact: ${today.iso} and add a Timeline line dated ${today.iso} in ${c.path} (${CLI(root)} file contact ${shQuote(JSON.stringify({ contact: c.name, action: 'log_interaction', payload: { subject: '...' } }))} does both)`);
   }
 
   // 3b. action items became tasks: in a meeting note added or changed this session, every top-level list item
@@ -2539,14 +2538,10 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   // (No heartbeat rollover here: a project's heartbeat is its page's Current Status. `harold heartbeats roll` remains
   // for a workspace that still has old heartbeat files.)
 
-  // 5b. link graph: refresh the index, then L('graph') (the compact graph, no note text, that a chat
-  //     surface without the repository can read from the repo; rewritten only when it changed, so it rides along
-  //     in this commit). Never a block.
-  {
-    const g = haroldIndex(root, ['graph-json'], 60000);
-    const out = (g.stdout || '').trim().split('\n').pop();
-    if (g.status !== 0) notes.push(`graph.json not refreshed: ${(g.stderr || (g.error && g.error.message) || '').trim().split('\n').pop().slice(0, 160)}`);
-    else if (/written/.test(out)) notes.push(out);
+  // 5b. the graph file (L('graph')) is built on demand (`harold-index graph-json`) and gitignored; nothing reads it from
+  //     a fresh clone. A copy an older close committed is taken out of git here (the file itself stays on disk).
+  if (git(root, ['ls-files', '--error-unmatch', '--', L('graph')]).code === 0 && git(root, ['check-ignore', '-q', '--no-index', '--', L('graph')]).code === 0) {
+    if (git(root, ['rm', '-q', '--cached', '--', L('graph')]).code === 0) notes.push(`${L('graph')} is no longer kept in git (it is built on demand); untracked it`);
   }
 
   // 6. commit + push. The repo is the authoritative copy; unpushed work is invisible work.
@@ -2555,12 +2550,14 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   // final close and in a cloud give-up, because what it would save is broken.
   const conflicts = conflictScan(root);
   if (conflicts.length) problems.push(`refusing to save: ${conflicts.join('; ')}. Resolve the conflict, then close again`);
+  // Set when close declines to commit (a possible secret, or conflict markers): the work stays uncommitted, and every
+  // message must say so rather than call it saved.
+  let refused = conflicts.length > 0;
   if (!conflicts.length) {
     const add = git(root, ['add', '-A']);
     if (add.code !== 0) gitNote = `SAVE FAILED: git add failed: ${add.err.trim().split('\n')[0].slice(0, 200)}`;
     else {
       const staged = git(root, ['diff', '--cached', '--name-only']).out.split('\n').filter(Boolean);
-      let refused = false;
       if (staged.length) {
         const hits = secretScan(root, staged);
         const marks = conflictScan(root, staged);
@@ -2640,9 +2637,10 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
       }
     }
   }
+  if (refused && !gitNote) gitNote = 'NOT SAVED: close refused to commit (see below); nothing was committed or pushed';
   st = st || { id, bootedAtMs: bootMs, blocks: 0 };
   const isHook = !!hook;
-  // Instruction-first: filing problems are a printed warning list, never a block. The work is saved either way. The
+  // Instruction-first: filing problems are a printed warning list, never a block. The work is saved either way, unless close refused to commit it (a possible secret or conflict markers), which the warning then says. The
   // exceptions are the findings the close_checks setting makes blocks (closeCheckSeverity). A block never loses work:
   // it acts only once everything is committed and pushed, then sends the session back to fix what it names. When the
   // push itself failed, the block waits (the findings are listed and the push failure is reported), so no session is
@@ -2653,7 +2651,9 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   st.closeBlocks = closeBlocks.length ? (st.closeBlocks || 0) + 1 : 0;
   const blocking = closeBlocks.length > 0 && !final && pushOk && st.closeBlocks <= BLOCK_TRIES;
   if (closeBlocks.length && !blocking) problems.push(`must be fixed (${final ? 'the final close cannot send the session back' : !pushOk ? 'not blocking while the push has failed' : `still unfixed after ${BLOCK_TRIES} attempts`}); fix in the next session: ${closeBlocks.join(' | ')}`);
-  const warnList = problems.length ? `⚠ HAROLD CLOSE: filing not complete. Fix when you can (nothing is blocked, the work was saved):\n` + problems.map(p => `  • ${p}`).join('\n') : '';
+  const warnList = problems.length ? (refused
+    ? `⚠ HAROLD CLOSE: ${savedPhrase(gitNote)}: close refused to commit it. Fix this, then close again:\n`
+    : `⚠ HAROLD CLOSE: filing not complete. Fix when you can (nothing is blocked; ${savedPhrase(gitNote)}):\n`) + problems.map(p => `  • ${p}`).join('\n') : '';
   st.blocks = 0; if (problems.length || blocking) st.lastProblems = [...closeBlocks, ...problems].slice(0, 8); else { delete st.lastProblems; st.lastCloseOkMs = Date.now(); }
   if (final) {
     try { fs.unlinkSync(statePath(root, id)); } catch (_) {}
@@ -2696,7 +2696,7 @@ function pushFeatureBranch(root, cur, base) {
 // What close's block message says about the save: only "saved and pushed" when the push happened (or there was nothing
 // to push); a workspace with no remote, or whose origin is still the public starter, has committed here only.
 function savedPhrase(gitNote) {
-  if (!gitNote || /^SAVE FAILED/.test(gitNote)) return 'your work is NOT saved';
+  if (!gitNote || /^(SAVE FAILED|NOT SAVED)/.test(gitNote)) return 'your work is NOT saved';
   if (/^pushed /.test(gitNote) || gitNote === 'nothing to push') return 'your work is saved and pushed';
   return 'your work is committed here but NOT pushed';
 }
@@ -2714,6 +2714,22 @@ function pushNoUpstream(root) {
   return ps.code === 0 ? `pushed ${branch} to origin (new upstream origin/${branch})` : `NOT PUSHED: ${branch} has no upstream and push -u origin ${branch} failed: ${(ps.err || ps.out).split('\n')[0].slice(0, 160)} — retry: git -C "${root}" push -u origin ${branch}`;
 }
 
+function fileUsage(root) {
+  const cli = CLI(root);
+  return `usage: ${cli} file daily "<session name>" "<text>"
+         add a line under What Was Done in today's ${L('daily')}/YYYY-MM-DD <Session Name>.md (made from the daily format if
+         missing); text that starts with "## " is a section of its own, added at the end of the note
+       ${cli} file contact '<json>'
+         one contact action, as JSON: {"contact": "<name as on the card, or an alias>", "action": "<action>", "kind": "person|company",
+         "payload": {...}}. The name must match a card exactly (any case) or one of its aliases; part of a name never matches.
+         log_interaction   a Timeline line and last_contact. payload: subject (required), type (${INTERACTION_TYPES.join(', ')}),
+                           occurred_at (YYYY-MM-DD; default today)
+         upsert_contact    create the card, or change only the fields given. payload: ${Object.keys(FIELD_KEYS).join(', ')},
+                           org, type, labels (warmth: ${WARMTH_VALUES.filter(Boolean).join(', ')}; dates YYYY-MM-DD)
+         crm_task          a task naming the contact. payload: title (required), project (default: the contact's
+                           project), due_date, priority, description; or action start|done|cancel|reopen|update with task_id
+       e.g. ${cli} file contact ${shQuote(JSON.stringify({ contact: 'Jane Doe', action: 'log_interaction', payload: { subject: 'Intro call', type: 'call' } }))}`;
+}
 function cmdFile(root, today, args, opts = {}) {
   const kind = args[0]; const now = new Date().toISOString();
   if (kind === 'daily') {
@@ -2726,8 +2742,10 @@ function cmdFile(root, today, args, opts = {}) {
     const name = asWritten(raw);
     if (!name || !text) { console.error('usage: harold file daily "<session name>" "<text>"'); return 2; }
     const p = dailyNotePath(root, today.iso, name);
-    if (!fs.existsSync(p)) fs.writeFileSync(p, `---\ntags: [daily]\ndate: ${today.iso}\nsession: ${name}\nproject:\n---\n# ${today.iso} — ${name}\n\n## What Was Done\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- none\n\n## Next\n\n- none\n`);   // empty sections say none (formats/daily.md)
-    const add = text.endsWith('\n') ? text : text + '\n';
+    if (!fs.existsSync(p)) fs.writeFileSync(p, `---\ntags: [daily]\ndate: ${today.iso}\nsession: ${yamlText(name)}\nproject:\n---\n# ${today.iso} — ${name}\n\n## What Was Done\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- none\n\n## Next\n\n- none\n`);   // empty sections say none (formats/daily.md)
+    // What Was Done is a list (formats/daily.md): a line given without its bullet gets one.
+    const item = /^## \S/.test(text) ? text : text.replace(/^(?![-*+] |\s|$)/, '- ');
+    const add = item.endsWith('\n') ? item : item + '\n';
     const cur = readFull(p), m = cur.match(/^## What Was Done[ \t]*\n/m);
     if (/^## \S/.test(text)) fs.writeFileSync(p, `${cur.replace(/\n*$/, '\n')}\n${add}`);
     else if (!m) fs.appendFileSync(p, add);
@@ -2825,7 +2843,7 @@ function cmdWhere(root, args, json) {
 
 // ───────────────────────── brief (the scheduled morning brief) ─────────────────────────
 // One code path for every runner: a scheduled task (a Claude Code routine, or the starter's optional GitHub Actions
-// workflow, .github/workflows/morning-brief.yml, which runs hourly and lets this gate decide) running the brief
+// workflow, .github/workflows-optional/morning-brief.yml once copied into .github/workflows/, which runs hourly and lets this gate decide) running the brief
 // prompt, or a person at a terminal. A workspace with no scheduled brief runs it on demand.
 // The model writes the brief; this makes everything around it deterministic:
 //   brief start    gate: a weekday in HAROLD_TZ, at or after HAROLD_BRIEF_TIME there (within HAROLD_BRIEF_WINDOW_HOURS),
@@ -2948,7 +2966,7 @@ function cmdBrief(root, today, argv, now) {
     // Stamp the frontmatter deterministically: when the job fired, when it finished, where it ran.
     const fm = frontmatter(tr.text); const body = tr.text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
     const stamp = { date: job.date, source: 'cloud', steps: fm.steps || '1-2', ...fm, runner: job.runner, fired: job.firedLocal || fm.fired || '', generated: new Date().toISOString(), run_url: job.runUrl || job.url || '' };
-    fs.writeFileSync(p, `---\n${Object.entries(stamp).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n\n${body.replace(/^\n+/, '')}`);
+    fs.writeFileSync(p, `---\n${Object.entries(stamp).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}: ${/^\[.*\]$/.test(String(v)) ? v : yamlText(v)}`).join('\n')}\n---\n\n${body.replace(/^\n+/, '')}`);
     const add = BRIEF_PATHS.filter(x => fs.existsSync(path.join(root, x)));
     git(root, ['add', '--', ...add]);
     const staged = git(root, ['diff', '--cached', '--name-only']).out.split('\n').filter(Boolean);
@@ -3018,7 +3036,7 @@ function closeBriefJob(root, today, opts, hook) {
 // ───────────────────────── housekeeping (the full audit, 1st and 15th) ─────────────────────────
 // Optional unattended run of the clean-up audit, switched on by L('housekeeping')
 // {"cloud": true}. One code path for every runner: a scheduled task running the housekeeping prompt (a harness's own
-// scheduler, or the optional .github/workflows/housekeeping.yml, which wakes every three hours and lets this gate
+// scheduler, or the optional .github/workflows-optional/housekeeping.yml once copied into .github/workflows/, which wakes every three hours and lets this gate
 // decide), or a person at a terminal.
 //   housekeeping start [job]   gate: cloud on, the 1st or the 15th in HAROLD_TZ, no daily note for it yet today. The only job is full-audit.
 //                              Not due → one line, exit 0. Due → boot --full into the context file.
@@ -3167,7 +3185,17 @@ function finishHousekeepingJob(root, job, { anyway = false } = {}) {
   const { problems } = hkProblems(root, job);
   if (problems.length && !anyway) return { code: 2, text: `FAIL: housekeeping job ${job.job} ${job.date} is not finished:\n${problems.map(p => `  - ${p}`).join('\n')}\nFix these, then run ${CLI(root)} housekeeping finish again.` };
   if (problems.length) {
-    addHousekeepingNote(root, `${job.date} ${job.job}: the unattended job ended unfinished (${problems.map(p => p.split(':')[0]).join(', ')}); what it did is saved. It runs again on its next scheduled day, or ask Harold to run it in a session.`);
+    const what = problems.map(p => p.split(':')[0]).join(', ');
+    addHousekeepingNote(root, `${job.date} ${job.job}: the unattended job ended unfinished (${what}); what it did is saved. It does not start again today: it runs on its next scheduled day, or ask Harold to run it in a session.`);
+    // The job's daily note is the committed record that today's job ran (the job file is never saved, and a cloud
+    // checkout is thrown away), so an unfinished run writes it too: the next scheduled wake-up then does not start the
+    // job again today. --force still runs it.
+    const note = path.join(root, hkNote(job.date, job.job));
+    if (!fs.existsSync(dailyNotePath(root, job.date, HK_NOTE[job.job] || job.job))) {
+      const name = HK_NOTE[job.job] || job.job;
+      fs.mkdirSync(path.dirname(note), { recursive: true });
+      fs.writeFileSync(note, `---\ntags: [daily]\ndate: ${job.date}\nsession: ${yamlText(name)}\nproject: global\n---\n# ${job.date} — ${name}\n\n## What Was Done\n\n- The unattended ${name.toLowerCase()} ended unfinished (${what}). What it did is saved with this note, which records that today's run happened, so it does not start again today. Run it from a session to finish it.\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- the files in this run's commit\n\n## Next\n\n- Run the ${name.toLowerCase()} from a session.\n`);
+    }
   }
   git(root, ['add', '-A']);
   git(root, ['reset', '-q', '--', HK_JOB_FILE, HK_CONTEXT, BRIEF_JOB, BRIEF_CONTEXT, STATE_DIR]);
@@ -3486,6 +3514,8 @@ function commandHelp(root, cmd) {
   const entries = []; for (const l of helpText(root).split('\n')) {
     if (/^  \S/.test(l)) entries.push([l]); else if (/^   +\S/.test(l) && entries.length) entries[entries.length - 1].push(l);
   }
+  if (cmd === 'task') return taskUsage(root);
+  if (cmd === 'file') return fileUsage(root);
   const mine = entries.filter(e => e[0].trim().split(/[\s|]/)[0] === cmd);
   return mine.length ? `usage:\n${mine.map(e => e.join('\n')).join('\n')}` : helpText(root);
 }

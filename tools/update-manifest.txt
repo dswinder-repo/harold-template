@@ -45,6 +45,7 @@ formats/
 office/harness-wiring.md
 
 .gitignore
+.gitattributes
 
 # Created when missing, then yours
 seed tools/jobs/housekeeping.json

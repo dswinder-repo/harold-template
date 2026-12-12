@@ -4,7 +4,7 @@
  * must carry a task reference on every top-level item under its "Action items" heading (a tracker ID
  * such as ABC-123, a URL, or "(no task: <reason>)"). Notes not touched this session are never checked.
  *
- *   node --test tests/action-items.test.js
+ *   node --test tools/tests/action-items.test.js
  *
  * Each workspace is a throwaway copy of this repository (its own git repo, no remote), with HOME
  * pointed at an empty directory so no real ~/.harold/env, CRM or task-manager credentials are read.
@@ -17,8 +17,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -99,7 +99,7 @@ test("an action item passes with Harold's own ref (H-12) or any outside key (ABC
   fs.writeFileSync(path.join(w.ws, note), meeting([
     '- Send the revised deck (H-12)',
     '- Book the venue (H-33)',
-    '- Follow up with the bank (DUS-123)',
+    '- Follow up with the bank (ABC-123)',
     '- Draft the memo (T-0a1b2c3d)',
     '- Call the minister (h-12)',
     '- Email the partner (Q-1a2b3c)',
