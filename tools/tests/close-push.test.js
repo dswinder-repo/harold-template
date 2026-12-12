@@ -6,7 +6,7 @@
  * Actions) pushes to the default branch and must say so too when origin cannot be reached; on a named
  * feature branch it pushes to that branch instead, so unreviewed work never lands on the default branch.
  *
- *   node --test tests/close-push.test.js
+ *   node --test tools/tests/close-push.test.js
  *
  * Each workspace is a throwaway copy of this repository with a local bare repository as origin, and HOME
  * pointed at an empty directory so no real credentials are read.
@@ -20,7 +20,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { SRC } = require('./fixture');
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -42,7 +42,7 @@ function workspace(origin = 'bare') {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home'), bare = path.join(dir, 'origin.git');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -170,6 +170,112 @@ test('cloud runner on the default branch still pushes to it', () => {
   assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w));
 });
 
+// 11 Dec: a cloud session started on a feature branch's revision sat on a detached HEAD at that branch's commit;
+// close treated it as the default branch and pushed the branch's untested commit to main.
+function featureOnOrigin(w, name, from = 'main') {
+  w.g('checkout', '-q', '-b', name, from);
+  fs.writeFileSync(path.join(w.ws, `${name.replace(/\W/g, '-')}.txt`), 'untested branch work\n');
+  w.g('add', '-A'); w.g('commit', '-qm', `work on ${name}`);
+  w.g('push', '-q', 'origin', name);
+  return head(w);
+}
+
+test('cloud runner: a detached HEAD on a feature branch commit pushes to that branch, never to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const mainBefore = onOrigin(w, 'refs/heads/main');
+  const tip = featureOnOrigin(w, 'startup-by-constitution');
+  w.g('checkout', '-q', '--detach', tip);
+  work(w, env);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), mainBefore, 'the default branch on origin must not move');
+  assert.strictEqual(onOrigin(w, 'refs/heads/startup-by-constitution'), head(w), 'the session\'s save goes to the branch it sits on');
+  assert.match(r.out, /to startup-by-constitution \(a feature branch/);
+});
+
+test('cloud runner: a detached HEAD whose commits sit on two branches is NOT PUSHED and main does not move', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const mainBefore = onOrigin(w, 'refs/heads/main');
+  const tip = featureOnOrigin(w, 'feature/a');
+  w.g('push', '-q', 'origin', `${tip}:refs/heads/feature/b`);
+  w.g('checkout', '-q', '--detach', tip);
+  work(w, env);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 1, r.out + r.err);
+  assert.match(r.out, /NOT PUSHED: detached HEAD holds commits from another branch/);
+  assert.match(r.out, /run: git -C/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), mainBefore);
+});
+
+test('cloud runner: a detached HEAD on origin/main plus only its own commits still pushes to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  featureOnOrigin(w, 'feature/elsewhere');   // another branch exists but HEAD is not on it
+  w.g('checkout', '-q', '--detach', 'origin/main');
+  work(w, env);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /pushed \d+ commit\(s\) to main/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w));
+});
+
+// A session detached on main that merges a feature branch holds that branch's commits too; its merge still goes to
+// main, never to the merged branch. Only where the session STARTED can name a feature branch.
+test('cloud runner: detached at origin/main plus a new commit pushes to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  w.g('checkout', '-q', '--detach', 'origin/main');
+  work(w, env);
+  w.g('add', '-A'); w.g('commit', '-qm', 'own commit while detached');
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /pushed \d+ commit\(s\) to main/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w));
+});
+
+test('cloud runner: detached on main after merging a feature branch pushes to main, not the feature branch', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const tip = featureOnOrigin(w, 'launch-fixes');
+  w.g('checkout', '-q', '--detach', 'origin/main');
+  work(w, env);                                       // the session boots on main
+  w.g('merge', '-q', '--no-ff', '-m', 'Merge launch-fixes', 'origin/launch-fixes');
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /pushed \d+ commit\(s\) to main/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w), 'the merge lands on main');
+  assert.strictEqual(onOrigin(w, 'refs/heads/launch-fixes'), tip, 'the merged feature branch does not move');
+});
+
+test('cloud runner: detached on main after a fast-forward merge of a feature branch also pushes to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const tip = featureOnOrigin(w, 'launch-fixes');
+  w.g('checkout', '-q', '--detach', 'origin/main');
+  work(w, env);
+  w.g('merge', '-q', '--ff-only', 'origin/launch-fixes');
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /pushed \d+ commit\(s\) to main/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), head(w));
+  assert.strictEqual(onOrigin(w, 'refs/heads/launch-fixes'), tip);
+});
+
+test('on a named feature branch close keeps pushing to that branch, never to main', () => {
+  const env = { CLAUDE_CODE_REMOTE: 'true' };
+  const w = workspace();
+  const mainBefore = onOrigin(w, 'refs/heads/main');
+  featureOnOrigin(w, 'feature/named');
+  work(w, env);
+  const r = run(w, ['close'], env);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /to feature\/named \(a feature branch/);
+  assert.strictEqual(onOrigin(w, 'refs/heads/feature/named'), head(w));
+  assert.strictEqual(onOrigin(w, 'refs/heads/main'), mainBefore);
+});
+
 // A merge stopped on a conflict, or a file still holding conflict markers, must never be saved: close used to
 // commit and push the <<<<<<< lines as content.
 function conflicted(w) {
@@ -190,6 +296,8 @@ test('a merge stopped on a conflict is never committed or pushed', () => {
   const r = run(w, ['close']);
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out + r.err, /refusing to save: a merge is stopped part-way/);
+  assert.doesNotMatch(r.out + r.err, /work (was|is) saved/, 'a refused save is never called saved');
+  assert.match(r.out + r.err, /git: NOT SAVED/);
   assert.match(r.out + r.err, /unresolved conflicts in conflict\.md/);
   assert.strictEqual(head(w), before, 'no commit may be made');
   assert.strictEqual(onOrigin(w, 'refs/heads/main'), originBefore, 'nothing may be pushed');

@@ -5,7 +5,7 @@
  * 10 entries (and stays under 40,000 bytes); older entries move, unchanged and in order, to
  * office/logs/heartbeats/<project>/YYYY-MM.jsonl. Nothing is deleted.
  *
- *   node --test tests/heartbeats.test.js
+ *   node --test tools/tests/heartbeats.test.js
  *
  * Each workspace is a throwaway copy of this repository (its own git repo, no remote), HOME pointed at an empty
  * directory, HAROLD_NOW pinning "today" to 2026-11-19.
@@ -19,7 +19,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { SRC } = require('./fixture');
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', 'graph.json', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', '__pycache__']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -40,7 +40,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/heartbeats(\.jsonl|\/)/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/heartbeats(\.jsonl|\/)/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -116,7 +116,7 @@ test('--dry-run reports and writes nothing', () => {
   assert.deepStrictEqual(lines(w.live), all);
 });
 
-test('close rolls the heartbeats and commits them, without asking for a daily note for it', () => {
+test('close no longer rolls heartbeat files (the heartbeat is the page\'s Current Status); a roll by hand still works', () => {
   const w = workspace();
   const all = Array.from({ length: 15 }, (_, i) => hb(day('2026-10-01', i), i));
   fs.writeFileSync(w.live, all.join('\n') + '\n');
@@ -126,9 +126,10 @@ test('close rolls the heartbeats and commits them, without asking for a daily no
   run(w, ['boot']);
   const r = run(w, ['close']);
   assert.doesNotMatch(r.out + r.err, /no daily note/, r.out + r.err);
-  assert.match(r.out + r.err, /heartbeats rolled: office\/logs\/heartbeats\/harold-this-system\.jsonl, 5 moved to 2026-10, 10 kept/);
+  assert.doesNotMatch(r.out + r.err, /heartbeats rolled/);
+  assert.deepStrictEqual(lines(w.live), all, 'close leaves the file alone');
+  assert.match(run(w, ['heartbeats', 'roll']).out, /moved 5/);
   assert.deepStrictEqual(lines(w.live), all.slice(5));
-  assert.strictEqual(w.g('status', '--porcelain', '--', path.dirname(w.live)).stdout.split('\n').filter(l => /heartbeats/.test(l)).length, 0, 'the roll was committed');
 });
 
 test('heartbeat files changed earlier in the session (a manual roll) do not count as knowledge needing a daily note', () => {

@@ -3,7 +3,7 @@
  * Used by bin/harold and tests/fixture.js; bin/harold_layout.py is its Python twin (bin/harold-index,
  * bin/harold-format-check). Zero dependencies.
  *
- * Defaults come from bin/harold-layout.json. A workspace moves a home with HAROLD_PATH_<KEY> in its committed settings
+ * Defaults come from bin/harold-layout.json. A repository moves a home with HAROLD_PATH_<KEY> in its committed settings
  * file (the first of the table's `settings` candidates that exists); the environment overrides that. A missing or
  * unreadable table throws: nothing falls back to a guessed path.
  */
@@ -61,13 +61,13 @@ function load(root, settingFn) {
   return out;
 }
 
-// Map a path in the default (starter) layout to this workspace's layout, by the longest matching default home.
+// Map a path in the default (starter) layout to this repository's layout, by the longest matching default home.
 function relocate(rel, layout) {
   const d = defaults(); let best = null;
   for (const [k, v] of Object.entries(d)) if ((rel === v || rel.startsWith(v + '/')) && (!best || v.length > d[best].length)) best = k;
   return best ? layout[best] + rel.slice(d[best].length) : rel;
 }
-// The inverse: a path in this workspace's layout back to the default (starter) layout.
+// The inverse: a path in this repository's layout back to the default (starter) layout.
 function unrelocate(rel, layout) {
   const d = defaults(); let best = null;
   for (const [k, v] of Object.entries(layout)) if ((rel === v || rel.startsWith(v + '/')) && (!best || v.length > layout[best].length)) best = k;

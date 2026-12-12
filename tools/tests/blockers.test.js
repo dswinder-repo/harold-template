@@ -5,7 +5,7 @@
  *
  *   - a blocker is a task titled "Blocker: waiting on <who/what> for <task>"; there is no blocker command or card
  *   - blocked_by on a task names any H-ref task; a closed or missing one is warned
- *   - alerts list Blocker tasks open over 7 days and events under 10 days out whose prep is not complete
+ *   - alerts list Blocker tasks open over 7 days (events are not alerts: the calendar is the only list of them)
  *   - bin/harold boot --project <name> prints that project only; plain boot stays the full view
  *   - HAROLD_BRIEF_TIME, HAROLD_CHECKS, the roster, the schedule file and the trigger log are gone
  *
@@ -88,7 +88,7 @@ function workspace(extra = {}) {
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(ws); fs.mkdirSync(home);
   const w = { dir, ws, home, g: (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' }) };
-  for (const rel of ['bin', 'playbooks', 'AGENTS.md', 'CLAUDE.md', 'office/settings', 'office/fixes.md', 'tools/jobs', 'tools/upstream.json', 'tools/update-manifest.txt']) copy(rel, w);
+  for (const rel of ['bin', 'roles', 'playbooks', 'formats', 'AGENTS.md', 'CLAUDE.md', 'office/settings', 'office/fixes.md', 'tools/jobs', 'tools/upstream.json', 'tools/update-manifest.txt']) copy(rel, w);
   put(w, 'office/projects.md', PROJECTS);
   put(w, 'projects/Alpha/Alpha.md', ALPHA);
   put(w, 'projects/Beta/Beta.md', '---\ntags: [project]\nstatus: active\nmanager:\n---\n# Beta Studio\n\nBETA-MARKER\n');
@@ -151,19 +151,19 @@ test('blocked_by takes any H-ref; a missing or closed blocking task is warned; c
   assert.match(run(w, ['check']).out, /H-9 says blocked_by H-77, which is not a task card/);
 });
 
-test('an event under 10 days out with prep not complete is an alert', () => {
+test('events are never alerts: the calendar is the only list of them (an old events file is not read)', () => {
   const w = workspace({
     'office/events.md': '# Events\n\n## Upcoming Events\n\n| Event | Dates | Where | Who | Prep | Notes | Link |\n|---|---|---|---|---|---|---|\n| Big Expo | 2026-11-24 | NYC | me | not started | x | y |\n| Far Expo | 2026-12-30 | NYC | me | not started | x | y |\n| Done Expo | 2026-11-20 | NYC | me | complete | x | y |\n',
   });
   const al = JSON.parse(run(w, ['alerts', '--json'], { HAROLD_PATH_EVENTS: 'office/events.md' }).out);
-  assert.deepStrictEqual(al.alerts.filter(a => a.kind === 'event').map(a => [a.title, a.days_out]), [['Big Expo', 6]]);
+  assert.deepStrictEqual(al.alerts.filter(a => a.kind === 'event'), []);
 });
 
-test('boot --project prints that project only: Current Status, its tasks, desk questions, cold contacts; plain boot stays full', () => {
+test('boot --project prints that project only: Current Status, its tasks, open questions, cold contacts; plain boot stays full', () => {
   const w = workspace({
     'tasks/A1.md': T('H-1', 'Alpha work', { people: '[[Cold Carl]]' }),
     'tasks/A2.md': T('H-2', 'Blocker: waiting on Sam for Alpha work', { created: '2026-11-01' }),
-    'tasks/A3.md': T('H-3', '[desk-question] Which logo?'),
+    'tasks/A3.md': T('H-3', '[question] Which logo?'),
     'tasks/B1.md': T('H-4', 'Beta work', { project: 'Beta Studio' }),
     'tasks/A4.md': T('H-5', 'Alpha done', { status: 'done' }),
   });
@@ -177,7 +177,7 @@ test('boot --project prints that project only: Current Status, its tasks, desk q
   assert.doesNotMatch(b.out, /DETAILS-MARKER/, 'only Current Status when the page has one');
   assert.match(b.out, /### Open tasks \(2\)[\s\S]*- H-1 [^\n]*Alpha work[\s\S]*- H-2 [^\n]*Blocker: waiting on Sam/);
   assert.doesNotMatch(b.out, /Beta work|Alpha done/);
-  assert.match(b.out, /### Open desk questions \(1\)\n- H-3 Which logo\?/);
+  assert.match(b.out, /### Open questions \(1\)\n- H-3 Which logo\?/);
   assert.match(b.out, /### Contacts gone cold \(1\)\n- Cold Carl \[Hot\]/);
   assert.doesNotMatch(b.out.split('### Contacts gone cold')[1], /Fresh Fay|Other Olly/, 'only linked contacts that have gone cold');
   assert.doesNotMatch(b.out, /## Projects:|## Alerts|## Gone cold|Morning brief/, 'none of the full view');
@@ -207,16 +207,15 @@ test('people with no warmth are not tracked as gone cold', () => {
   assert.deepStrictEqual(j.people.map(p => p.name).sort(), ['Cold Carl', 'Other Olly']);
 });
 
-test('retired settings: no brief time, no site check, no roster, schedule file, trigger log or blockers home', () => {
+test('retired settings: no site check, no roster, schedule file, trigger log or blockers home', () => {
   const s = fs.readFileSync(path.join(REPO, 'office/settings'), 'utf8');
-  for (const k of ['HAROLD_BRIEF_TIME', 'HAROLD_CHECKS', 'HAROLD_NO_CADENCE_TYPES', 'HAROLD_PATH_ROSTER', 'HAROLD_PATH_SCHEDULED_WORK', 'HAROLD_PATH_TRIGGER_LOG', 'HAROLD_PATH_BLOCKERS'])
+  for (const k of ['HAROLD_CHECKS', 'HAROLD_NO_CADENCE_TYPES', 'HAROLD_PATH_ROSTER', 'HAROLD_PATH_SCHEDULED_WORK', 'HAROLD_PATH_TRIGGER_LOG', 'HAROLD_PATH_BLOCKERS'])
     assert.doesNotMatch(s, new RegExp(`^${k}=`, 'm'), k);
   assert.doesNotMatch(s, /^HAROLD_SHARED_HOMES=.*blockers/m);
   for (const f of ['office/team.md', 'office/schedule.md', 'bin/harold-site-qa', 'blockers']) assert.ok(!fs.existsSync(path.join(REPO, f)), `${f} is retired`);
   const w = workspace();
   const st = run(w, ['brief', 'status']);
-  assert.match(st.out, /The morning brief runs on its schedule/);
-  assert.doesNotMatch(st.out, /HAROLD_BRIEF_TIME|due at \d\d:\d\d/);
+  assert.match(st.out, /the brief is on demand here/);
   const boot = run(w, ['boot'], { HAROLD_SESSION_ID: 'ret-1' });
   assert.doesNotMatch(boot.out, /No daily note in \d+ days|## Scheduled work|roster/i);
   const f = run(w, ['file', 'trigger', 'x', 'ran', 'y']);

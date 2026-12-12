@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /*
  * Tests for bin/harold as a lifecycle hook (or behind a small plugin) in every harness beyond Claude Code, Codex
- * and the Grok Build desktop app (those are in tests/hooks.test.js): Antigravity, Qwen Code, Copilot CLI, Grok Build
- * (desktop and terminal apps), Kimi Code, goose, Hermes Agent, Amp and OpenClaw.
+ * and the Grok Build desktop app (those are in tests/hooks.test.js): Qwen Code, Grok Build, Kimi Code,
+ * Hermes Agent, Amp and OpenClaw.
  *
- *   node --test tests/harnesses.test.js
+ *   node --test tools/tests/harnesses.test.js
  *
  * Same method as tests/hooks.test.js: each workspace is a throwaway copy of this repository with HOME pointed at
- * an empty directory. The input is what each tool documents (or, where its source is the documentation, what that
- * source sends); the assertions are on what each tool documents accepting back. The plugins are loaded with a stand-in
+ * an empty directory. The input is what each harness documents (or, where its source is the documentation, what that
+ * source sends); the assertions are on what each harness documents accepting back. The plugins are loaded with a stand-in
  * for the host API. These tests prove Harold's side of each contract; they do not run the tools themselves.
  */
 'use strict';
@@ -20,8 +20,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -45,7 +45,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -59,51 +59,22 @@ function daily(w) { fs.writeFileSync(path.join(w.ws, `daily/${w.today}-hook-test
 const stateOf = (w, id) => JSON.parse(fs.readFileSync(path.join(w.ws, `office/logs/.sessions/${id}.json`), 'utf8'));
 async function until(fn, ms = 15000) { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; }
 
-// What each tool sends on stdin (field names from its documentation or source).
+// What each harness sends on stdin (field names from its documentation or source).
 const antigravity = (event, id, extra = {}) => ({ conversationId: id, workspacePaths: ['/tmp'], transcriptPath: '/tmp/t.json', artifactDirectoryPath: '/tmp/a', modelName: 'm', lastUserInput: 'hi', hookEventName: event, cwd: '/tmp', ...extra });
 const qwen = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: event, timestamp: new Date().toISOString(), permission_mode: 'default', ...extra });
-const copilot = (id, extra = {}) => ({ sessionId: id, timestamp: Date.now(), cwd: '/tmp', ...extra });                       // camelCase events
-const copilotVsc = (event, id, extra = {}) => ({ hook_event_name: event, session_id: id, timestamp: new Date().toISOString(), cwd: '/tmp', ...extra }); // PascalCase events
 const grok = (event, id, extra = {}) => ({ hookEventName: event.replace(/[A-Z]/g, (c, i) => (i ? '_' : '') + c.toLowerCase()), hook_event_name: event, sessionId: id, session_id: id, cwd: '/tmp', workspaceRoot: '/tmp', timestamp: new Date().toISOString(), ...extra });
 const kimi = (event, id, extra = {}) => ({ hook_event_name: event, session_id: id, cwd: '/tmp', ...extra });
-const goose = (event, id, extra = {}) => ({ event, session_id: id, ...extra });
 const hermes = (event, id, extra = {}) => ({ hook_event_name: event, tool_name: null, tool_input: null, session_id: id, cwd: '/tmp', profile: 'default', extra });
 
-test('Antigravity: SessionStart answers injectSteps; Stop never continues for a plain warning; continuationActive and the session id (conversationId) are honoured', () => {
+test('Antigravity: SessionStart answers injectSteps; Stop warns on stderr and is never kept going', () => {
   const w = workspace();
-  const b = run(w, ['boot', '--via=antigravity'], antigravity('SessionStart', 'ag-1'));
-  assert.strictEqual(b.code, 0, b.err);
-  const ctx = json(b);
-  assert.deepStrictEqual(Object.keys(ctx), ['injectSteps']);
-  assert.strictEqual(ctx.injectSteps.length, 1);
-  assert.deepStrictEqual(Object.keys(ctx.injectSteps[0]), ['systemMessage']);
-  assert.deepStrictEqual(Object.keys(ctx.injectSteps[0].systemMessage), ['systemMessage']);
-  assert.match(ctx.injectSteps[0].systemMessage.systemMessage, /^# HAROLD BOOTED[\s\S]*Harness: antigravity-hook/);
-  assert.ok(fs.existsSync(path.join(w.ws, 'office/logs/.sessions/ag-1.json')), 'conversationId is the session');
+  const b = json(run(w, ['boot', '--via=antigravity'], antigravity('SessionStart', 'ag-1')));
+  assert.match(b.injectSteps[0].systemMessage, /^# HAROLD BOOTED[\s\S]*Harness: antigravity-hook/);
   dirty(w);
-  const warned = run(w, ['close', '--via=antigravity'], antigravity('Stop', 'ag-1', { executionNum: 1, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
-  assert.deepStrictEqual(json(warned), { decision: 'stop' }, 'a plain warning lets the agent stop');
-  assert.match(warned.err, /filing not complete/);
-  daily(w);
-  assert.deepStrictEqual(json(run(w, ['close', '--via=antigravity'], antigravity('Stop', 'ag-1', { continuationActive: true, fullyIdle: true }))), { decision: 'stop' });
-});
-
-test('Antigravity input is not mistaken for Grok Build (both are camelCase), with or without --via', () => {
-  const w = workspace();
-  const b = run(w, ['boot'], antigravity('SessionStart', 'ag-2'));
-  assert.match(json(b).injectSteps[0].systemMessage.systemMessage, /Harness: antigravity-hook/);
-});
-
-test('Grok Build desktop app (formerly Cursor): .cursor/hooks.json sessionStart answers {additional_context} so start-up reaches the model', () => {
-  const w = workspace();
-  const hooks = JSON.parse(fs.readFileSync(path.join(w.ws, '.cursor/hooks.json'), 'utf8')).hooks;
-  assert.ok(hooks.sessionStart[0].command.endsWith('/bin/harold" boot --via=cursor'));
-  const input = { conversation_id: 'gd-1', session_id: 'gd-1', hook_event_name: 'sessionStart', workspace_roots: [w.ws], is_background_agent: false, composer_mode: 'agent' };
-  const b = run(w, ['boot', '--via=cursor'], input);
-  assert.strictEqual(b.code, 0, b.err);
-  const ctx = json(b);
-  assert.deepStrictEqual(Object.keys(ctx), ['additional_context']);
-  assert.match(ctx.additional_context, /^# HAROLD BOOTED/);
+  const first = run(w, ['close', '--via=antigravity'], antigravity('Stop', 'ag-1', { executionNum: 1, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
+  assert.deepStrictEqual(json(first), {}, 'a filing warning goes to stderr; Antigravity is not kept going for it');
+  assert.match(first.err, /filing not complete/);
+  assert.deepStrictEqual(json(run(w, ['close', '--via=antigravity'], antigravity('Stop', 'ag-1', { fullyIdle: true, continuationActive: true }))), {});
 });
 
 test('Qwen Code: plain stdout at SessionStart, Claude Code answers at Stop', () => {
@@ -115,35 +86,6 @@ test('Qwen Code: plain stdout at SessionStart, Claude Code answers at Stop', () 
   assert.ok(json(run(w, ['close', '--via=qwen'], qwen('Stop', 'qw-1', { stop_hook_active: false, last_assistant_message: 'ok' }))).systemMessage, 'close warns');
   daily(w);
   assert.deepStrictEqual(json(run(w, ['close', '--via=qwen'], qwen('Stop', 'qw-1', { stop_hook_active: true }))), {});
-});
-
-test('Copilot CLI: sessionStart answers {additionalContext}; agentStop blocks with decision; camelCase sessionId is the session', () => {
-  const w = workspace();
-  const b = run(w, ['boot', '--via=copilot'], copilot('cp-1', { source: 'new', initialPrompt: 'hi' }));
-  const ctx = json(b);
-  assert.deepStrictEqual(Object.keys(ctx), ['additionalContext']);
-  assert.match(ctx.additionalContext, /^# HAROLD BOOTED/);
-  assert.match(ctx.additionalContext, /Harness: copilot-hook/);
-  dirty(w);
-  const blocked = json(run(w, ['close', '--via=copilot'], copilot('cp-1', { transcriptPath: '/tmp/t', stopReason: 'end_turn', stop_hook_active: false })));
-  assert.ok(blocked.systemMessage, 'close warns');
-  assert.ok(fs.existsSync(path.join(w.ws, 'office/logs/.sessions/cp-1.json')), 'stop found the session booted under the same id');
-  daily(w);
-  assert.deepStrictEqual(json(run(w, ['close', '--via=copilot'], copilot('cp-1', { stopReason: 'end_turn', stop_hook_active: true }))), {});
-  assert.deepStrictEqual(json(run(w, ['close', '--final', '--via=copilot', '--detach'], copilot('cp-1', { reason: 'user_exit' }))), {});
-});
-
-test('Copilot CLI running .claude/settings.json steps aside while .github/hooks/harold.json wires Harold, else answers as Copilot', () => {
-  const w = workspace();
-  assert.deepStrictEqual(json(run(w, ['boot', '--via=claude'], copilotVsc('SessionStart', 'cpc-1', { source: 'startup' }))), {});
-  assert.ok(!fs.existsSync(path.join(w.ws, 'office/logs/.sessions/cpc-1.json')), 'no session registered by the borrowed hook');
-  dirty(w);
-  assert.deepStrictEqual(json(run(w, ['close', '--via=claude'], copilotVsc('Stop', 'cpc-1', { transcript_path: '/tmp/t', stop_reason: 'end_turn', stop_hook_active: false }))), {});
-  fs.rmSync(path.join(w.ws, '.github/hooks/harold.json'));
-  const b = json(run(w, ['boot', '--via=claude'], copilotVsc('SessionStart', 'cpc-2', { source: 'startup' })));
-  assert.match(b.additionalContext, /Harness: copilot-hook/);
-  // Claude Code's own input has no timestamp: still Claude Code, plain text.
-  assert.match(run(w, ['boot', '--via=claude'], { session_id: 'cc-x', transcript_path: '/tmp/t', cwd: '/tmp', hook_event_name: 'SessionStart', source: 'startup' }).out, /^# HAROLD BOOTED[\s\S]*Harness: claude-code-hook/);
 });
 
 test('Grok Build: start output never reaches the model, so the agent\'s own boot adopts the session and close blocks until it has run', () => {
@@ -170,9 +112,9 @@ test('Grok Build: start output never reaches the model, so the agent\'s own boot
   assert.strictEqual(stateOf(w, 'gk-1').blocks || 0, 0, 'the session-end Stop checked nothing');
 });
 
-test('Grok Build running the Claude Code and Cursor hook files steps aside while .grok/hooks/harold.json exists', () => {
+test('Grok Build running the Claude Code and Grok Build desktop app hook files steps aside while .grok/hooks/harold.json exists', () => {
   const w = workspace();
-  for (const via of ['claude', 'cursor']) {
+  for (const via of ['claude', 'grok-desktop']) {
     assert.strictEqual(run(w, ['boot', `--via=${via}`], grok('SessionStart', `gkx-${via}`)).out, '');
     dirty(w);
     assert.deepStrictEqual(json(run(w, ['close', `--via=${via}`], grok('Stop', `gkx-${via}`, { reason: 'end_turn' }))), {});
@@ -201,19 +143,6 @@ test('Kimi Code: SessionStart registers silently; Stop warns on stderr and exits
   assert.strictEqual(ok.out, '');
 });
 
-test('goose: SessionStart answers a banner for the person; Stop always answers allow (never an empty decision)', () => {
-  const w = workspace();
-  const b = json(run(w, ['boot', '--via=goose'], goose('SessionStart', 'gs-1')));
-  assert.deepStrictEqual(Object.keys(b), ['banner']);
-  assert.match(b.banner, /^Harold: session registered/);
-  const gsClose = run(w, ['close', '--via=goose'], goose('Stop', 'gs-1', { last_assistant_message: 'done' }));
-  assert.deepStrictEqual(json(gsClose), { decision: 'allow' });
-  assert.match(gsClose.err, /context is not loaded/);
-  run(w, ['boot']);
-  daily(w);
-  assert.deepStrictEqual(json(run(w, ['close', '--via=goose'], goose('Stop', 'gs-1'))), { decision: 'allow' });
-});
-
 test('Hermes Agent: first-turn pre_llm_call gets {context}; pre_verify warns; later turns carry what the last close found', () => {
   const w = workspace();
   const first = json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-1', { is_first_turn: true, user_message: 'hi', model: 'm', platform: 'cli' })));
@@ -231,6 +160,19 @@ test('Hermes Agent: first-turn pre_llm_call gets {context}; pre_verify warns; la
   assert.deepStrictEqual(json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-1', { is_first_turn: false }))), {});
 });
 
+test('boot --compacted: Hermes gets the whole context on the next prompt', () => {
+  const w = workspace();
+  // Hermes: post_compaction is an observer, so it only marks; the next pre_llm_call carries the context.
+  run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-c', { is_first_turn: true }));
+  assert.deepStrictEqual(json(run(w, ['boot', '--via=hermes', '--compacted'], hermes('post_compaction', 'hm-c'))), {});
+  assert.strictEqual(stateOf(w, 'hm-c').recompacted, true);
+  assert.match(json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-c', { is_first_turn: false }))).context, /^# HAROLD BOOTED/);
+  assert.ok(!stateOf(w, 'hm-c').recompacted, 'cleared once delivered');
+  assert.deepStrictEqual(json(run(w, ['boot', '--via=hermes'], hermes('pre_llm_call', 'hm-c', { is_first_turn: false }))), {});
+  // A session that never booted has nothing to mark.
+  assert.strictEqual(run(w, ['boot', '--via=hermes', '--compacted'], hermes('post_compaction', 'hm-none')).code, 0);
+});
+
 test('The global (user-level) snippets for Kimi and Hermes do nothing outside a Harold workspace', () => {
   const w = workspace();
   const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'not-harold-')); dirs.push(elsewhere);
@@ -240,7 +182,7 @@ test('The global (user-level) snippets for Kimi and Hermes do nothing outside a 
   const hermesCmds = [...yaml.matchAll(/command: >-\n((?:\s{8}.*\n)+)/g)].map(m => m[1].split('\n').map(l => l.trim()).filter(Boolean).join(' '))
     .map(c => c.replace(/^sh -c '(.*)'$/, '$1'));
   assert.strictEqual(kimiCmds.length, 3);  // boot, close, close --final
-  assert.strictEqual(hermesCmds.length, 4);
+  assert.strictEqual(hermesCmds.length, 5);  // pre_llm_call, post_compaction, pre_verify, on_session_end, on_session_finalize
   for (const c of [...kimiCmds, ...hermesCmds]) {
     const r = spawnSync('/bin/sh', ['-c', c], { cwd: elsewhere, encoding: 'utf8', input: '{}', env: cleanEnv(w) });
     assert.strictEqual(r.status, 0, c);
@@ -296,11 +238,14 @@ test('OpenClaw plugin: before_prompt_build prepends the context once; before_age
     assert.strictEqual(JSON.parse(fs.readFileSync(path.join(w.ws, 'tools/harnesses/openclaw/openclaw.plugin.json'), 'utf8')).id, plugin.id);
     const handlers = {};
     plugin.register({ pluginConfig: {}, on: (e, h, opts) => { handlers[e] = { h, opts }; } });
-    assert.deepStrictEqual(Object.keys(handlers).sort(), ['agent_end', 'before_agent_finalize', 'before_prompt_build', 'session_end']);
+    assert.deepStrictEqual(Object.keys(handlers).sort(), ['after_compaction', 'agent_end', 'before_agent_finalize', 'before_prompt_build', 'session_end']);
     const ctx = { sessionId: 'oc-s1', workspaceDir: w.ws };
     const first = await handlers.before_prompt_build.h({ prompt: 'hi', messages: [] }, ctx);
     assert.match(first.prependContext, /^# HAROLD BOOTED[\s\S]*Harness: openclaw-hook/);
     assert.strictEqual(await handlers.before_prompt_build.h({ prompt: 'more', messages: [] }, ctx), undefined, 'once per session');
+    await handlers.after_compaction.h({}, ctx);
+    assert.match((await handlers.before_prompt_build.h({ prompt: 'after', messages: [] }, ctx)).prependContext, /^# HAROLD BOOTED/, 'compaction: the next prompt boots again');
+    assert.strictEqual(await handlers.before_prompt_build.h({ prompt: 'more', messages: [] }, ctx), undefined, 'and then once more only once');
     dirty(w);
     assert.strictEqual(await handlers.before_agent_finalize.h({ sessionId: 'oc-s1', stopHookActive: false }, ctx), undefined, 'close warns; OpenClaw is never made to revise');
     assert.ok(handlers.before_agent_finalize.opts.timeoutMs >= 240000, 'longer than the 15-second default budget');
@@ -313,13 +258,11 @@ test('OpenClaw plugin: before_prompt_build prepends the context once; before_age
 test('Every shipped hook file parses and points each event at bin/harold with the right --via', () => {
   const read = rel => JSON.parse(fs.readFileSync(path.join(SRC, rel), 'utf8'));
   const ag = read('.agents/hooks.json').harold;
-  const q = read('.qwen/settings.json').hooks, gk = read('.grok/hooks/harold.json').hooks, gs = read('.agents/plugins/harold/hooks/hooks.json').hooks;
-  const cp = read('.github/hooks/harold.json').hooks;
+  const q = read('.qwen/settings.json').hooks, gk = read('.grok/hooks/harold.json').hooks;
   const cmd = (h, ev) => h[ev][0].hooks[0].command;
   const cases = [
     [q, 'SessionStart', 'boot --via=qwen'], [q, 'Stop', 'close --via=qwen'], [q, 'SessionEnd', 'close --final --via=qwen'],
     [gk, 'SessionStart', 'boot --via=grok'], [gk, 'Stop', 'close --via=grok'], [gk, 'SessionEnd', 'close --final --via=grok --detach'],
-    [gs, 'SessionStart', 'boot --via=goose'], [gs, 'Stop', 'close --via=goose'], [gs, 'SessionEnd', 'close --final --via=goose'],
   ];
   for (const [ev, tail] of [['SessionStart', 'boot --via=antigravity'], ['Stop', 'close --via=antigravity']]) {
     assert.strictEqual(ag[ev][0].type, 'command');
@@ -328,8 +271,6 @@ test('Every shipped hook file parses and points each event at bin/harold with th
   }
   assert.deepStrictEqual(Object.keys(ag).sort(), ['SessionStart', 'Stop'], 'Antigravity has no SessionEnd');
   for (const [h, ev, tail] of cases) assert.ok(cmd(h, ev).endsWith(`/bin/harold" ${tail}`), `${ev}: ${cmd(h, ev)}`);
-  for (const [ev, tail] of [['sessionStart', 'boot --via=copilot'], ['agentStop', 'close --via=copilot'], ['sessionEnd', 'close --final --via=copilot --detach']]) assert.ok(cp[ev][0].bash.endsWith(`/bin/harold" ${tail}`), ev);
-  assert.strictEqual(read('.agents/plugins/harold/plugin.json').name, 'harold');
 });
 
 test('The hook commands resolve the workspace from a subfolder', () => {
@@ -339,14 +280,55 @@ test('The hook commands resolve the workspace from a subfolder', () => {
   const cmds = [
     ['antigravity', read('.agents/hooks.json').harold.SessionStart[0].command, antigravity('SessionStart', 'sh-ag'), {}],
     ['qwen', read('.qwen/settings.json').hooks.SessionStart[0].hooks[0].command, qwen('SessionStart', 'sh-qw'), {}],
-    ['copilot', read('.github/hooks/harold.json').hooks.sessionStart[0].bash, copilot('sh-cp'), {}],
     ['grok', read('.grok/hooks/harold.json').hooks.SessionStart[0].hooks[0].command, grok('SessionStart', 'sh-gk'), {}],
     ['grok+root', read('.grok/hooks/harold.json').hooks.SessionStart[0].hooks[0].command, grok('SessionStart', 'sh-gk2'), { GROK_WORKSPACE_ROOT: w.ws }],
-    ['goose', read('.agents/plugins/harold/hooks/hooks.json').hooks.SessionStart[0].hooks[0].command.replace('${PLUGIN_ROOT}', path.join(w.ws, '.agents/plugins/harold')), goose('SessionStart', 'sh-gs'), {}],
   ];
   for (const [name, c, input, env] of cmds) {
     const r = spawnSync('/bin/sh', ['-c', c], { cwd: sub, encoding: 'utf8', input: JSON.stringify(input), env: cleanEnv(w, env) });
     assert.strictEqual(r.status, 0, `${name}: ${c}\n${r.stderr}`);
     assert.match(r.stdout, /HAROLD BOOTED|session registered/, `${name}: ${r.stdout.slice(0, 200)}`);
   }
+});
+
+test('Playbook wiring: every playbook is linked or stubbed for each harness, and drift is flagged', () => {
+  const pw = require(path.join(SRC, 'bin/harold-playbook-wiring.js'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-pw-')); dirs.push(root);
+  fs.mkdirSync(path.join(root, 'playbooks/alpha'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'playbooks/alpha/SKILL.md'), '---\nname: alpha\ndescription: "Does alpha. Use when asked."\n---\n# Playbook: Alpha\n');
+  assert.ok(pw.check(root, 'playbooks').length > 0, 'nothing is wired yet');
+  pw.sync(root, 'playbooks');
+  assert.deepStrictEqual(pw.check(root, 'playbooks'), []);
+  assert.ok(fs.lstatSync(path.join(root, '.claude/skills/alpha')).isSymbolicLink());
+  assert.match(fs.readFileSync(path.join(root, '.grok/skills/alpha/SKILL.md'), 'utf8'), /playbooks\/alpha\/SKILL\.md/);
+  fs.writeFileSync(path.join(root, 'playbooks/alpha/SKILL.md'), '---\nname: alpha\ndescription: "Changed."\n---\n');
+  assert.ok(pw.check(root, 'playbooks').some(p => /\.grok\/skills\/alpha.*no longer matches/.test(p)));
+  fs.mkdirSync(path.join(root, 'playbooks/beta')); fs.writeFileSync(path.join(root, 'playbooks/beta/SKILL.md'), '---\nname: beta\ndescription: "b"\n---\n');
+  assert.ok(pw.check(root, 'playbooks').some(p => /\.kimi\/skills\/beta: missing/.test(p)));
+});
+
+test('Playbook wiring: where links cannot be made, sync writes stubs in the link folders, says so, and check accepts them', () => {
+  const pw = require(path.join(SRC, 'bin/harold-playbook-wiring.js'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harold-pw-')); dirs.push(root);
+  fs.mkdirSync(path.join(root, 'playbooks/alpha'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'playbooks/alpha/SKILL.md'), '---\nname: alpha\ndescription: "Does alpha. Use when asked."\n---\n# Playbook: Alpha\n');
+  // A git checkout with core.symlinks off leaves the link as a plain file holding its target.
+  fs.mkdirSync(path.join(root, '.claude/skills'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.claude/skills/alpha'), '../../playbooks/alpha');
+  assert.ok(pw.check(root, 'playbooks').some(p => /\.claude\/skills\/alpha: neither a link/.test(p)));
+  const real = fs.symlinkSync;
+  fs.symlinkSync = () => { const e = new Error('EPERM: operation not permitted, symlink'); e.code = 'EPERM'; throw e; };
+  let stubbed;
+  try { stubbed = pw.sync(root, 'playbooks'); } finally { fs.symlinkSync = real; }
+  assert.deepStrictEqual(stubbed, ['.claude/skills', '.agents/skills']);
+  for (const d of ['.claude/skills', '.agents/skills']) {
+    assert.ok(!fs.lstatSync(path.join(root, d, 'alpha')).isSymbolicLink());
+    assert.match(fs.readFileSync(path.join(root, d, 'alpha/SKILL.md'), 'utf8'), /^---\nname: alpha\n[\s\S]*playbooks\/alpha\/SKILL\.md/);
+  }
+  assert.deepStrictEqual(pw.check(root, 'playbooks'), []);
+  fs.writeFileSync(path.join(root, 'playbooks/alpha/SKILL.md'), '---\nname: alpha\ndescription: "Changed."\n---\n');
+  assert.ok(pw.check(root, 'playbooks').some(p => /\.claude\/skills\/alpha\/SKILL\.md: name or description no longer matches/.test(p)));
+  // With links available again, sync puts the links back.
+  assert.deepStrictEqual(pw.sync(root, 'playbooks'), []);
+  assert.ok(fs.lstatSync(path.join(root, '.claude/skills/alpha')).isSymbolicLink());
+  assert.deepStrictEqual(pw.check(root, 'playbooks'), []);
 });

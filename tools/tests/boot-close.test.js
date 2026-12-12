@@ -5,7 +5,7 @@
  * HAROLD_HOOK_BUDGET, cutting its lowest-priority sections to a pointer line when it grows past it. Close pulls from origin
  * before it checks, so files the connector wrote during the turn count; its checks block exactly as before.
  *
- *   node --test tests/boot-close.test.js
+ *   node --test tools/tests/boot-close.test.js
  */
 'use strict';
 const test = require('node:test');
@@ -16,12 +16,12 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { SRC } = require('./fixture');
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
 
-const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'CURSOR_PROJECT_DIR', 'CURSOR_VERSION', 'HAROLD_HOOK_BUDGET', 'HAROLD_LEARNINGS_BUDGET'];
+const STRIP = ['HAROLD_ROOT', 'HAROLD_SESSION_ID', 'CLAUDE_SESSION_ID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS', 'CLAUDE_CODE_REMOTE', 'HAROLD_NOW', 'HAROLD_DETACHED', 'CURSOR_PROJECT_DIR', 'CURSOR_VERSION', 'HAROLD_HOOK_BUDGET'];
 function run(w, args, input, env = {}) {
   const clean = { ...process.env };
   STRIP.forEach(k => delete clean[k]);
@@ -36,7 +36,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -60,9 +60,9 @@ test('boot fits under the 9,000-character hook budget on the example workspace, 
   const hook = run(w, ['boot', '--via=claude'], claude('SessionStart', 'sz-1', { source: 'startup' }));
   assert.strictEqual(hook.code, 0, hook.err);
   assert.ok(hook.out.length < 9000, `hook boot is ${hook.out.length} characters`);
-  for (const must of [/# HAROLD BOOTED/, /Core files: all \d+ verified readable/, /Playbooks: all \d+ verified readable/, /Always on, every operator message/, /## Exit condition: filing/])
+  for (const must of [/# HAROLD BOOTED/, /Core files: all \d+ verified readable/, /Roles and playbooks: all \d+ verified readable/, /## Exit condition: filing/])
     assert.match(hook.out, must);
-  assert.doesNotMatch(hook.out, /CONTEXT GATE|Session file/);
+  assert.doesNotMatch(hook.out, /CONTEXT GATE|Session file|Always on, every operator message|README\.md now/);
   assert.ok(!fs.readdirSync(path.join(w.ws, 'office/logs/.sessions')).some(f => /\.context-\d+\.md$/.test(f)), 'no context parts are written');
   const term = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'sz-2' });
   assert.ok(term.out.length < 9000, `terminal boot is ${term.out.length} characters`);
@@ -83,31 +83,30 @@ test('over budget, boot cuts its lowest-priority sections to a pointer line, nev
   assert.doesNotMatch(b.out, /CONTEXT GATE/);
   assert.match(b.out, /# HAROLD BOOTED/);
   assert.match(b.out, /## Exit condition: filing/);
+  assert.match(b.out, /\(daily\/\d{4}-\d{2}-\d{2} <Session Name>\.md\) must exist/, 'the daily note is named as written, date first');
   assert.match(b.out, /^Alerts: .*bin\/harold alerts$/m, 'the alerts section became its pointer');
   assert.doesNotMatch(b.out, /## Alerts — worked out/, 'the full alerts section is gone, only its pointer remains');
 });
 
 test('maintenance warnings fold into one line in boot; check lists them; safety warnings stay in full', () => {
   const w = workspace();
-  fs.appendFileSync(path.join(w.ws, 'playbooks/README.md'), 'z'.repeat(16000));
-  fs.appendFileSync(path.join(w.ws, 'office/settings'), '\nEXAMPLE_SERVICE_KEY="sb_secret_abcdefghijklmnop"\n');
+  fs.appendFileSync(path.join(w.ws, 'AGENTS.md'), 'z'.repeat(40000));
+  fs.appendFileSync(path.join(w.ws, 'office/settings'), '\nEXAMPLE_SERVICE_KEY="sb_' + 'secret_abcdefghijklmnop"\n');
   const b = run(w, ['boot']);
   assert.match(b.out, /\d+ maintenance warnings?, listed in full by: .*bin\/harold check/);
   assert.doesNotMatch(b.out, /over its \d+k budget/, 'the size budget is in check, not boot');
   assert.match(b.out, /## Warnings[\s\S]*office\/settings looks like it holds a credential/);
   const chk = run(w, ['check']);
-  assert.match(chk.out, /WARN  playbooks\/README\.md is \d+k chars, over its/);
+  assert.match(chk.out, /WARN  AGENTS\.md is \d+k chars, over its/);
 });
 
-test('boot still refuses on a playbook missing from the index, exactly as before', () => {
+test('boot still refuses when no role or playbook can be found (it reads the folders, not an index)', () => {
   const w = workspace();
-  const readme = fs.readFileSync(path.join(w.ws, 'playbooks/README.md'), 'utf8');
-  const listed = (readme.match(/^\|\s*`([a-z0-9\/-]+\.md)`/m) || [])[1];
-  assert.ok(listed, 'the index lists a playbook');
-  fs.rmSync(path.join(w.ws, 'playbooks', listed));
+  fs.rmSync(path.join(w.ws, 'roles'), { recursive: true });
+  fs.rmSync(path.join(w.ws, 'playbooks'), { recursive: true });
   const b = run(w, ['boot']);
   assert.strictEqual(b.code, 2, b.out);
-  assert.match(b.out, /HAROLD BOOT REFUSED[\s\S]*missing on disk/);
+  assert.match(b.out, /HAROLD BOOT REFUSED[\s\S]*no roles or playbooks found/);
 });
 
 // ── close pulls before it checks ──
@@ -197,7 +196,34 @@ test('boot says when tasks or contacts live in the operator\'s own tool, and say
   const on = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'ext-1', HAROLD_TASKS: 'Asana', HAROLD_CONTACTS: 'HubSpot' });
   assert.match(on.out, /^Tasks live in Asana \(through your harness's connector\); don't make task cards\./m);
   assert.match(on.out, /^Contacts live in HubSpot /m);
+  assert.match(on.out, /every task, \[question\] and Blocker tasks included, lives in Asana/);
+  const line = 'Tasks, questions and blockers live in Asana: read what is due, open questions and old blockers there.';
+  assert.ok(on.out.includes(line));
+  assert.doesNotMatch(on.out, /Open Blocker tasks: none/);
+  assert.doesNotMatch(on.out, /no task due within 2 days/);
+  assert.doesNotMatch(on.out, /## Tasks \(cards in/);
+  const al = run(w, ['alerts'], undefined, { HAROLD_TASKS: 'Asana' });
+  assert.ok(al.out.includes(line));
+  assert.doesNotMatch(al.out, /None\./);
   const off = run(w, ['boot'], undefined, { HAROLD_SESSION_ID: 'ext-2', HAROLD_TASKS: 'harold', HAROLD_CONTACTS: '' });
   assert.doesNotMatch(off.out, /^Tasks live in /m);
   assert.doesNotMatch(off.out, /^Contacts live in /m);
+  assert.match(off.out, /every task, \[question\] and Blocker tasks included, is a card in tasks\//);
+  assert.doesNotMatch(off.out, /Tasks, questions and blockers live in/);
+  assert.match(off.out, /## Tasks \(cards in tasks\/\)/);
+  assert.match(off.out, /Open Blocker tasks: none/);
+  assert.match(off.out, /no task due within 2 days/);
+});
+
+// check --project-pages: on a starter-shaped workspace it still runs, lists every active page
+// with its measures and exits 0 (warnings only); the close-out side is tested in close-checks.test.js.
+test('check --project-pages runs on the example workspace: every active page measured, warnings only', () => {
+  const w = workspace();
+  const r = run(w, ['check', '--project-pages']);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^harold check --project-pages — \d{4}-\d{2}-\d{2}: \d+ active project page\(s\)/);
+  assert.match(r.out, /RESULT: \d+ of \d+ over budget or off the format/);
+  const j = json(run(w, ['check', '--project-pages', '--json']));
+  assert.strictEqual(j.budgets.status_warn_chars, 900);
+  for (const p of j.pages.filter(p => p.file)) assert.ok(Number.isInteger(p.chars) && Array.isArray(p.warnings), JSON.stringify(p));
 });

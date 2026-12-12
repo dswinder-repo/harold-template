@@ -1,10 +1,10 @@
 """Tests for bin/harold-index: link resolution, backlinks, traversal, stale and broken flags,
-incremental rebuilds, archives and graph.json. Run: python3 -m unittest discover -s tests -p 'test_*.py' (tools/tests here)
+incremental rebuilds, archives and the graph file. Run: python3 -m unittest discover -s tools/tests -p 'test_*.py'
 (index.test.js beside it runs it as part of the node suite)."""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, sqlite3, tempfile, textwrap, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The workspace root: the nearest folder above this file holding bin/harold-layout.json (tests/ in the starter, tools/tests/ here).
+# The workspace root: the nearest folder above this file holding bin/harold-layout.json (tools/tests/ here, or wherever the layout key "tests" puts them).
 ROOT = HERE
 while not os.path.exists(os.path.join(ROOT, 'bin', 'harold-layout.json')) and os.path.dirname(ROOT) != ROOT: ROOT = os.path.dirname(ROOT)
 _loader = importlib.machinery.SourceFileLoader('harold_index', os.path.join(ROOT, 'bin', 'harold-index'))
@@ -61,7 +61,7 @@ NOTES = {
 
         For [[Rocket]].
         ''',
-    'research/meetings/2026-01-01-kickoff.md': '''
+    'meetings/2026-01-01-kickoff.md': '''
         ---
         date: 2026-01-01
         attendees: [Jane Doe, Bob Smith]   # who was there
@@ -166,12 +166,38 @@ class IndexTest(unittest.TestCase):
     def test_frontmatter_fields(self):
         e = self.edges()
         self.assertIn(('people/Jane Doe.md', 'companies/Acme Corp.md', 'frontmatter:company'), e)
-        self.assertIn(('research/meetings/2026-01-01-kickoff.md', 'people/Jane Doe.md', 'frontmatter:attendees'), e)
-        self.assertIn(('research/meetings/2026-01-01-kickoff.md', 'people/Bob Smith.md', 'frontmatter:attendees'), e)
+        self.assertIn(('meetings/2026-01-01-kickoff.md', 'people/Jane Doe.md', 'frontmatter:attendees'), e)
+        self.assertIn(('meetings/2026-01-01-kickoff.md', 'people/Bob Smith.md', 'frontmatter:attendees'), e)
+
+    def test_names_as_written(self):
+        # Notes named as written, date first, and the old lowercase-hyphen names side by side: both are dated and linked.
+        write(self.root, 'meetings/2026-02-03 Acme Kickoff.md', '---\ntags: [meeting]\n---\n# Acme Kickoff\n\nWith [[Jane Doe]].\n')
+        write(self.root, 'research/Pricing Benchmarks.md', '---\ntags: [intel]\ndate: 2026-01-20\n---\n# Pricing Benchmarks\n\nFor [[Acme Corp]].\n')
+        write(self.root, 'daily/2026-02-03 Chief of Staff.md', '# 2026-02-03 — Chief of Staff\n\nFiled [[2026-02-03 Acme Kickoff]], read [[Pricing Benchmarks]] and [[2026-01-01-kickoff]].\n')
+        self.build()
+        e, g = self.edges(), self.graph()
+        for dst in ('meetings/2026-02-03 Acme Kickoff.md', 'research/Pricing Benchmarks.md', 'meetings/2026-01-01-kickoff.md'):
+            self.assertIn(('daily/2026-02-03 Chief of Staff.md', dst, 'wikilink'), e)
+        self.assertNotIn('daily/2026-02-03 Chief of Staff.md', g.broken)
+        self.assertEqual(g.nodes['meetings/2026-02-03 Acme Kickoff.md']['last_updated'], '2026-02-03')   # the name's date
+        self.assertEqual(g.nodes['research/Pricing Benchmarks.md']['last_updated'], '2026-01-20')          # no date in the name: date:
+        self.assertEqual(g.nodes['daily/2026-02-03 Chief of Staff.md']['last_updated'], '2026-02-03')
+
+    def test_frontmatter_comments_are_never_values(self):
+        fm, _ = hi.frontmatter("---\nmanager:   # session id of the project's manager, e.g. session_...; blank when none\n"
+                               "status: active  # a note\ntitle: Merge the starter (harold-template #40)\nquoted: \"a # b\"  # c\n"
+                               "tag: #hashtag\nprojects:\n  - Atlas   # main\n  - # a hint\n---\nbody\n")
+        self.assertEqual(fm['manager'], '', 'a copied comment is not a manager')
+        self.assertEqual(fm['status'], 'active')
+        self.assertEqual(fm['title'], 'Merge the starter (harold-template #40)', 'a # with no space after it is part of the value')
+        self.assertEqual(fm['quoted'], 'a # b')
+        self.assertEqual(fm['tag'], '', 'a value that starts with # is blank')
+        self.assertEqual(fm['projects'], '[Atlas]')
+        self.assertEqual(hi.fm_next_step("---\nnext_step: Send the deck  # by Friday\n---\n"), 'Send the deck')
 
     def test_inline_code_is_not_a_link(self):
         g = self.graph()
-        self.assertNotIn('research/meetings/2026-01-01-kickoff.md', g.broken)
+        self.assertNotIn('meetings/2026-01-01-kickoff.md', g.broken)
 
     # ── backlinks and traversal ──
     def test_backlinks(self):
@@ -220,7 +246,7 @@ class IndexTest(unittest.TestCase):
         g = self.graph()
         self.assertTrue(hi.is_stale(g.node('companies/Acme Corp.md')))       # 60 days
         self.assertFalse(hi.is_stale(g.node('people/Jane Doe.md')))          # 5 days
-        self.assertFalse(hi.is_stale(g.node('research/meetings/2026-01-01-kickoff.md')))  # dated record, never stale
+        self.assertFalse(hi.is_stale(g.node('meetings/2026-01-01-kickoff.md')))  # dated record, never stale
         os.environ['HAROLD_STALE_DAYS'] = '90'
         self.assertFalse(hi.is_stale(g.node('companies/Acme Corp.md')))
 
@@ -294,6 +320,17 @@ class IndexTest(unittest.TestCase):
     def test_project_map_folders_are_indexed(self):
         self.assertIn(('projects/side/notes.md', 'people/Bob Smith.md', 'wikilink'), self.edges())
 
+    def test_a_project_folder_missing_from_the_map_is_indexed_too(self):
+        write(self.root, 'projects/unmapped/plan.md', '# Plan\n\nOwner: [[Bob Smith]].\n')
+        self.build()
+        self.assertTrue(any(s == 'projects/unmapped/plan.md' and d.endswith('people/Bob Smith.md') for s, d, k in self.edges()))
+
+    def test_project_global_is_never_a_broken_link(self):
+        write(self.root, 'tasks/Call the bank.md', '---\ntags: [task]\nid: H-1\ntitle: Call the bank\nproject: global\nstatus: open\n---\n# Call the bank\n')
+        self.build()
+        g = self.graph()
+        self.assertEqual([t for t, _, _ in g.broken.get('tasks/Call the bank.md', [])], [])
+
     def test_nested_repository_is_not_indexed(self):
         write(self.root, 'projects/side/app/README.md', '# App\n\nSee [[Bob Smith]].\n')
         os.makedirs(os.path.join(self.root, 'projects/side/app/.git'))
@@ -318,9 +355,7 @@ class IndexTest(unittest.TestCase):
 
 
 # ───────────────────────── project pulse ─────────────────────────
-# tools/tests/pulse-fixture.json holds the expected pulse output: its copy,
-# test/unit/pulse-fixture.json, must stay BYTE-IDENTICAL to this one, so the same files and commits give bin/harold
-# pulse and harold_pulse the same graph.json and the same text. Change both together.
+# tools/tests/pulse-fixture.json is a small example repository and the graph.json and pulse text it must produce.
 FIXTURE = os.path.join(HERE, 'pulse-fixture.json')
 
 
@@ -351,7 +386,7 @@ class PulseTest(unittest.TestCase):
 
     def put_task_cards(self, snapshot):
         # The shared fixture still describes tasks as a snapshot; bin/harold reads task cards (tasks/H-n.md), so the
-        # same open tasks are written as cards. The fixture file itself stays byte-identical to the connector's.
+        # same open tasks are written as cards.
         for m in re.finditer(r'^- \*\*(H-\d+)\*\* · (.+?) · (.+?) · due (\d{4}-\d\d-\d\d) · (\w+)( · in progress)?$', snapshot, re.M):
             ref, title, proj, due, _, prog = m.groups()
             self.put(f"{hi.home('tasks')}/{ref}.md", f'---\ntitle: "{title}"\nproject: {proj}\ndue: {due}\nstatus: {"in progress" if prog else "open"}\n---\n# {title}\n')
@@ -371,7 +406,7 @@ class PulseTest(unittest.TestCase):
         subprocess.run(['git', '-C', self.root, '-c', 'user.email=t@example.com', '-c', 'user.name=T', '-c', 'commit.gpgsign=false', *a],
                        check=True, env=env, capture_output=True)
 
-    def test_same_graph_json_and_text_as_the_connector(self):
+    def test_same_graph_json_and_text_as_the_fixture(self):
         hi.graph_json(quiet=True)
         with open(hi.GRAPH_JSON, encoding='utf-8') as fh: self.assertEqual(fh.read(), self.fx['graph_json'])
         self.assertEqual(hi.pulse_text(hi.pulse_data()), self.expected_text(self.fx['expected']['text']))
@@ -396,10 +431,12 @@ class PulseTest(unittest.TestCase):
         self.assertFalse(hi.commit_counts([('A', 'a/x'), ('A', 'b/x'), ('M', 'c/x'), ('M', 'd/x')], 'a', folders))  # 4 projects
         self.assertTrue(hi.commit_counts([('A', 'a/sub/x'), ('A', 'b/x')], 'a/sub', folders))                # nested: a/sub/x is in A and A2, plus B = 3
         self.assertFalse(hi.commit_counts([('A', 'a/sub/x'), ('A', 'b/x'), ('A', 'c/x')], 'a', folders))     # nested counts separately: A, A2, B, C = 4
+        self.assertFalse(hi.commit_counts([('A', 'a/documents/.gitkeep'), ('A', 'a/archive/.gitkeep')], 'a', folders))  # an empty part held open is not work
+        self.assertTrue(hi.commit_counts([('A', 'a/assets/.gitkeep'), ('A', 'a/a.md')], 'a', folders))
 
     def test_activity_sources_and_next_step_sources(self):
         d = {p['name']: p for p in hi.pulse_data(include_inactive=True)['projects']}
-        self.assertEqual(d['Pilot Program']['last']['path'], 'research/meetings/2026-09-18-acme-kickoff.md')  # the 2026-11-20 meeting is beyond the window
+        self.assertEqual(d['Pilot Program']['last']['path'], 'meetings/2026-09-18-acme-kickoff.md')  # the 2026-11-20 meeting is beyond the window
         self.assertEqual(d['Pilot Program']['next_step_source'], 'projects/pilot/pilot.md (frontmatter)')
         self.assertEqual((d['Beta Launch']['last']['kind'], d['Beta Launch']['last']['date']), ('commit', '2026-10-03'))
         self.assertEqual(d['Beta Launch']['next_step_source'], 'projects/beta/README.md')  # the card's next_step is a placeholder comment
@@ -512,6 +549,17 @@ class PulseTest(unittest.TestCase):
         self.assertNotIn('Sentinel', hi.pulse_text(data))
         self.assertIn('- Sentinel [autonomous]', hi.pulse_text(hi.pulse_data(include_inactive=True), True))
 
+    def test_a_page_reads_archived_but_never_autonomous(self):
+        # autonomous is set only on the map entry; a page's own status: counts only when it says archived
+        rel = self.PAGES['Delta']
+        path = os.path.join(self.root, rel)
+        text = open(path, encoding='utf-8').read() if os.path.exists(path) else '---\ntags: [project]\n---\n# Delta\n'
+        text = re.sub(r'^status:.*\n', '', text, flags=re.M)
+        for word, want in (('autonomous', 'quiet'), ('archived', 'archived')):
+            self.put(rel, text.replace('---\n', f'---\nstatus: {word}\n', 1))
+            d = {p['name']: p for p in hi.pulse_data(include_inactive=True)['projects']}
+            self.assertEqual(d['Delta']['status'], want, word)
+
     def test_legacy_active_and_paused_are_ignored(self):
         pm = self.fx['files']['office/projects.md']
         self.put('office/projects.md', pm.replace('- status: active\n', '').replace('- status: paused\n', ''))
@@ -568,7 +616,7 @@ class PulseTest(unittest.TestCase):
         d = self.delta()
         self.assertEqual((d['status'], d['last']['via'], d['last']['date'], d['last']['label']), ('active', 'link', '2026-10-07', 'daily note'))
 
-    # ── forward-looking work: open tasks, calendar events and meeting notes dated ahead, within HAROLD_PULSE_DAYS ──
+    # ── forward-looking work: open tasks and meeting notes dated ahead, within HAROLD_PULSE_DAYS ──
     def snapshot(self, *rows):
         td = os.path.join(self.root, 'tasks')
         for f in (os.listdir(td) if os.path.isdir(td) else []): os.remove(os.path.join(td, f))
@@ -592,24 +640,19 @@ class PulseTest(unittest.TestCase):
         self.snapshot(('Plan the retro', 'Delta', '2026-11-06'), ('Elsewhere', 'Delta Force', '2026-10-09'))
         self.assertEqual((self.delta()['status'], self.delta()['last']), ('quiet', None))
 
-    def test_a_calendar_event_naming_the_project_makes_it_active(self):
-        cal = lambda day, ev: self.put('office/calendar-7d.md', f'# Calendar\n\n## Friday {day}\n| Time | Event | Calendar | Location / Link | Attendees |\n|---|---|---|---|---|\n| 10:00-11:00 | {ev} | Calendar |  |  |\n')
-        cal('2026-10-09', 'Delta kickoff')
-        d = self.delta()
-        self.assertEqual((d['status'], d['days'], d['last']['label'], d['last']['title']), ('active', -2, 'calendar event', 'Delta kickoff'))
-        cal('2026-10-09', 'Dentist')   # does not name it
-        self.assertEqual(self.delta()['status'], 'quiet')
-        cal('2026-10-09', 'Deltas and other things')   # whole words only
+    def test_the_calendar_is_not_read(self):
+        # The calendar is the only list of events: a snapshot file naming the project changes nothing.
+        self.put('office/calendar-7d.md', '# Calendar\n\n## Friday 2026-10-09\n| Time | Event | Calendar | Location / Link | Attendees |\n|---|---|---|---|---|\n| 10:00-11:00 | Delta kickoff | Calendar |  |  |\n')
         self.assertEqual(self.delta()['status'], 'quiet')
 
     def test_a_meeting_note_dated_ahead_makes_it_active_inside_the_window_only(self):
         self.put('projects/delta/delta.md', '---\ntags: [project]\nlast_updated: 2026-10-01\n---\n# Delta\n')
-        self.put('research/meetings/2026-10-12-delta-planning.md', '---\ndate: 2026-10-12\n---\n# Delta planning\n\nWith [[Delta]].\n')
-        self.put('research/meetings/2026-11-12-delta-later.md', '---\ndate: 2026-11-12\n---\n# Delta later\n\nWith [[Delta]].\n')
+        self.put('meetings/2026-10-12-delta-planning.md', '---\ndate: 2026-10-12\n---\n# Delta planning\n\nWith [[Delta]].\n')
+        self.put('meetings/2026-11-12-delta-later.md', '---\ndate: 2026-11-12\n---\n# Delta later\n\nWith [[Delta]].\n')
         hi.build(quiet=True)
         d = self.delta()
         self.assertEqual((d['status'], d['days'], d['last']['label'], d['last']['date']), ('active', -5, 'upcoming meeting', '2026-10-12'))
-        os.remove(os.path.join(self.root, 'research/meetings/2026-10-12-delta-planning.md')); hi.build(quiet=True)
+        os.remove(os.path.join(self.root, 'meetings/2026-10-12-delta-planning.md')); hi.build(quiet=True)
         self.assertEqual(self.delta()['status'], 'quiet')   # the one in November is beyond 14 days
 
     def test_past_activity_in_the_window_beats_a_future_item(self):
@@ -668,6 +711,20 @@ class OrganisationPulseTest(unittest.TestCase):
         r = {o['name']: o for o in hi.organisation_rollup(orgs, self.PROJECTS, status)}
         self.assertEqual((r['Acme']['status'], r['Acme']['active_projects'], r['Acme']['quiet_projects']), ('active', 1, 2))
         self.assertEqual((r['Umbrella']['status'], r['Umbrella']['active_projects'], r['Umbrella']['quiet_projects']), ('quiet', 0, 0))
+
+
+class HeartbeatZoneTest(unittest.TestCase):
+    def test_old_heartbeat_file_times_follow_harold_tz(self):
+        old = os.environ.get('HAROLD_TZ')
+        try:
+            os.environ['HAROLD_TZ'] = 'America/New_York'
+            self.assertEqual(hi.hb_utc_key({'date': '2026-12-12', 'time': '09:30'}), '2026-12-12T14:30')
+            os.environ['HAROLD_TZ'] = 'Africa/Nairobi'
+            self.assertEqual(hi.hb_utc_key({'date': '2026-12-12', 'time': '09:30'}), '2026-12-12T06:30')
+            self.assertEqual(hi.hb_utc_key({'date': '2026-12-12', 'time': '09:30', 'zone': 'UTC'}), '2026-12-12T09:30')  # page times are UTC already
+        finally:
+            if old is None: os.environ.pop('HAROLD_TZ', None)
+            else: os.environ['HAROLD_TZ'] = old
 
 
 if __name__ == '__main__':

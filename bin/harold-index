@@ -2,9 +2,9 @@
 """
 harold-index — SQLite FTS5 search and a link graph over Harold's markdown. Replaces the Obsidian
 Local REST API (localhost-only, tied to one desktop app on one computer). No app, no server, no machine
-dependency: one file, tools/index/search.db, gitignored and rebuilt from the markdown in seconds.
+dependency: one file, the search database (bin/harold-layout.json "search_db"), gitignored and rebuilt from the markdown in seconds.
 
-  harold-index build [--full]          rebuild tools/index/search.db (reuses rows for unchanged files).
+  harold-index build [--full]          rebuild the search database (reuses rows for unchanged files).
                                        --full reads every file.
   harold-index build --if-stale        rebuild only when a file was added, changed or deleted
   harold-index stale                   print why the index is out of date (nothing when current)
@@ -13,7 +13,7 @@ dependency: one file, tools/index/search.db, gitignored and rebuilt from the mar
   harold-index related <note|title|topic> [--depth 1|2] [--limit N] [--all] [--json]
                                        follow the links: neighbours, how they link, gaps
   harold-index backlinks <note> [--json]   every note that links to <note>
-  harold-index graph-json              write tools/index/graph.json (compact graph, no bodies) if it changed
+  harold-index graph-json              write the graph file (layout "graph"; compact graph, no bodies; gitignored, built on demand) if it changed
   harold-index pulse [--json] [--all] [--boot]
                                        which projects are active (a manager named in the project page's `manager:` field,
                                        or activity within HAROLD_PULSE_DAYS) and which are quiet; --all adds the
@@ -22,8 +22,8 @@ dependency: one file, tools/index/search.db, gitignored and rebuilt from the mar
 
 Indexed unit: one row per markdown section (split at headings), with path, title (file H1 or
 filename), heading, tags/category from frontmatter, and body text. Every markdown file at the root
-(AGENTS.md, README.md, AGENTS-archive.md, ...) and under the knowledge dirs (office, playbooks, people,
-companies, research, daily, plus every `folder:` in office/projects.md) is indexed, archive/ folders
+(AGENTS.md, README.md, ...) and under the knowledge homes the layout names (bin/harold-layout.json: the record, role,
+playbook and project homes (projects/ whole, so a project folder with no map entry is searchable too), plus every `folder:` in the project map, is indexed, archive/ folders
 included; node_modules, .git, .claude, .obsidian and build output are skipped.
 
 Link graph (same database, same incremental pass):
@@ -33,11 +33,11 @@ Link graph (same database, same incremental pass):
   links(src, target, kind, line)    raw links per file, reused for unchanged files
   edges(src, dst, kind, line)       links resolved to notes: kind is wikilink | mdlink | frontmatter:<field>
   broken(src, target, kind, line)   links that resolve to nothing
-  mentions(src, project)            daily and meeting notes that name a project of office/projects.md
+  mentions(src, project)            daily and meeting notes that name a project of the project map
                                     (its name or an alias, whole words; in the title or a heading, or in
                                     the text of a note naming at most 3 projects), recomputed on every build
 [[targets]] resolve by filename, then title, then frontmatter aliases (exact case first, then any case);
-a target with a slash ([[projects/example-project]]) resolves by path suffix. Resolution runs over every link on
+a target with a slash ([[projects/Example Project/Example Project]]) resolves by path suffix. Resolution runs over every link on
 every build, so a new note fixes old broken links in files that did not change.
 
 Settings (environment; bin/harold passes them through from ~/.harold/env): HAROLD_STALE_DAYS (default 30)
@@ -51,6 +51,37 @@ import os, re, sys, sqlite3, json, time, subprocess, datetime
 import importlib.machinery, importlib.util
 from urllib.parse import unquote
 
+def zone_info(name):
+    """The IANA zone `name` as a tzinfo. zoneinfo arrived in Python 3.9; on 3.8 the zone is read through the C library
+    (TZ and time.tzset, POSIX only), which gives the same offsets. An unknown zone raises, as zoneinfo does."""
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(name)
+    except ImportError:
+        pass
+    if not hasattr(time, 'tzset') or not os.path.isfile(os.path.join('/usr/share/zoneinfo', name)):
+        raise ValueError(f'unknown time zone: {name}')
+    import calendar
+
+    class PosixZone(datetime.tzinfo):
+        def _local(self, f):
+            old = os.environ.get('TZ'); os.environ['TZ'] = name; time.tzset()
+            try: return f()
+            finally:
+                if old is None: os.environ.pop('TZ', None)
+                else: os.environ['TZ'] = old
+                time.tzset()
+        def utcoffset(self, dt):
+            tt = dt.replace(tzinfo=None).timetuple()[:8] + (-1,)
+            return datetime.timedelta(seconds=self._local(lambda: time.localtime(time.mktime(tt)).tm_gmtoff))
+        def dst(self, dt): return None
+        def tzname(self, dt): return name
+        def fromutc(self, dt):
+            e = calendar.timegm(dt.replace(tzinfo=None).timetuple())
+            lt = self._local(lambda: time.localtime(e))
+            return dt.replace(year=lt.tm_year, month=lt.tm_mon, day=lt.tm_mday, hour=lt.tm_hour, minute=lt.tm_min, second=lt.tm_sec)
+    return PosixZone()
+
 # The layout table (bin/harold-layout.json via bin/harold_layout.py): every home is read from it, never spelled here.
 _ll = importlib.machinery.SourceFileLoader('harold_layout', os.path.join(os.path.dirname(os.path.realpath(__file__)), 'harold_layout.py'))
 harold_layout = importlib.util.module_from_spec(importlib.util.spec_from_loader('harold_layout', _ll)); _ll.exec_module(harold_layout)
@@ -59,17 +90,16 @@ ROOT = DB = GRAPH_JSON = None
 LAYOUT = {}
 def home(key): return LAYOUT[key]
 def set_root(root):
-    global ROOT, DB, GRAPH_JSON, LAYOUT, STANDARD_DIRS, CALENDAR_PATH
+    global ROOT, DB, GRAPH_JSON, LAYOUT, STANDARD_DIRS
     ROOT = os.path.realpath(root)
     LAYOUT = harold_layout.load(ROOT)
     DB = os.path.join(ROOT, home("search_db"))
     GRAPH_JSON = os.path.join(ROOT, home("graph"))
-    STANDARD_DIRS = [home(k) for k in ('state', 'memory', 'dashboard', 'playbooks', 'people', 'companies',
-                                        'meetings', 'intel', 'daily', 'templates', 'archive')]
-    CALENDAR_PATH = home("calendar")
+    STANDARD_DIRS = [home(k) for k in ('vault', 'state', 'memory', 'dashboard', 'roles', 'playbooks', 'inbox', 'people', 'companies', 'tasks', 'projects', 'project_cards',
+                                        'meetings', 'intel', 'daily', 'decisions', 'priorities', 'templates', 'archive')]
 
 # Typed homes: a note under one of these is that type (archive is checked first, by any `archive` folder in its path).
-TYPE_BY_KEY = {'people': 'person', 'companies': 'company',
+TYPE_BY_KEY = {'people': 'person', 'companies': 'company', 'tasks': 'task',
                'meetings': 'meeting', 'intel': 'intel', 'daily': 'daily',
                'templates': 'template', 'archive': 'archive'}
 def type_by_home(rel):
@@ -79,15 +109,15 @@ def type_by_home(rel):
         if rel.startswith(d + '/') and rel != d + '/' and (best is None or len(d) > len(best[0])): best = (d, typ)
     return best[1] if best else None
 
-STANDARD_DIRS = CALENDAR_PATH = None
+STANDARD_DIRS = None
 set_root(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..'))
 # archive/ is indexed on purpose: archived notes stay searchable. Code and build output are not notes.
 SKIP_DIRS = {'node_modules', '.git', '.claude', '.obsidian', 'worktrees', '.next', '.vercel', 'dist', 'coverage'}
 SKIP_FILES = {'search.db'}
-GRAPH_VERSION = '3'  # 3: event notes dated by when they happened (filename or date:), not last_updated; 2: the mentions table
+GRAPH_VERSION = '4'  # 4: a note that is only a title (a fresh task card) is indexed by its title; 3: event notes dated by when they happened (filename or date:), not last_updated; 2: the mentions table
 
 def project_dirs():
-    """Every `- folder:` in office/projects.md, so a newly mapped project is searchable without editing this file."""
+    """Every `- folder:` in the project map, so a newly mapped project is searchable without editing this file."""
     out = []
     try:
         with open(os.path.join(ROOT, home("projects_map")), encoding='utf-8', errors='replace') as fh:
@@ -107,7 +137,7 @@ def dirs():
     return out
 
 def top_files():
-    """Markdown files at the workspace root: AGENTS.md, README.md and any archive beside them."""
+    """Markdown files at the repository root: AGENTS.md, README.md and any archive beside them."""
     try: return sorted(f for f in os.listdir(ROOT) if f.endswith('.md') and os.path.isfile(os.path.join(ROOT, f)))
     except OSError: return []
 
@@ -124,7 +154,7 @@ def iter_md():
         if not os.path.isdir(base): continue
         for dirpath, dirnames, filenames in os.walk(base):
             # A folder with its own .git is a separate repository (a code project checked out inside a project
-            # folder), not notes of this workspace.
+            # folder), not notes of this repository.
             dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS and not os.path.exists(os.path.join(dirpath, x, '.git'))]
             for f in filenames:
                 if f.endswith('.md') and f not in SKIP_FILES:
@@ -133,18 +163,32 @@ def iter_md():
                     seen.add(rel); yield rel
 
 FM_RE = re.compile(r'^---\r?\n(.*?)\r?\n---\r?\n', re.S)
+def fm_value(v):
+    """A frontmatter value as written. A quoted value is taken whole; otherwise " # ..." after a space is a comment, and a
+    value that starts with # is blank (a format's hint, never a value)."""
+    v = v.strip()
+    dq = re.match(r'^"((?:[^"\\]|\\.)*)"(?:\s+#.*)?$', v)
+    if dq: return re.sub(r'\\(.)', r'\1', dq.group(1))          # YAML double quotes: \" and \\
+    sq = re.match(r"^'((?:[^']|'')*)'(?:\s+#.*)?$", v)
+    if sq: return sq.group(1).replace("''", "'")                 # YAML single quotes: ''
+    q = re.match(r'^(["\'])(.*?)\1(?:\s+#.*)?$', v)
+    if q: return q.group(2)
+    if v.startswith('#'): return ''
+    return re.sub(r'\s+#(?:\s.*)?$', '', v).strip().strip('"\'')
+
 def frontmatter(text):
-    """Flat key: value pairs. A block list (key: then '  - item' lines) becomes '[a, b]'."""
+    """Flat key: value pairs (comments dropped, as fm_value reads them). A block list (key: then '  - item' lines) becomes '[a, b]'."""
     m = FM_RE.match(text)
     if not m: return {}, text
     fm, last, blocks = {}, None, {}
     for line in m.group(1).split('\n'):
         k = re.match(r'^([A-Za-z_][\w-]*):\s*(.*)$', line)
         if k:
-            last = k.group(1); fm[last] = k.group(2).strip().strip('"\''); continue
+            last = k.group(1); fm[last] = fm_value(k.group(2)); continue
         item = re.match(r'^\s+-\s+(.*)$', line)
         if item and last is not None and fm[last] in ('', '[]') or item and last in blocks:
-            blocks.setdefault(last, []).append(item.group(1).strip().strip('"\''))
+            v = fm_value(item.group(1))
+            if v: blocks.setdefault(last, []).append(v)
     for k, items in blocks.items(): fm[k] = '[' + ', '.join(items) + ']'
     return fm, text[m.end():]
 
@@ -169,7 +213,8 @@ LINK_FIELDS = {'company': 'company', 'companies': 'company', 'organization': 'co
                'project': 'project', 'projects': 'project', 'people': 'person', 'person': 'person',
                'attendees': 'person', 'participants': 'person', 'contacts': 'person', 'related': None,
                'superseded_by': 'decision', 'supersedes': 'decision', 'source_log': None, 'parent': None}
-NOT_A_NAME = {'', 'none', 'null', 'n/a', 'na', 'tbd', '-', '—', '~', 'unknown', '...', '…', 'independent', 'self-employed', 'freelance'}
+NOT_A_NAME = {'', 'none', 'null', 'n/a', 'na', 'tbd', '-', '—', '~', 'unknown', '...', '…', 'independent', 'self-employed', 'freelance',
+             'global'}   # project: global means the task or note belongs to no one project (formats/task.md)
 TYPE_BY_TAG = {'person': 'person', 'people': 'person', 'company': 'company', 'project': 'project',
                'decision': 'decision', 'meeting': 'meeting', 'intel': 'intel', 'daily': 'daily'}
 EVENT_TYPES = {'daily', 'meeting', 'archive'}  # dated records and archives, not maintained notes: never flagged stale
@@ -190,8 +235,9 @@ def wiki_target(inner):
     return t
 
 def strip_yaml_comment(v):
+    v = v.strip()
     if v.startswith('#'): return ''
-    return re.sub(r'\s+#(?!\S*\]\]).*$', '', v).strip()
+    return re.sub(r'\s+#(?:\s.*)?$', '', v).strip()
 
 def fm_items(v):
     v = strip_yaml_comment(v)
@@ -360,7 +406,7 @@ def resolve_all(con):
 
 # ───────────────────────── project map + mentions ─────────────────────────
 def load_projects():
-    """office/projects.md, read as bin/harold loadProjects reads it: one `## ` heading per project, `- key: value` fields."""
+    """the project map, read as bin/harold loadProjects reads it: one `## ` heading per project, `- key: value` fields."""
     try:
         with open(os.path.join(ROOT, home("projects_map")), encoding='utf-8', errors='replace') as fh: text = fh.read()
     except OSError:
@@ -396,7 +442,7 @@ def mention_matcher(names):
 MENTION_ROLLUP = 3  # a note naming more projects than this in its text is a roll-up (a review, an audit, a release note)
 
 def compute_mentions(con):
-    """mentions(src, project): daily and meeting notes that name a project of office/projects.md (its name or an
+    """mentions(src, project): daily and meeting notes that name a project of the project map (its name or an
     alias, whole words), as activity for that project. A name in the note's title or a heading always counts; a name
     only in the text counts when the note names at most MENTION_ROLLUP projects, so a month-end review that walks
     through every project is not activity for all of them. Rebuilt from the stored sections on every build, so a
@@ -435,7 +481,7 @@ def previous_index():
         return {}
 
 def stale_reason():
-    """'' when tools/index/search.db matches the files on disk; otherwise why not. Costs one stat per file."""
+    """'' when the search database matches the files on disk; otherwise why not. Costs one stat per file."""
     if not os.path.exists(DB): return 'missing'
     old = previous_index()
     if not old: return 'stale (built before the link graph)'
@@ -499,7 +545,10 @@ def build(full=False, quiet=False):
         cat = fm.get('category', '') or fm.get('type', '')
         con.execute('INSERT INTO files VALUES (?,?,?,?,?,?)', (rel, title, tags, cat, st.st_mtime, st.st_size))
         nread += 1
-        for heading, chunk in sections(body):
+        chunks = list(sections(body))
+        # A note that is only a title (a fresh task card) is still found by its title.
+        if not chunks: chunks = [('', ' '.join(v for v in (title, fm.get('project', ''), fm.get('people', '')) if v))]
+        for heading, chunk in chunks:
             con.execute('INSERT INTO sections(path,title,heading,tags,body) VALUES (?,?,?,?,?)', (rel, title, heading, f'{tags} {cat}', chunk))
         typ, aliases, date, dsrc = node_meta(rel, fm, title)
         if not date: undated[rel] = time.strftime('%Y-%m-%d', time.localtime(st.st_mtime))
@@ -550,7 +599,7 @@ def today():
     if os.environ.get('HAROLD_TODAY'): return os.environ['HAROLD_TODAY']
     try:
         from datetime import datetime
-        from zoneinfo import ZoneInfo
+        ZoneInfo = zone_info
         tz = os.environ.get('HAROLD_TZ')
         return (datetime.now(ZoneInfo(tz)) if tz else datetime.now()).strftime('%Y-%m-%d')
     except Exception:
@@ -818,13 +867,14 @@ def search(q, limit=15, as_json=False):
     shown = set()
     for path, title, heading, snip, _ in rows:
         loc = f'{path}' + (f' › {heading}' if heading else '')
+        if path.startswith(home('templates') + '/'): loc += '  (a format template: its names are examples, not records)'
         print(f'{loc}\n    {" ".join(snip.split())}')
         if path not in shown:
             shown.add(path); print(f'    ↳ {link_line(g, path)}')
     print(f'\nNext: bin/harold related "<path or title>" follows the links from any hit.')
     return 0
 
-# ───────────────────────── graph.json for chat surfaces ─────────────────────────
+# ───────────────────────── the graph file, built on demand ─────────────────────────
 def repo_paths():
     """Paths git would keep (tracked, or untracked but not ignored). None when ROOT is not a git repo."""
     try:
@@ -836,9 +886,9 @@ def repo_paths():
         return None
 
 def graph_rows():
-    """What tools/index/graph.json holds, from the current index: nodes [path, title, type, last_updated], edges
+    """What the graph file holds, from the current index: nodes [path, title, type, last_updated], edges
     [src, dst, kind], broken [src, target, kind] and mentions [src, project], sorted. bin/harold pulse reads the
-    same rows, so the workspace and the connector (which reads graph.json) give the same answer for the same repo."""
+    same rows, so graph.json and pulse always agree."""
     refresh()
     con = sqlite3.connect(DB)
     try:
@@ -856,11 +906,12 @@ def graph_rows():
     return {'nodes': nodes, 'edges': edges, 'broken': broken, 'mentions': mentions}
 
 def graph_json(quiet=False):
-    """tools/index/graph.json: nodes [path, title, type, last_updated], edges [src, dst, kind], broken
+    """the graph file: nodes [path, title, type, last_updated], edges [src, dst, kind], broken
     [src, target, kind] and mentions [src, project] (daily and meeting notes that name a project in
-    office/projects.md), one per line and sorted, so a new note or link is a one-line diff. No text, no
+    the project map), one per line and sorted, so a new note or link is a one-line diff. No text, no
     context lines. Files git ignores (nested repos) are left out. last_updated is '' when the note carries
-    no date of its own. Written only when it changed, so the same repo gives the same file on any machine."""
+    no date of its own. Written only when it changed, so the same repo gives the same file on any machine.
+    Gitignored: nothing reads it from a fresh clone, so it is built when wanted, never committed."""
     rows = graph_rows()
     nodes, edges, broken, mentions = rows['nodes'], rows['edges'], rows['broken'], rows['mentions']
     j = lambda x: json.dumps(list(x), ensure_ascii=False, separators=(',', ':'))
@@ -882,7 +933,7 @@ def graph_json(quiet=False):
     return True
 
 # ───────────────────────── project pulse ─────────────────────────
-# Which projects are active, derived rather than hand-set. status: in office/projects.md holds only the terminal
+# Which projects are active, derived rather than hand-set. status: in the project map holds only the terminal
 # values archived and autonomous, which are never judged. Any other project is active when it has a manager (its
 # project page's frontmatter `manager:` names a session; blank = none) or activity within
 # HAROLD_PULSE_DAYS days, and quiet otherwise; quiet projects are listed plainly, never nagged. A legacy active or
@@ -892,7 +943,6 @@ PULSE_LABEL = {'meeting': 'meeting note', 'daily': 'daily note', 'decision': 'de
                'person': 'person card', 'company': 'company card'}
 PULSE_OUT_TYPES = {'meeting', 'daily', 'decision'}  # notes linked with the project card (either way) that count as its activity
 TASK_RE = re.compile(r'^\s*-\s+\*\*[^*]+\*\*\s+·\s+(.+)\s+·\s+(.+?)\s+·\s+due\s+(\d{4}-\d{2}-\d{2})\s+·\s+(.+?)\s*$')
-CAL_HEAD_RE = re.compile(r'^##\s+\S+\s+(\d{4}-\d{2}-\d{2})\s*$')
 ISO_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 PULSE_VIA_RANK = {'folder': 0, 'link': 1, 'mention': 2, 'plan': 3}  # same date: the project's own notes first
 NEXT_LINE_RE = re.compile(r'^\s*(?:[-*+]\s+)?(?:\*\*|__)?next[ _-]?steps?(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.*)$', re.I)
@@ -921,7 +971,7 @@ def fm_next_step(text):
     if not m: return ''
     for line in m.group(0).split('\n'):
         k = re.match(r'^next_step:\s*(.*)$', line.rstrip('\r'))
-        if k: return clean_step(k.group(1))
+        if k: return clean_step(fm_value(k.group(1)))
     return ''
 
 def body_next_step(text):
@@ -952,16 +1002,20 @@ def read_rel(rel):
     except OSError: return None
 
 def next_step(p, card, folder):
-    """→ (text, source). The map entry's next_step, then the card's frontmatter next_step, then a 'Next step' line
-    in the card, then in the folder's README.md. ('', '') when none is recorded."""
-    v = clean_step(p.get('next_step', ''))
-    if v: return v, home("projects_map")
+    """→ (text, source). The project page holds the next step: its frontmatter next_step, then Current Status → Next
+    step, then any other 'Next step' line on the page; only then the map entry's next_step (older entries), then the
+    folder's README.md. ('', '') when none is recorded."""
     ct = read_rel(card) if card else None
     if ct is not None:
         v = fm_next_step(ct)
         if v: return v, f'{card} (frontmatter)'
+        cs = re.search(r'(?ms)^## Current Status\s*$(.*?)(?=^## |\Z)', FM_BLOCK_RE.sub('', ct, count=1))
+        v = body_next_step(cs.group(1)) if cs else ''
+        if v: return v, f'{card} (Current Status)'
         v = body_next_step(ct)
         if v: return v, card
+    v = clean_step(p.get('next_step', ''))
+    if v: return v, home("projects_map")
     if folder:
         rel = f'{folder}/README.md'
         rt = read_rel(rel)
@@ -997,7 +1051,7 @@ def local_date(epoch):
     tz = os.environ.get('HAROLD_TZ')
     try:
         from datetime import datetime
-        from zoneinfo import ZoneInfo
+        ZoneInfo = zone_info
         return (datetime.fromtimestamp(epoch, ZoneInfo(tz)) if tz else datetime.fromtimestamp(epoch)).strftime('%Y-%m-%d')
     except Exception:
         return time.strftime('%Y-%m-%d', time.localtime(epoch))
@@ -1026,10 +1080,12 @@ def commit_files(sha):
 def commit_counts(files, folder, folders):
     """Whether a commit counts as activity for the project whose folder is `folder`: it adds or changes (A, M, R, T)
     a file inside the folder, and the files it touches (any status) fall inside the folders of at most
-    PULSE_BULK_PROJECTS distinct projects (folders: project name -> folder; nested folders count separately)."""
+    PULSE_BULK_PROJECTS distinct projects (folders: project name -> folder; nested folders count separately). An empty
+    .gitkeep that holds a project folder's part open is never activity."""
     hit = False
     touched = set()
     for st, path in files:
+        if path.rsplit('/', 1)[-1] == '.gitkeep': continue
         for name, f in folders.items():
             if f and path.startswith(f + '/'): touched.add(name)
         if st != 'D' and folder and path.startswith(folder + '/'): hit = True
@@ -1060,19 +1116,20 @@ def last_commit(folder, folders=None, cutoff=''):
     return None
 
 def heartbeat_rel(p):
-    """Every project's heartbeats live in office/logs/heartbeats/<slug of its name>.jsonl, wherever its files are."""
+    """An older workspace's heartbeat file for the project (the heartbeats home, <slug of its name>.jsonl). A project's
+    heartbeat is its page's Current Status; this file is read only where one remains."""
     import unicodedata
     slug = re.sub(r'[^a-z0-9]+', '-', ''.join(c for c in unicodedata.normalize('NFKD', p['name']) if not unicodedata.combining(c)).lower()).strip('-')[:60].rstrip('-') or 'note'
     return home('heartbeats') + f'/{slug}.jsonl'
 
 HB_HEAD_RE = re.compile(r'^(#{2,3})\s+Heartbeat\s+(\d{4}-\d{2}-\d{2})(.*)$')
-# The record format's "## Current status" section (playbook/record-formats/project.md): its "_Updated <date> <time> UTC" line dates it.
+# The record format's "## Current status" section (the templates home's project.md, formats/project.md here): its "_Updated <date> <time> UTC" line dates it.
 CS_HEAD_RE = re.compile(r'^##\s+Current Status\s*$', re.I)
 CS_UPD_RE = re.compile(r'_?(U)pdated\s+(\d{4}-\d{2}-\d{2})(.*)$')
 HB_LABEL_RE = re.compile(r'^\s*[-*]\s+(?:\*\*([^*:]+):?\*\*:?|([A-Z][A-Za-z ]{1,30}):)\s*(.*)$')
 
 def page_heartbeats(card):
-    """Heartbeat sections on a project's page (### Heartbeat <date> <time> UTC; hand-written ## ones too), same rules as the connector."""
+    """Heartbeat sections on a project's page (### Heartbeat <date> <time> UTC; hand-written ## ones too)."""
     path = os.path.join(ROOT, card) if card else ''
     if not path or not os.path.exists(path): return []
     lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
@@ -1099,14 +1156,17 @@ def page_heartbeats(card):
     return out
 
 def hb_utc_key(h):
-    """Sortable UTC key; heartbeat-file times are New York time, page times UTC."""
+    """Sortable UTC key; page times are UTC, and times in older heartbeat files are local to the operator: HAROLD_TZ
+    (bin/harold passes it), else this machine's zone."""
     t = h.get('time') or ''
     if not re.match(r'^\d{2}:\d{2}$', t): return h['date'] + 'T00:00'
     if h.get('zone') == 'UTC': return f"{h['date']}T{t}"
     try:
-        from zoneinfo import ZoneInfo
+        ZoneInfo = zone_info
         import datetime as _dt
-        d = _dt.datetime.strptime(f"{h['date']} {t}", '%Y-%m-%d %H:%M').replace(tzinfo=ZoneInfo('America/New_York'))
+        tz = os.environ.get('HAROLD_TZ')
+        d = _dt.datetime.strptime(f"{h['date']} {t}", '%Y-%m-%d %H:%M')
+        d = d.replace(tzinfo=ZoneInfo(tz)) if tz else d.astimezone()
         return d.astimezone(_dt.timezone.utc).strftime('%Y-%m-%dT%H:%M')
     except Exception:
         return f"{h['date']}T{t}"
@@ -1169,11 +1229,10 @@ def add_days(iso, n):
     return (datetime.date.fromisoformat(iso) + datetime.timedelta(days=n)).isoformat()
 
 def read_plans(today_iso, win):
-    """Forward-looking work, read from the committed snapshots: open task cards in tasks/ due within
-    win days of today (overdue ones included) and the events of office/calendar-7d.md. → ([(date, title, project)],
-    [(date, event name)])."""
+    """Forward-looking work: the open task cards due within win days of today (overdue ones included).
+    → [(date, title, project, path)]. (The calendar is the only list of events; it is not read here.)"""
     lo, hi_ = add_days(today_iso, -win), add_days(today_iso, win)
-    tasks, events = [], []
+    tasks = []
     tdir = os.path.join(ROOT, home("tasks"))
     for f in sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []:
         if not f.endswith('.md'): continue
@@ -1184,21 +1243,15 @@ def read_plans(today_iso, win):
         due = kv.get('due', '')
         if kv.get('status', 'open') in ('open', 'in progress') and ISO_RE.match(due) and lo <= due <= hi_:
             tasks.append((due, (kv.get('title') or f[:-3]).strip().strip('"'), kv.get('project', '').strip().lower(), home("tasks") + '/' + f))
-    day = None
-    for line in (read_rel(CALENDAR_PATH) or '').split('\n'):
-        h = CAL_HEAD_RE.match(line.strip())
-        if h: day = h.group(1); continue
-        if day and lo <= day <= hi_ and line.strip().startswith('|'):
-            c = md_cells(line)
-            if len(c) > 1 and c[1] and c[1].lower() != 'event' and not re.match(r'^:?-+:?$', c[1]): events.append((day, c[1]))
-    return tasks, events
+    return tasks
 
 def pulse_activity(p, g, mentions, card, folder, today_iso, commit, plans=None, win=14):
     """The newest dated activity of one project: a note (dates written in the note), a commit, an open task or a
-    calendar event (within win days either side of today). Past activity within the window wins; failing that the
-    nearest thing coming up (a task due, a calendar event, a meeting note dated up to win days ahead). None when nothing."""
+    open task due (within win days either side of today). Past activity within the window wins; failing that the
+    nearest thing coming up (a task due, a meeting note dated up to win days ahead). None when nothing."""
     nodes, out, inn = g['nodes'], g['out'], g['inn']
-    # A project that posts heartbeats (office/logs/heartbeats/<project>.jsonl) is judged by them alone.
+    # A project's heartbeat is its page's Current Status ("_Updated" stamp; an old heartbeat file counts where one
+    # remains). A project that has one is judged by it alone.
     hb = latest_heartbeat(p, today_iso, card)
     if hb: return {'kind': 'heartbeat', 'date': hb['date'], 'path': hb.get('path') or heartbeat_rel(p), 'title': (hb['done'].strip().split('\n')[0])[:72], 'via': 'heartbeat', 'label': 'heartbeat'}
     horizon = add_days(today_iso, win)
@@ -1224,13 +1277,8 @@ def pulse_activity(p, g, mentions, card, folder, today_iso, commit, plans=None, 
             if path.startswith(folder + '/') and path != card: add(path, 'folder')
     for s in sorted(mentions.get(p['name'], ())):
         if nodes.get(s, {}).get('type') == 'meeting': add(s, 'mention')
-    if plans:
-        tasks, events = plans
-        for d, title, proj, tpath in tasks:
-            if proj == p['name'].lower(): put({'kind': 'note', 'date': d, 'path': tpath, 'title': title, 'via': 'plan', 'label': 'task due'}, 'plan')
-        hit = mention_matcher(project_names(p))
-        for d, title in events:
-            if hit(title): put({'kind': 'note', 'date': d, 'path': CALENDAR_PATH, 'title': title, 'via': 'plan', 'label': 'calendar event'}, 'plan')
+    for d, title, proj, tpath in plans or ():
+        if proj == p['name'].lower(): put({'kind': 'note', 'date': d, 'path': tpath, 'title': title, 'via': 'plan', 'label': 'task due'}, 'plan')
     cands.sort(key=lambda c: (-int(c['date'].replace('-', '')), PULSE_VIA_RANK[c['via']], c['path'], c['title']))
     best = cands[0] if cands else None
     if commit and ISO_RE.match(commit['date']) and commit['date'] <= today_iso and (not best or commit['date'] > best['date']):
@@ -1247,6 +1295,21 @@ def set_status(p):
     """The first word of the map's status:, lowercased ('autonomous (side project; ...)' is 'autonomous')."""
     m = re.match(r'[a-z]+', (p.get('status') or '').strip().lower())
     return m.group(0) if m else ''
+
+def page_status(p, card, folder):
+    """The project's terminal status, if any: the map's, else the page's own frontmatter `status:` (a page that says
+    archived is archived, whatever the map says; autonomous is set only on the map, so a page's autonomous is not read).
+    Any other word is '' or the map's, never judged here."""
+    raw = set_status(p)
+    if raw in TERMINAL: return raw
+    for rel in (card, f'{folder}/{os.path.basename(folder)}.md' if folder else ''):
+        if not rel: continue
+        t = read_rel(rel)
+        if t is None: continue
+        m = re.match(r'[a-z]+', str(frontmatter(t)[0].get('status') or '').strip().lower())
+        if m and m.group(0) == 'archived': return m.group(0)
+        break
+    return raw
 
 def md_cells(line):
     """The cells of one markdown table row (an escaped \\| stays inside its cell)."""
@@ -1267,7 +1330,7 @@ def page_manager(p, card, folder):
     return None
 
 def pulse_data(include_inactive=False):
-    """Every project's derived status. archived and autonomous (hand-set) are never judged. Any other project is
+    """Every project's derived status. archived (hand-set, in the map or on the page) and autonomous (hand-set, in the map only) are never judged. Any other project is
     active when its page names a manager (`manager:`) or it has activity within HAROLD_PULSE_DAYS days,
     and quiet otherwise. A legacy hand-set active or paused is ignored. include_inactive adds the terminal ones."""
     rows = graph_rows()
@@ -1288,9 +1351,9 @@ def pulse_data(include_inactive=False):
     orgs = [p for p in projects if is_organisation(p)]
     for p in projects:
         if is_organisation(p): continue
-        raw = set_status(p)
-        if raw in TERMINAL and not include_inactive: continue
         folder, card = norm_folder(p.get('folder')), find_card(p, nodes)
+        raw = page_status(p, card, folder)
+        if raw in TERMINAL and not include_inactive: continue
         item = {'name': p['name'], 'status': raw, 'set_status': raw, 'folder': folder, 'card': card,
                 'manager': page_manager(p, card, folder), 'active_because': None, 'quiet': None, 'days': None, 'last': None}
         if raw not in TERMINAL:
@@ -1370,11 +1433,11 @@ def pulse_text(data, show_all=False):
         f"- {o['name']} — {o['status']}; {o['active_projects']} active, {o['quiet_projects']} quiet projects" for o in orgs]
     other = [x for x in data['projects'] if x['status'] not in ('active', 'quiet')]
     if show_all and other: L += ['', 'Not judged (archived or autonomous):'] + [f"- {x['name']} [{x['status']}]" for x in other]
-    L += ['', 'Activity: meeting, daily and decision notes linked with the project card (either way), files in its folder, meeting notes that name it without a link (dates written in the notes), '
-              f'open task cards due ({home('tasks')}/) and calendar events ({CALENDAR_PATH}) naming it, and meeting notes dated ahead, all within HAROLD_PULSE_DAYS of today, '
-              f'and git commits that add or change files in its folder and touch no more than {PULSE_BULK_PROJECTS} projects\' folders. The card\'s own date and links from person, company or intel cards do not count. A project is active with a manager (its page\'s manager: field) '
-              f'or activity within HAROLD_PULSE_DAYS ({days}) days; status: in {home("projects_map")} is only archived or autonomous. '
-              f"Record a next step as next_step: in the project's {home('projects_map')} entry or its card's frontmatter."]
+    L += ['', 'Activity: meeting and daily notes linked with the project card (either way), files in its folder, meeting notes that name it without a link (dates written in the notes), '
+              f'open task cards due ({home("tasks")}/), and meeting notes dated ahead, all within HAROLD_PULSE_DAYS of today, '
+              f'and git commits that add or change files in its folder and touch no more than {PULSE_BULK_PROJECTS} projects\' folders. The page\'s Current Status "_Updated" stamp, where it has one, decides alone, unless its "Just finished" says nothing was done (then the dated notes and commits decide); the card\'s frontmatter date and links from person, company or intel cards do not count. A project is active with a manager (its page\'s manager: field) '
+              f'or activity within HAROLD_PULSE_DAYS ({days}) days; archived (in {home("projects_map")} or on the page) and autonomous (in {home("projects_map")} only) are not judged. '
+              f"Record the next step on the project page: Current Status → Next step, and next_step: in its frontmatter."]
     if data['git'] != 'ok': L.append(f"Git history not used here ({data['git']}): commits were not counted.")
     return '\n'.join(L)
 
@@ -1421,6 +1484,7 @@ def positional(argv, valued=('depth', 'limit', 'starts')):
 def main(argv):
     cmd = argv[0] if argv else 'build'
     rest = argv[1:]
+    if cmd in ('-h', '--help', 'help'): print(__doc__.strip()); return 0
     try:
         if cmd == 'build':
             if '--if-stale' in rest:

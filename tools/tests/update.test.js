@@ -3,7 +3,7 @@
  * Tests for `harold update` (bringing Harold's own files up to the starter) and for office/settings (the
  * committed, non-secret settings file).
  *
- *   node --test tests/update.test.js
+ *   node --test tools/tests/update.test.js
  *
  * The "starter" is a throwaway copy of this repository committed into a local bare repository; the workspace is
  * another copy with its own unrelated history, the way "Use this template" creates one. HOME points at an empty
@@ -17,8 +17,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', '__pycache__']);
 const copyFilter = s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\.upstream$/.test(s);
 const dirs = [];
@@ -41,13 +41,13 @@ function setup() {
   dirs.push(dir);
   const up = path.join(dir, 'starter'), bare = path.join(dir, 'starter.git'), ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, up, { recursive: true, filter: copyFilter });
+  fs.cpSync(SRC, up, { recursive: true, verbatimSymlinks: true, filter: copyFilter });
   const u = gitIn(up);
   u('init', '-q', '-b', 'main'); u('config', 'user.email', 't@example.com'); u('config', 'user.name', 'T');
   u('add', '-A'); u('commit', '-qm', 'v1');
   spawnSync('git', ['clone', '-q', '--bare', up, bare]);
   u('remote', 'add', 'origin', bare);
-  fs.cpSync(up, ws, { recursive: true, filter: s => path.basename(s) !== '.git' });
+  fs.cpSync(up, ws, { recursive: true, verbatimSymlinks: true, filter: s => path.basename(s) !== '.git' });
   const g = gitIn(ws);
   g('init', '-q'); g('config', 'user.email', 't@example.com'); g('config', 'user.name', 'T');
   g('add', '-A'); g('commit', '-qm', 'my workspace');
@@ -62,7 +62,7 @@ test('update: unedited machinery is updated, new files added, removed ones remov
   write(U('bin/harold-format-check'), read(U('bin/harold-format-check')) + '\n// v2\n');
   write(U('tools/harnesses/new-harness.json'), '{"v":2}\n');
   fs.rmSync(U('tools/harnesses/openclaw'), { recursive: true });
-  const pb = 'playbooks/core/' + fs.readdirSync(U('playbooks/core')).filter(f => f.endsWith('.md') && f !== 'README.md')[0];
+  const pb = 'playbooks/' + fs.readdirSync(U('playbooks'))[0] + '/SKILL.md';
   write(U(pb), read(U(pb)) + '\nStarter v2 step.\n');
   write(U('AGENTS.md'), read(U('AGENTS.md')) + '\nStarter v2 rule.\n');
   // The operator's own content: the project map.
@@ -125,7 +125,7 @@ test('update with a recorded base: local edits to files the starter did not chan
   // Edited here; the starter changes something else.
   write(P('bin/harold-format-check'), read(P('bin/harold-format-check')) + '\n# mine\n');
   write(U('bin/harold-agent-auth'), read(U('bin/harold-agent-auth')) + '\n# v3\n');
-  write(U('playbooks/record-formats/daily.md'), read(U('playbooks/record-formats/daily.md')) + '\nv3 line\n');
+  write(U('formats/daily.md'), read(U('formats/daily.md')) + '\nv3 line\n');
   const v3 = s.commitUp('v3');
   const r = harold(s.ws, s.home, ['update', '--from', s.bare]);
   assert.strictEqual(r.code, 0, r.err);
@@ -133,7 +133,7 @@ test('update with a recorded base: local edits to files the starter did not chan
   assert.match(read(P('bin/harold-format-check')), /# mine/);
   assert.ok(!fs.existsSync(P('bin/harold-format-check.upstream')));
   assert.match(read(P('bin/harold-agent-auth')), /# v3/);
-  assert.match(read(P('playbooks/record-formats/daily.md')), /v3 line/);
+  assert.match(read(P('formats/daily.md')), /v3 line/);
   assert.ok(!fs.existsSync(P('AGENTS.md.upstream')), 'AGENTS.md unchanged in the starter: no copy');
   assert.strictEqual(JSON.parse(read(P('tools/upstream.json'))).commit, v3);
   // Never backwards: updating from a ref the recorded update already contains changes nothing.
@@ -198,7 +198,7 @@ test('boot says, in one line, when the starter has moved past the recorded updat
   const v2 = s.commitUp('v2');
   fs.rmSync(P('office/logs/.sessions/upstream-check.json'), { force: true });
   b = harold(s.ws, s.home, ['boot', '--via=claude'], {}, start('u2'));
-  assert.match(b.out, new RegExp(`Harold update available: the starter's main is at ${v2.slice(0, 7)}; this workspace last updated from ${v1.slice(0, 7)} on 2026-10-01`));
+  assert.match(b.out, new RegExp(`Harold update available: the starter's main is at ${v2.slice(0, 7)}; this repository last updated from ${v1.slice(0, 7)} on 2026-10-01`));
   // Cached: no second look at the remote within the window (the cache is what is read).
   const cache = JSON.parse(read(P('office/logs/.sessions/upstream-check.json')));
   assert.strictEqual(cache.sha, v2);
@@ -219,7 +219,7 @@ function plainWorkspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: copyFilter });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: copyFilter });
   const g = gitIn(ws);
   g('init', '-q'); g('config', 'user.email', 't@example.com'); g('config', 'user.name', 'T'); g('add', '-A'); g('commit', '-qm', 'init');
   return { dir, ws, home, g };
@@ -245,6 +245,8 @@ test('office/settings: credential-like names are never read, and a key there is 
   assert.match(harold(w.ws, w.home, ['check']).out, /looks like it holds a credential/);
   const close = harold(w.ws, w.home, ['close', '--final']);
   assert.match(close.out + close.err, /refusing to commit: possible secrets in office\/settings/);
+  assert.doesNotMatch(close.out + close.err, /work (was|is) saved/, 'a refused commit is never called saved');
+  assert.match(close.out + close.err, /your work is NOT saved: close refused to commit it/);
   assert.match(w.g('status', '--porcelain').out, /office\/settings/, 'not committed');
 });
 
@@ -252,10 +254,17 @@ test('the manifest never claims the operator\'s content, and every path it names
   const man = read(path.join(SRC, 'tools/update-manifest.txt')).split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(Boolean);
   const own = man.filter(l => !l.startsWith('!') && !l.startsWith('seed '));
   for (const p of own) {
-    assert.ok(!/^(people\/|companies\/|projects\/|tasks\/|daily\/|research\/|archive\/|office\/|AGENTS\.md$|tools\/upstream\.json$)/.test(p), `manifest claims content: ${p}`);
+    assert.ok(!/^(people\/|companies\/|projects\/|tasks\/|daily\/|research\/|archive\/|meetings\/|office\/(?!harness-wiring\.md$)|AGENTS\.md$|tools\/upstream\.json$)/.test(p), `manifest claims content: ${p}`);
     assert.ok(fs.existsSync(path.join(SRC, p.replace(/\*.*$/, ''))), `manifest names a path the starter does not have: ${p}`);
   }
   const rec = JSON.parse(read(path.join(SRC, 'tools/upstream.json')));
   assert.strictEqual(rec.ref, 'main');
   assert.strictEqual(rec.commit, null, 'the starter ships with no recorded update');
+});
+
+test('the update check set to "0" turns off only the look: update still runs', () => {
+  const s = setup();
+  const r = harold(s.ws, s.home, ['update', '--dry-run', '--from', s.bare], { HAROLD_UPDATE_CHECK: '0' });
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.doesNotMatch(r.err, /refused/);
 });

@@ -1,8 +1,0 @@
-{
-  "name": "harold",
-  "version": "2.1.2",
-  "description": "Harold, the operator's chief-of-staff operating system: the Harold skills (analyst, compile, debrief, done, intake, morning-brief, push, status), each routing to its playbook in the Harold workspace, plus boot-harold and the boot and close hooks for Cowork.",
-  "author": {
-    "name": "Harold"
-  }
-}

@@ -2,12 +2,11 @@
 /*
  * Tests for Project Pulse: `bin/harold pulse` and the PROJECT PULSE section of `bin/harold boot`.
  *
- *   node --test tests/pulse.test.js
+ *   node --test tools/tests/pulse.test.js
  *
  * End to end in a throwaway copy of this repository (its own git repo with a fixed commit date, no remote,
- * HOME pointed at an empty directory), with HAROLD_NOW pinning "today". The procedure itself, and its parity
- * with the connector's harold_pulse, is unit-tested in tests/test_harold_index.py (PulseTest), which
- * tests/index.test.js runs.
+ * HOME pointed at an empty directory), with HAROLD_NOW pinning "today". The procedure itself is unit-tested
+ * against tests/pulse-fixture.json in tests/test_harold_index.py (PulseTest), which tests/index.test.js runs.
  */
 'use strict';
 const test = require('node:test');
@@ -17,8 +16,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', 'graph.json', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot', '__pycache__']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -39,7 +38,7 @@ function workspace() {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) });
   const g = (a, env = {}) => spawnSync('git', a, { cwd: ws, encoding: 'utf8', env: { ...process.env, ...env } });
   g(['init', '-q']); g(['config', 'user.email', 'test@example.com']); g(['config', 'user.name', 'Test']);
   g(['add', '-A']); g(['commit', '-qm', 'init'], { GIT_AUTHOR_DATE: COMMITTED, GIT_COMMITTER_DATE: COMMITTED });
@@ -75,7 +74,7 @@ test('pulse --json, and --all lists each quiet project and the archived and auto
   assert.match(j.boot, /^## Project pulse: 0 active \(0 with a manager\), 2 quiet;/);
   const ex = j.projects.find(p => p.name === 'Example Project');
   assert.deepStrictEqual([ex.status, ex.set_status, ex.quiet, ex.manager, ex.active_because, ex.days, ex.last.label, ex.last.date, ex.next_step_source],
-    ['quiet', 'active', true, null, null, 49, 'commit', '2026-09-01', 'office/projects.md']);
+    ['quiet', 'active', true, null, null, 49, 'commit', '2026-09-01', 'projects/example/Example Project.md (frontmatter)']);
   fs.appendFileSync(path.join(w.ws, 'office/projects.md'), '\n## Old Venture\n- folder: projects/old\n- status: archived\n\n## Watcher\n- folder: projects/watcher\n- status: autonomous (self-maintaining)\n');
   const all = run(w, ['pulse', '--all']);
   assert.match(all.out, /\nQuiet \(not nagged; work there makes them active again\):\n- Example Project — last activity 49 days ago \(commit 2026-09-01, "init"\)\n/);
@@ -112,6 +111,15 @@ test('a manager named on the project page makes a project active; a blank manage
   assert.match(run(w, ['check']).out, /\nprojects: 2 in map \(1 active, 1 quiet\)\n/);
   setManager(w, card, '');
   assert.match(run(w, ['pulse']).out, /^# Project pulse, 2026-10-20: 0 active, 2 quiet/);
+  // A field copied from the format with its comment still reads as blank: the comment is never a manager.
+  setManager(w, card, "  # session id of the project's manager, e.g. session_...; blank when none");
+  const c = run(w, ['pulse']);
+  assert.match(c.out, /^# Project pulse, 2026-10-20: 0 active, 2 quiet/);
+  assert.doesNotMatch(c.out, /has a manager/);
+  assert.match(run(w, ['check']).out, /\nprojects: 2 in map \(0 active, 2 quiet\)\n/);
+  // A real session id followed by a comment is that session id.
+  setManager(w, card, 'session_example   # set at launch');
+  assert.match(run(w, ['pulse']).out, /^# Project pulse, 2026-10-20: 1 active, 1 quiet/);
   w.git('checkout', card);
 });
 
@@ -130,14 +138,28 @@ test('boot prints the active names on one line and the counts, never the quiet p
   fs.rmSync(w.envFile);
 });
 
-test('when pulse fails, boot falls back to the hand-set status and says why', () => {
+test('when pulse fails, boot counts only pages that name a manager as active (never the map\'s hand-set status) and says why', () => {
   const hi = path.join(w.ws, 'bin/harold-index');
   fs.renameSync(hi, hi + '.real');
   fs.writeFileSync(hi, "import os, runpy, sys\nif sys.argv[1:2] == ['pulse']: sys.stderr.write('pulse broke here\\n'); sys.exit(1)\nsys.argv[0] = os.path.abspath(__file__) + '.real'\nrunpy.run_path(sys.argv[0], run_name='__main__')\n");
   try {
     const b = run(w, ['boot', '--full'], { HAROLD_SESSION_ID: 'pulse-test-3' });
     assert.strictEqual(b.code, 0, b.err);
-    assert.match(b.out, /\n## Projects: 2 active[^\n]*\nderived status unavailable: pulse broke here \(showing the hand-set status: active instead\)\nActive: Example Project/);
+    assert.match(b.out, /\n## Projects: 0 active[^\n]*, 2 unknown[^\n]*\nderived status unavailable: pulse broke here \(active below means a page that names a manager; the rest are unknown until pulse runs\)\nActive: none\n/);
+    // A page that names a manager is active; the map's own status: line is never read for it.
+    const map = fs.readFileSync(path.join(w.ws, 'office/projects.md'), 'utf8');
+    const page = (map.match(/^- \*\*card:\*\* `?([^`\n]+Example[^`\n]*\.md)`?/mi) || map.match(/card:\s*`?([^`\n]*Example[^`\n]*\.md)/i) || [])[1];
+    assert.ok(page && fs.existsSync(path.join(w.ws, page)), `Example Project page not found (${page})`);
+    {
+      const f = path.join(w.ws, page);
+      const t = fs.readFileSync(f, 'utf8');
+      const put = v => fs.writeFileSync(f, /^manager:.*$/m.test(t) ? t.replace(/^manager:.*$/m, `manager: ${v}`) : t.replace(/^---\n/, `---\nmanager: ${v}\n`));
+      put("  # session id of the project's manager, e.g. session_...; blank when none");
+      assert.match(run(w, ['boot', '--full'], { HAROLD_SESSION_ID: 'pulse-test-3c' }).out, /\n## Projects: 0 active[^\n]*\n[^\n]*\nActive: none\n/, 'a copied comment is not a manager');
+      put('session_x');
+      const b2 = run(w, ['boot', '--full'], { HAROLD_SESSION_ID: 'pulse-test-3b' });
+      assert.match(b2.out, /\n## Projects: 1 active[^\n]*, 1 unknown[^\n]*\n[^\n]*\nActive: Example Project\n/);
+    }
     assert.match(b.out, /\n## Project pulse: unavailable \(pulse broke here\)\n/);
   } finally { fs.rmSync(hi); fs.renameSync(hi + '.real', hi); }
 });

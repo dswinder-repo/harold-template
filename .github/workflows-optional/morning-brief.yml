@@ -3,15 +3,15 @@ name: Harold morning brief
 # NOT RUNNING BY DEFAULT. This file sits in .github/workflows-optional/, which GitHub never runs. It starts
 # running only once you copy it into .github/workflows/ and commit (step 1 of "To enable" below).
 #
-# OPTIONAL. Writes Steps 1-2 of playbooks/core/morning-brief.md to office/briefs/YYYY-MM-DD.md before
+# OPTIONAL. Writes Steps 1-2 of playbooks/morning-brief/SKILL.md to office/briefs/YYYY-MM-DD.md before
 # you sit down, on GitHub's machines (no computer of yours needs to be on), and pushes it. When you
 # next say good morning, `bin/harold boot` finds it and Harold shows it instead of re-running those
 # steps. Step 3 needs you, so it never runs here. The prompt is tools/jobs/brief-prompt.md.
 #
 # YOUR TIME ZONE, YOUR TIME. GitHub schedules run in UTC only, so this workflow wakes every hour and
 # lets `bin/harold brief start` decide. It writes the brief only when it is a weekday in HAROLD_TZ,
-# the local time there is at or after HAROLD_BRIEF_TIME, and today's brief does not exist yet; every
-# other hour it stops in seconds, before the model step. Daylight saving needs no attention: the gate
+# the local time there is at or after HAROLD_BRIEF_TIME (and within HAROLD_BRIEF_WINDOW_HOURS of it),
+# and today's brief does not exist yet; every other hour it stops in seconds, before the model step. Daylight saving needs no attention: the gate
 # reads the clock in your zone. Set these two repository VARIABLES to your own zone and time
 # (Settings → Secrets and variables → Actions → Variables):
 #   HAROLD_TZ           your IANA time zone, e.g. America/Chicago, Europe/London, Asia/Singapore
@@ -26,13 +26,12 @@ name: Harold morning brief
 # (repository variable HAROLD_BRIEF_WINDOW_HOURS changes that; 0 = no limit).
 #
 # WHICH HARNESS WRITES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
-# claude, codex, copilot, grok, kimi, qwen, or custom (any other headless agent CLI, through
+# claude, codex, grok, kimi, qwen, or custom (any other headless agent CLI, through
 # HAROLD_AGENT_CMD). Every agent runs on your subscription if you have one; an API key is only for when you
 # don't, and when both secrets are present the subscription is used. The secrets, per agent:
 #   claude   CLAUDE_CODE_OAUTH_TOKEN (Pro/Max, from `claude setup-token`) | ANTHROPIC_API_KEY
 #            or another provider's coding plan: ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN (+ ANTHROPIC_MODEL)
 #   codex    CODEX_AUTH_JSON (ChatGPT plan: auth.json of a separate `codex login`) | OPENAI_API_KEY
-#   copilot  COPILOT_GITHUB_TOKEN (fine-grained token with "Copilot Requests"; needs a Copilot plan)
 #   grok     GROK_AUTH_JSON (SuperGrok: auth.json of a separate `grok login`) | XAI_API_KEY
 #   kimi     KIMI_API_KEY (a Kimi Code key)        qwen  QWEN_CODING_PLAN_KEY (Alibaba Cloud Coding Plan)
 #   custom   HAROLD_AGENT_CMD, optional HAROLD_AGENT_INSTALL and HAROLD_AGENT_SECRETS (variables)
@@ -51,7 +50,7 @@ name: Harold morning brief
 #
 # To enable:
 #   1. Copy this file into .github/workflows/ and commit it:
-#        cp .github/workflows-optional/morning-brief.yml .github/workflows/
+#        mkdir -p .github/workflows && cp .github/workflows-optional/morning-brief.yml .github/workflows/
 #   2. Add the repository secret for your agent (above). With no HAROLD_AGENT variable that is
 #      CLAUDE_CODE_OAUTH_TOKEN (subscription) or ANTHROPIC_API_KEY.
 #   3. Set the two variables above (and HAROLD_AGENT if you are not using Claude Code).
@@ -65,8 +64,8 @@ name: Harold morning brief
 # UTC, wide enough to cover both daylight-saving offsets, e.g. '35 11-14 * * *' for 06:30 in Chicago.
 #
 # Prefer your harness's own scheduler (cloud or local)? Skip this file (do not copy it) and create a schedule whose prompt is the contents of
-# tools/jobs/brief-prompt.md, scheduled for your brief time. Its own schedule is the clock; the same gate
-# still keeps it to weekdays and one brief a day.
+# tools/jobs/brief-prompt.md, scheduled for your brief time. Its own schedule is the clock (the prompt runs
+# `bin/harold brief start --ignore-time`); the same gate still keeps it to weekdays and one brief a day.
 on:
   schedule:
     - cron: '35 * * * *'
@@ -106,7 +105,7 @@ jobs:
         with: { fetch-depth: 0 }
 
       # Cheap: the runner's preinstalled Node, no install, no model. Not due → one line and done.
-      - name: Is the brief due? (weekday in HAROLD_TZ, at or after HAROLD_BRIEF_TIME, no brief yet)
+      - name: Is the brief due? (weekday in HAROLD_TZ, at or after HAROLD_BRIEF_TIME within the window, no brief yet)
         id: gate
         run: |
           if [ "$FORCE" = "true" ]; then bin/harold brief start --force < /dev/null; else bin/harold brief start < /dev/null; fi
@@ -125,7 +124,7 @@ jobs:
             cat tools/jobs/brief-prompt.md
           } > "$RUNNER_TEMP/brief-prompt.md"
 
-      - name: Write the brief with the agent HAROLD_AGENT names (morning-brief.md Steps 1-2, analyst.md standard)
+      - name: Write the brief with the agent HAROLD_AGENT names (Steps 1-2 of playbooks/morning-brief/SKILL.md, to the analyst playbook's standard)
         id: agent
         if: ${{ steps.gate.outputs.due == 'true' && env.DRY_RUN != 'true' }}
         uses: ./.github/actions/harold-agent
@@ -147,7 +146,6 @@ jobs:
           anthropic-model: ${{ secrets.ANTHROPIC_MODEL || vars.ANTHROPIC_MODEL }}
           codex-auth-json: ${{ secrets.CODEX_AUTH_JSON }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          copilot-github-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           grok-auth-json: ${{ secrets.GROK_AUTH_JSON }}
           xai-api-key: ${{ secrets.XAI_API_KEY }}
           kimi-api-key: ${{ secrets.KIMI_API_KEY }}

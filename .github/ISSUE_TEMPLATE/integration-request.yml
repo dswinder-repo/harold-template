@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Harold runs in any harness that can read AGENTS.md and run a shell command, and is wired for many with hooks. Use this form to ask for wiring for another harness.
+        Harold is wired for nine harnesses and needs a harness that can read AGENTS.md and run a shell command. Use this form to ask for wiring for another harness.
   - type: input
-    id: tool
+    id: harness
     attributes:
       label: Which harness
       placeholder: Name and website

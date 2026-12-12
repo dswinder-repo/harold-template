@@ -2,7 +2,7 @@
 harold_layout — the Python reader of bin/harold-layout.json, the one table naming where each of Harold's homes lives.
 Used by bin/harold-index and bin/harold-format-check; bin/harold reads the same table in Node.
 
-Defaults come from bin/harold-layout.json. A workspace moves a home with HAROLD_PATH_<KEY> in its committed settings
+Defaults come from bin/harold-layout.json. A repository moves a home with HAROLD_PATH_<KEY> in its committed settings
 file (the first of the table's `settings` candidates that exists); the environment overrides that. A missing or
 unreadable table raises: nothing falls back to a guessed path.
 """
@@ -53,7 +53,7 @@ def load(root):
 
 
 def relocate(rel, layout):
-    """Map a path in the default (starter) layout to this workspace's layout, by the longest matching default home."""
+    """Map a path in the default (starter) layout to this repository's layout, by the longest matching default home."""
     best = None
     for k, d in defaults().items():
         if rel == d or rel.startswith(d + '/'):

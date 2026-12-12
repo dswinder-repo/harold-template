@@ -3,7 +3,7 @@
  * Tests for the housekeeping gate and job in bin/harold (`housekeeping start | finish | status`), and for
  * what sessions do with the one housekeeping trigger (the clean-up audit, the 1st and the 15th; the weekly scan and month-end review were retired 25 Nov) when tools/jobs/housekeeping.json says "cloud": true.
  *
- *   node --test tests/housekeeping.test.js
+ *   node --test tools/tests/housekeeping.test.js
  *
  * Each workspace is a throwaway copy of this repository (its own git repo, no remote), with HOME pointed
  * at an empty directory (no real ~/.harold/env is read) and HAROLD_NOW fixing the clock. HAROLD_NOW
@@ -23,8 +23,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tests/fixture.js)
-if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tests/fixture.js)
+const { SRC } = require('./fixture'); // this repository, or in a workspace the starter's content with its machinery (tools/tests/fixture.js)
+if (!SRC) return;   // the starter commit is not in this clone: skipped, with the reason (tools/tests/fixture.js)
 const SKIP = new Set(['.git', 'node_modules', '.next', 'search.db', '.brief-job.json', '.brief-context.md', '.housekeeping-job.json', '.housekeeping-context.md', '.sessions', '.last-boot']);
 const dirs = [];
 test.after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
@@ -34,9 +34,10 @@ function workspace({ cloud = true } = {}) {
   dirs.push(dir);
   const ws = path.join(dir, 'ws'), home = path.join(dir, 'home');
   fs.mkdirSync(home);
-  fs.cpSync(SRC, ws, { recursive: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\/office\/briefs\/housekeeping-notes\.md$/.test(s) });
+  fs.cpSync(SRC, ws, { recursive: true, verbatimSymlinks: true, filter: s => !SKIP.has(path.basename(s)) && !/\/office\/briefs\/\d{4}-\d{2}-\d{2}\.md$/.test(s) && !/\/office\/briefs\/housekeeping-notes\.md$/.test(s) });
   const cfg = path.join(ws, 'tools/jobs/housekeeping.json');
-  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), cloud }, null, 2));
+  // close_checks off: these tests are about the jobs; the blocks are tested in close-checks.test.js.
+  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), cloud, close_checks: {} }, null, 2));
   const g = (...a) => spawnSync('git', a, { cwd: ws, encoding: 'utf8' });
   g('init', '-q'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test');
   g('add', '-A'); g('commit', '-qm', 'init');
@@ -113,15 +114,24 @@ test('start: the audit runs once on its day; a second start keeps it; a job with
   const r = harold(w, ['housekeeping', 'start'], env);
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out, /^START full-audit \(FULL AUDIT\) 2026-10-15/);
+  assert.match(r.out, /Write daily\/2026-10-15 Full Audit\.md \(it is the record that the job ran\)/);
   assert.match(r.gh, /due=true/); assert.match(r.gh, /job=full-audit/);
   const ctx = fs.readFileSync(path.join(w.ws, 'office/logs/.housekeeping-context.md'), 'utf8');
   assert.ok(ctx.length > 1000);
   const again = harold(w, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-10-15T01:05:00' });
   assert.match(again.out, /^START \(already started .*\) — job: full-audit/);
   clearJob(w);
-  harold(w, ['file', 'daily', 'full-audit', 'Scan done.'], env);   // the daily note is the record that the job ran
+  harold(w, ['file', 'daily', 'Full Audit', 'Scan done.'], env);   // the daily note is the record that the job ran
   const done = harold(w, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-10-15T07:00:00' });
   assert.match(done.out, /^NOT DUE: .*full-audit: already done today \(2026-10-15\)/);
+  clearJob(w);
+});
+
+test('a job\'s daily note under the old name (date-full-audit) still counts as the record that it ran', () => {
+  const env = { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-11-15T07:00:00' };
+  fs.writeFileSync(path.join(w.ws, 'daily/2026-11-15-full-audit.md'), '---\ntags: [daily]\ndate: 2026-11-15\n---\n# 2026-11-15 — full-audit\n\nScan done.\n');
+  assert.match(harold(w, ['housekeeping', 'start'], env).out, /^NOT DUE: .*full-audit: already done today \(2026-11-15\)/);
+  fs.rmSync(path.join(w.ws, 'daily/2026-11-15-full-audit.md'));
   clearJob(w);
 });
 
@@ -151,13 +161,13 @@ test('finish: refuses until the daily note is written, then commits everything e
   assert.strictEqual(early.code, 2);
   assert.match(early.out, /no daily note/);
   fs.appendFileSync(path.join(x.ws, 'office/facts.md'), '\n- Audit checked a fact.\n');
-  harold(x, ['file', 'daily', 'full-audit', 'Checked alerts, events, names.'], env);
+  harold(x, ['file', 'daily', 'Full Audit', 'Checked alerts, events, names.'], env);
   const ok = harold(x, ['housekeeping', 'finish'], env);
   assert.strictEqual(ok.code, 0, ok.out + ok.err);
   assert.match(ok.out, /^FINISH ok: full-audit 2026-10-01, \d+ file\(s\) committed locally/);
   const files = x.git('show', '--name-only', '--format=%s', 'HEAD').stdout;
   assert.match(files, /^chore\(housekeeping\): full-audit 2026-10-01/);
-  assert.match(files, /office\/facts\.md/); assert.match(files, /daily\/2026-10-01-full-audit\.md/);
+  assert.match(files, /office\/facts\.md/); assert.match(files, /daily\/2026-10-01 Full Audit\.md/);
   assert.doesNotMatch(files, /housekeeping-job|housekeeping-context/);
   assert.match(harold(x, ['housekeeping', 'finish'], env).out, /already saved/);
 });
@@ -174,6 +184,16 @@ test('finish --anyway saves an unfinished job, notes it for the brief, and does 
   assert.match(notes, /## New\n\n- 2026-11-01 full-audit: the unattended job ended unfinished/);
   assert.match(x.git('show', '--name-only', 'HEAD').stdout, /research\/half-done\.md/);
   assert.match(harold(x, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-11-01T06:00:00' }).out, /^NOT DUE: .*full-audit: already done today/);
+  // A fresh checkout (the next scheduled wake-up) has no job file: the committed daily note, written saying the run
+  // ended unfinished, is what stops the job starting again today.
+  const shown = x.git('show', '--name-only', '--format=', 'HEAD').stdout;
+  const note = shown.split('\n').find(f => /2026-11-01 Full Audit\.md$/.test(f));
+  assert.ok(note, shown);
+  assert.match(fs.readFileSync(path.join(x.ws, note), 'utf8'), /ended unfinished \(no daily note\)[\s\S]*does not start again today/);
+  const jobFile = x.git('ls-files', '--others', '--ignored', '--exclude-standard').stdout.split('\n').find(f => f.endsWith('.housekeeping-job.json'));
+  assert.ok(jobFile, 'the job file is local and gitignored');
+  fs.rmSync(path.join(x.ws, jobFile));
+  assert.match(harold(x, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-11-01T09:00:00' }).out, /^NOT DUE: .*full-audit: already done today/);
   // boot points at the waiting note
   assert.match(harold(x, ['boot'], { ...env, HAROLD_SESSION_ID: 'notes-check' }).out, /Housekeeping notes: 1 new/);
 });
@@ -225,7 +245,7 @@ test('a scheduled job on a machine that is not a cloud runner: close runs in job
   const y = workspace();
   assert.match(harold(y, ['brief', 'start'], { ...env, HAROLD_NOW: '2026-10-04T06:10:00' }).out, /^NOT DUE/);   // a Sunday: no brief is due
   const session = harold(y, ['close'], { ...env, HAROLD_NOW: '2026-10-04T06:12:00' });
-  assert.strictEqual(session.code, 0);
+  assert.strictEqual(session.code, 0, session.out + session.err);
   assert.match(session.out, /harold close/, 'session filing applies');
   const job = harold(y, ['close'], { ...env, HAROLD_NOW: '2026-10-04T06:12:00', HAROLD_JOB: '1' });
   assert.strictEqual(job.code, 0, job.out + job.err);
@@ -236,16 +256,16 @@ test('size budgets: a startup file over budget is a warning; housekeeping.json c
   const x = workspace();
   const env = { HAROLD_TZ: 'UTC', HAROLD_NOW: '2026-10-01T09:00:00' };
   assert.ok(!JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => /over its/.test(m)), 'the starter is under budget');
-  // The operating manual (playbooks/README.md in the starter's layout) has a 15k budget.
-  const mem = 'playbooks/README.md';
-  fs.appendFileSync(path.join(x.ws, mem), '\n' + 'x'.repeat(16000) + '\n');
+  // The processes file (office/processes.md, when a workspace keeps one) has a 15k budget.
+  const mem = 'office/processes.md';
+  fs.writeFileSync(path.join(x.ws, mem), '# Processes\n\n' + 'x'.repeat(16000) + '\n');
   assert.ok(JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => m.startsWith(mem) && / is \d+k chars, over its 15k budget/.test(m)));
   const cfg = path.join(x.ws, 'tools/jobs/housekeeping.json');
-  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), size_budgets: { 'playbooks/README.md': 30000 } }));
+  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), size_budgets: { 'office/processes.md': 30000 } }));
   assert.ok(!JSON.parse(harold(x, ['check', '--json'], env).out).warnings.some(m => /over its/.test(m)));
 });
 
-test('size budgets: AGENTS.md over its budget warns to move detail into its owning playbook; HAROLD_AGENTS_BUDGET sets the budget', () => {
+test('size budgets: AGENTS.md over its budget warns to move detail into its owning playbook or role; HAROLD_AGENTS_BUDGET sets the budget', () => {
   const x = workspace();
   const env = { HAROLD_TZ: 'UTC', HAROLD_NOW: '2026-10-01T09:00:00' };
   const warns = e => JSON.parse(harold(x, ['check', '--json'], { ...env, ...e }).out).warnings.filter(m => m.startsWith('AGENTS.md '));
@@ -253,7 +273,7 @@ test('size budgets: AGENTS.md over its budget warns to move detail into its owni
   assert.deepStrictEqual(warns({ HAROLD_AGENTS_BUDGET: String(size + 1000) }), [], 'under its budget: no warning');
   const over = warns({ HAROLD_AGENTS_BUDGET: String(Math.max(1000, size - 2000)) });
   assert.strictEqual(over.length, 1, 'over its budget: one warning');
-  assert.match(over[0], /over its \d+k budget: move detail into the playbook or file that owns it/);
+  assert.match(over[0], /over its \d+k budget: move detail into the playbook, role or file that owns it/);
   assert.doesNotMatch(over[0], /archive file/, 'AGENTS.md is all rules: never archived');
   // The setting wins over housekeeping.json, and a bad value falls back to the budget without it.
   const cfg = path.join(x.ws, 'tools/jobs/housekeeping.json');

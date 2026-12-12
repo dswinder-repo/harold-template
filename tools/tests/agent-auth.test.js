@@ -3,7 +3,7 @@
  * Tests for bin/harold-agent-auth: subscription sign-in files kept fresh across scheduled runs, and the
  * secrets a custom agent asks for.
  *
- *   node --test tests/agent-auth.test.js
+ *   node --test tools/tests/agent-auth.test.js
  *
  * Fake credentials only, in throwaway directories. Nothing here contacts any model provider.
  */

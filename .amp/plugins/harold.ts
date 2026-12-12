@@ -1,8 +1,9 @@
 // Harold for Amp. Amp loads project plugins from .amp/plugins/*.ts (the @ampcode/plugin package, index.d.ts and README).
 // Amp has no shell hooks, so this plugin runs bin/harold at the same points:
 //   start     the first prompt of each thread (agent.start) runs `bin/harold boot`; its output is added to that message
-//   each turn agent.end runs `bin/harold close`; when filing is incomplete it answers {action: 'continue'} with the
-//             reason, so Amp starts another turn (bin/harold stops asking after four attempts)
+//   each turn agent.end runs `bin/harold close`, which saves and pushes the work and warns about filing; only when a
+//             finding set to block in close_checks remains does it answer {action: 'continue'} with the reason, so
+//             Amp starts another turn (bin/harold sends a session back at most three times in a row)
 //   end       when Amp stops the plugin (quitting, reloading) `bin/harold close --final` runs, detached
 // Amp supports plugins only (no shell hooks). After adding or changing this file, run `plugins: reload` in Amp.
 // Written without type annotations so it is also plain JavaScript.

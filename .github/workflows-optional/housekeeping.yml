@@ -5,7 +5,7 @@ name: Harold housekeeping
 #
 # OPTIONAL. Runs Harold's clean-up audit (the 1st and 15th of the month) on GitHub's machines (no computer of
 # yours needs to be on), silently, and pushes the results:
-#   full-audit    the 1st and 15th   playbooks/core/knowledge-base-health.md (Part 2), plus the size slim-down
+#   full-audit    the 1st and 15th   playbooks/clean-up-audit/SKILL.md
 # The prompt is tools/jobs/housekeeping-prompt.md. Anything worth your attention lands as one line in
 # office/briefs/housekeeping-notes.md, and the next morning brief shows it once.
 #
@@ -16,21 +16,22 @@ name: Harold housekeeping
 # YOUR TIME ZONE. GitHub schedules run in UTC only, so this workflow wakes every three hours and lets
 # `bin/harold housekeeping start` decide: it runs a job only when it is that job's day in HAROLD_TZ and the
 # job has not been recorded as ran or skipped today. The first wake-up after your local midnight does it,
-# so it is usually done before your morning brief. When two jobs fall on one day (a Friday that is the 1st,
-# or the last business day), they run on two consecutive wake-ups. Repository variables (Settings →
+# so it is usually done before your morning brief. Repository variables (Settings →
 # Secrets and variables → Actions → Variables):
 #   HAROLD_TZ   your IANA time zone, e.g. America/Chicago (unset = UTC here, and every run warns);
 #               or set it once in the committed office/settings, which bin/harold reads too
-# If a run fails (a missing secret, a model error), the next wake-up tries again, for the rest of that day.
+# A day's job runs once. If it fails or ends unfinished (a missing secret, a model error), the Finish step still
+# saves what it did, with its daily note saying it ended unfinished and a line in office/briefs/housekeeping-notes.md
+# for the next brief; that committed daily note is what stops later wake-ups starting it again that day. To run it
+# again the same day, use "Run workflow" with force, or run it from a session.
 #
 # WHICH HARNESS DOES IT, AND HOW IT SIGNS IN. Repository variable HAROLD_AGENT picks the agent (unset = claude):
-# claude, codex, copilot, grok, kimi, qwen, or custom (any other headless agent CLI, through
+# claude, codex, grok, kimi, qwen, or custom (any other headless agent CLI, through
 # HAROLD_AGENT_CMD). Every agent runs on your subscription if you have one; an API key is only for when you
 # don't, and when both secrets are present the subscription is used. The secrets, per agent:
 #   claude   CLAUDE_CODE_OAUTH_TOKEN (Pro/Max, from `claude setup-token`) | ANTHROPIC_API_KEY
 #            or another provider's coding plan: ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN (+ ANTHROPIC_MODEL)
 #   codex    CODEX_AUTH_JSON (ChatGPT plan: auth.json of a separate `codex login`) | OPENAI_API_KEY
-#   copilot  COPILOT_GITHUB_TOKEN (fine-grained token with "Copilot Requests"; needs a Copilot plan)
 #   grok     GROK_AUTH_JSON (SuperGrok: auth.json of a separate `grok login`) | XAI_API_KEY
 #   kimi     KIMI_API_KEY (a Kimi Code key)        qwen  QWEN_CODING_PLAN_KEY (Alibaba Cloud Coding Plan)
 #   custom   HAROLD_AGENT_CMD, optional HAROLD_AGENT_INSTALL and HAROLD_AGENT_SECRETS (variables)
@@ -46,7 +47,7 @@ name: Harold housekeeping
 #
 # To enable:
 #   1. Copy this file into .github/workflows/ and commit it:
-#        cp .github/workflows-optional/housekeeping.yml .github/workflows/
+#        mkdir -p .github/workflows && cp .github/workflows-optional/housekeeping.yml .github/workflows/
 #   2. The model secret for your agent (above). If the morning brief already runs, it is already there.
 #   3. HAROLD_TZ (the variable, or office/settings), and the variable HAROLD_AGENT if you are not using Claude Code.
 #   4. Set "cloud": true in tools/jobs/housekeeping.json, commit and push.
@@ -114,7 +115,7 @@ jobs:
         if: ${{ steps.gate.outputs.due == 'true' && env.DRY_RUN != 'true' }}
         run: |
           {
-            echo "Note for this run: the workflow runs bin/harold housekeeping finish again after you, outside any sandbox. If housekeeping finish fails only because git or the network is not reachable from where you run, stop there: the recorded trigger, the daily note and your edits are what matter."
+            echo "Note for this run: the workflow runs bin/harold housekeeping finish again after you, outside any sandbox. If housekeeping finish fails only because git or the network is not reachable from where you run, stop there: the daily note and your edits are what matter."
             echo
             cat tools/jobs/housekeeping-prompt.md
           } > "$RUNNER_TEMP/housekeeping-prompt.md"
@@ -138,7 +139,6 @@ jobs:
           anthropic-model: ${{ secrets.ANTHROPIC_MODEL || vars.ANTHROPIC_MODEL }}
           codex-auth-json: ${{ secrets.CODEX_AUTH_JSON }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          copilot-github-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           grok-auth-json: ${{ secrets.GROK_AUTH_JSON }}
           xai-api-key: ${{ secrets.XAI_API_KEY }}
           kimi-api-key: ${{ secrets.KIMI_API_KEY }}
@@ -149,9 +149,10 @@ jobs:
           # Only a custom agent that names secrets gets them, and only the ones it names (bin/harold-agent-auth).
           all-secrets: ${{ vars.HAROLD_AGENT == 'custom' && vars.HAROLD_AGENT_SECRETS != '' && toJSON(secrets) || '' }}
 
-      # Saves what the job did even if it ended unfinished (the checkout is thrown away after this run):
-      # the problems go to office/briefs/housekeeping-notes.md for the next brief, the job is recorded as
-      # skipped so it does not start again today, and the run is marked failed so you can see it.
+      # Runs even when the agent step failed, and saves what the job did (the checkout is thrown away after this
+      # run). If it ended unfinished, the problems go to office/briefs/housekeeping-notes.md for the next brief, its
+      # daily note is written saying so (the committed record that stops it starting again today), and the run is
+      # marked failed so you can see it.
       - name: Finish (verify, commit everything the job changed, push)
-        if: ${{ steps.gate.outputs.due == 'true' && env.DRY_RUN != 'true' }}
+        if: ${{ always() && steps.gate.outputs.due == 'true' && env.DRY_RUN != 'true' }}
         run: bin/harold housekeeping finish --anyway
