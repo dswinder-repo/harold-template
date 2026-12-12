@@ -7,7 +7,7 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
-      "root": { "type": "string", "description": "Absolute path to the Harold workspace. Default: HAROLD_ROOT, then the agent's workspace folder." }
+      "root": { "type": "string", "description": "Absolute path to the Harold repository. Default: HAROLD_ROOT, then the agent's workspace folder." }
     }
   }
 }

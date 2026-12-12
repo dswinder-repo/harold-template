@@ -26,7 +26,7 @@ Harold is a framework: records, roles, playbooks and a constitution, plus a smal
 
 Keep the folder out of synced folders (cloud drives) if you can: they can evict files.
 
-**What differs.** In the cloud, the operator's private copy is made on GitHub (from the template, below), and the operator then starts a cloud session in their AI tool from that new repository; steps 2-9 run in that session, not in this one, so tell them so and stop here once the copy exists. On their own computer, the copy is cloned into a folder there, and steps 2-9 run in this session from that folder.
+**What differs.** In the cloud, the operator's private copy is made on GitHub (from the template, below), and the operator then starts a cloud session in their AI tool from that new repository; steps 2-9 run in that session, not in this one, so tell them so, and tell them to say 'set up Harold' there; setup resumes at step 2. Stop here once the copy exists. On their own computer, the copy is cloned into a folder there, and steps 2-9 run in this session from that folder.
 
 **Make the copy.** Harold must never push to the public starter, and `bin/harold close` refuses to: while `origin` still points at it, close commits locally and stops with "NOT PUSHED: origin is the public Harold starter".
 
@@ -39,7 +39,7 @@ Ask whether the operator has a GitHub account (or another git host); if not, hel
   git push -u origin HEAD
   ```
 
-Check it with `git remote get-url origin`: it must be the operator's own repository. Work from that folder from now on.
+Check it with `git remote get-url origin`: it must be the operator's own repository. Work from that folder from now on. When setup starts in a cloud session that was begun from the operator's own copy, `origin` is already their private repository: step 1 is done, so carry on at step 2.
 
 ### 2. Git Identity
 
@@ -71,9 +71,11 @@ Write the answers into `office/settings` yourself: uncomment `HAROLD_TASKS` and 
 
 Ask which AI harnesses the operator works in. Harold supports nine: Claude Code, Codex, Antigravity, Grok Build, Qwen Code, Kimi Code, Amp, Hermes Agent and OpenClaw. Most are already wired by files in this repository (`office/harness-wiring.md` lists each harness, its wiring file and any one-time step, such as trusting the hooks or approving them once). Do the one-time step for each harness they named. Harnesses that read user-level config (Kimi Code, Hermes Agent) or need a plugin install (OpenClaw) have their snippets in `tools/harnesses/`. Each harness finds the playbooks in its own skills folder; run `node bin/harold-playbook-wiring.js sync` once so every folder is in step. Where a harness cannot run a hook, `AGENTS.md`'s first instruction has the agent run `bin/harold boot` first and `bin/harold close` last. Harold lives in the operator's GitHub repository, so they can use it from any device their harness runs on.
 
-### 6. Check It
+### 6. Record the Update Baseline, then Check It
 
-Run `bin/harold check`. It should end with `RESULT: PASS` and no warning about the time zone or `origin`. Fix anything it lists. Then run `bin/harold boot` and read its output.
+Run `bin/harold update` once. On a fresh copy it brings Harold's machinery up to the starter and records the starter version this copy now matches in `tools/upstream.json`; every later update compares against that record, so a playbook or role the operator deletes is never put back. Skip it when `tools/upstream.json` already has a `commit`.
+
+Then run `bin/harold check`. It should end with `RESULT: PASS` and no warning about the time zone or `origin`. Fix anything it lists. Then run `bin/harold boot` and read its output.
 
 ### 7. The First Projects and People
 
@@ -111,6 +113,7 @@ When you finish, write this checklist into today's daily note under '## Playbook
 - [ ] `HAROLD_TZ` and the operator's name written to `office/settings`, and the operator's person card made (step 3)
 - [ ] `HAROLD_TASKS` and `HAROLD_CONTACTS` set, and any named tool's connector checked (step 4)
 - [ ] The operator's harnesses wired with their one-time steps done, and the playbook folders synced (step 5)
+- [ ] `bin/harold update` run once, so `tools/upstream.json` records the baseline (step 6)
 - [ ] `bin/harold check` ends in `RESULT: PASS` with no warning about the time zone or `origin` (step 6)
 - [ ] First projects and people filed, example removed (step 7)
 - [ ] The operator told the scaffolding is theirs to change (step 8)

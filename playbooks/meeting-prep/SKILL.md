@@ -32,7 +32,7 @@ A meeting is one record from prep to debrief: this playbook creates `meetings/YY
 ## Rules That Apply Throughout
 
 - **If data is missing:** write the prep with what exists and list the gaps. An event with no dates cannot be scheduled against: ask the operator. An event with no project: resolve it with `bin/harold where <topic>`, or ask.
-- **The calendar is the only list of events.** Read it through the calendar connector; never keep a copy in the workspace, because a copy goes stale silently, and never hard-code events in a playbook. Everything else about a meeting lives in its note in `meetings/`, linked from its project page.
+- **The calendar is the only list of events.** Read it through the calendar connector; never keep a copy in the repository, because a copy goes stale silently, and never hard-code events in a playbook. Everything else about a meeting lives in its note in `meetings/`, linked from its project page.
 - **The prep and debrief tasks are the record:** when the task is done, the step is done.
 
 ## What Done Looks Like

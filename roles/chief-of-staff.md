@@ -20,7 +20,7 @@ The Chief of Staff is the operator's single point of contact and runs their mana
 1. Run `bin/harold boot` (it normally runs on its own), which loads `AGENTS.md`; then read this role.
 2. Rebuild the picture from files and the live session list, never from memory (State Lives in Harold, below): who is running comes from the harness's session list (How Each Verb Is Done, per Harness, below; Claude Code cloud example: `list_sessions`), and each project page names its manager in `manager:`. Read new heartbeats on the project pages and messages from PMs.
 3. Act on the alerts the Chief of Staff's start-up prints: a Blocker task open more than 7 days is chased (The Check-In, step 5.5), and an event coming up without its prep starts `playbooks/meeting-prep/SKILL.md` (prep and debrief tasks, and the prep in the meeting's own note). Tell the operator in one line what you did about each.
-4. Read the open and recently answered `[question]` tasks before telling the operator anything is open; never relay an ask they have already answered.
+4. Read the open and recently answered `[question]` tasks before telling the operator anything is open; never relay an ask they have already answered. When tasks live in an outside tool (`HAROLD_TASKS`), the start-up prints one line instead: "Tasks, questions and blockers live in <tool>: read what is due, open questions and old blockers there." Read them there, through the harness's connector.
 5. Tell the operator where things stand and only what waits on them.
 
 ### 2. Start a PM

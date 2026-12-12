@@ -12,7 +12,7 @@ OpenClaw does not run hook files in the Claude Code format (its bundle loader de
 **Install** (on the Gateway host; OpenClaw itself needs the Node version its own documentation names; Harold needs Node 18 or newer):
 
 ```bash
-openclaw plugins install --link /ABSOLUTE/PATH/TO/your-harold-workspace/tools/harnesses/openclaw
+openclaw plugins install --link /ABSOLUTE/PATH/TO/your-harold-repository/tools/harnesses/openclaw
 openclaw plugins enable harold
 ```
 
@@ -25,19 +25,19 @@ Then allow the conversation hooks in `openclaw.json` (OpenClaw requires it for a
       "harold": {
         "enabled": true,
         "hooks": { "allowConversationAccess": true },
-        "config": { "root": "/ABSOLUTE/PATH/TO/your-harold-workspace" }
+        "config": { "root": "/ABSOLUTE/PATH/TO/your-harold-repository" }
       }
     }
   }
 }
 ```
 
-`config.root` is only needed when the agent's workspace folder is not the Harold workspace; otherwise the plugin uses `HAROLD_ROOT`, then the agent's workspace. Outside a Harold workspace it does nothing.
+`config.root` is only needed when the agent's workspace folder is not the Harold repository; otherwise the plugin uses `HAROLD_ROOT`, then the agent's workspace. Outside a Harold repository it does nothing.
 
 Sources: openclaw/openclaw `docs/plugins/hooks.md`, `docs/plugins/hooks/reference.md`, `docs/plugins/hooks/prompt-and-session.md`, `src/plugins/hook-types.ts`. `tools/tests/harnesses.test.js` loads this plugin with a stand-in for OpenClaw's API; it has not been run inside OpenClaw itself.
 
-**Playbooks as OpenClaw skills.** OpenClaw reads project skills from `<workspace>/skills` and `<workspace>/.agents/skills`, and accepts a symlinked skill only when its real path stays inside the configured root, so Harold's `.agents/skills` links (which point into `playbooks/`) are rejected there. Point OpenClaw at the playbooks folder itself instead, in the same `openclaw.json`; no links or stubs are needed because `playbooks/` already holds one folder with a `SKILL.md` per playbook (source: https://docs.openclaw.ai/tools/skills):
+**Playbooks as OpenClaw skills.** OpenClaw reads project skills from `<workspace>/skills` and `<workspace>/.agents/skills` (OpenClaw's own workspace folder), and accepts a symlinked skill only when its real path stays inside the configured root, so Harold's `.agents/skills` links (which point into `playbooks/`) are rejected there. Point OpenClaw at the playbooks folder itself instead, in the same `openclaw.json`; no links or stubs are needed because `playbooks/` already holds one folder with a `SKILL.md` per playbook (source: https://docs.openclaw.ai/tools/skills):
 
 ```json
-{ "skills": { "load": { "extraDirs": ["/ABSOLUTE/PATH/TO/your-harold-workspace/playbooks"] } } }
+{ "skills": { "load": { "extraDirs": ["/ABSOLUTE/PATH/TO/your-harold-repository/playbooks"] } } }
 ```

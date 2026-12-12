@@ -1,7 +1,7 @@
 # Harold for Hermes Agent. Hermes reads shell hooks only from its profile config (~/.hermes/config.yaml), never from a
 # project, so merge this `hooks:` block into that file. Hermes asks once per hook before running it (or start it with
 # --accept-hooks, set HERMES_ACCEPT_HOOKS=1, or set hooks_auto_accept: true in the config). Hermes runs a hook command without a shell, so each one is wrapped in `sh -c`; each does nothing
-# unless Hermes runs in a Harold workspace (or HAROLD_ROOT names one), so they are safe in every other project.
+# unless Hermes runs in a Harold repository (or HAROLD_ROOT names one), so they are safe in every other project.
 #   pre_llm_call         boot. On the first turn of a session its answer {"context": ...} is added to the prompt; on
 #                        later turns it adds nothing, or what the last close found unfiled.
 #   post_compaction      boot --compacted: an observer whose answer Hermes ignores, so it only marks the session; the

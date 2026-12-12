@@ -37,7 +37,7 @@ export default {
   register(api) {
     const configured = api.pluginConfig && api.pluginConfig.root;
     const rootFor = (ctx) => [configured, process.env.HAROLD_ROOT, ctx && ctx.workspaceDir].find((d) => d && existsSync(join(d, "bin", "harold")));
-    const sessions = new Map(); // sessionId -> workspace root, once booted
+    const sessions = new Map(); // sessionId -> repository root, once booted
     const input = (root, id, event, extra = {}) => ({ session_id: id, hook_event_name: event, cwd: root, ...extra });
     const close = async (id, ctx, extra) => {
       const root = id && (sessions.get(id) || rootFor(ctx));

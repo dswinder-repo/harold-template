@@ -41,7 +41,7 @@
  *                      in HAROLD_TZ; add Z or an offset for an absolute instant).
  *
  * Zero dependencies. Node >= 18. Works from any cwd: it
- * resolves the workspace from its own location, then HAROLD_ROOT, then by
+ * resolves the repository from its own location, then HAROLD_ROOT, then by
  * walking up from cwd.
  */
 'use strict';
@@ -53,7 +53,7 @@ const { spawnSync } = require('child_process');
 
 // ───────────────────────── layout ─────────────────────────
 // Where each of Harold's homes lives is read from ONE table, bin/harold-layout.json, through bin/harold-layout.js
-// (shared with the tests; bin/harold_layout.py is the Python twin). Defaults are the starter's layout; a workspace
+// (shared with the tests; bin/harold_layout.py is the Python twin). Defaults are the starter's layout; a repository
 // moves a home with HAROLD_PATH_<KEY> in its committed settings file, or in the environment (which wins). No path to a
 // home is spelled anywhere else in this file: L('<key>') gives it, so messages name wherever the home now is. A missing
 // or unreadable table refuses every command (main); nothing falls back to a guessed path.
@@ -64,7 +64,7 @@ catch (e) { LAYOUT_ERR = /layout table unreadable/.test(e.message) ? e.message.s
 // Only module set-up can see this (main refuses before any command runs when the table is unreadable).
 const LAYOUT_BROKEN = '(layout table unreadable)';
 let layoutMemo = null;
-// Overrides: the environment, then the committed settings file (never ~/.harold/env: a layout is the workspace's, not
+// Overrides: the environment, then the committed settings file (never ~/.harold/env: a layout is the repository's, not
 // one machine's). Same order as bin/harold_layout.py.
 function layoutSetting(name) { const v = process.env[name]; if (v !== undefined && v.trim() !== '') return v.trim(); return committedSetting(name); }
 function layout() { if (LAYOUT_ERR) return null; if (!layoutMemo) layoutMemo = layoutMod.load(findRoot(), layoutSetting); return layoutMemo; }
@@ -76,14 +76,14 @@ function L(key) {
   return lay[key];
 }
 const LP = (root, key, ...rest) => path.join(root, L(key), ...rest);
-// A relative path written in the default (starter) layout → this workspace's, and back (identity when nothing moved).
+// A relative path written in the default (starter) layout → this repository's, and back (identity when nothing moved).
 function relocate(rel) { return LAYOUT_ERR ? rel : layoutMod.relocate(rel, layout()); }
 function unrelocate(rel) { return LAYOUT_ERR ? rel : layoutMod.unrelocate(rel, layout()); }
 // Escape a home for use inside a RegExp.
 const reHome = key => L(key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ───────────────────────── root + time ─────────────────────────
-// A root holds AGENTS.md plus the default state and playbook directories, or (a workspace that moved them) one of the
+// A root holds AGENTS.md plus the default state and playbook directories, or (a repository that moved them) one of the
 // layout table's settings-file candidates, or its own bin/harold-layout.json. The table's overrides cannot be used
 // here: reading them needs the root.
 function isRoot(c) {
@@ -107,7 +107,7 @@ const CLI = root => path.join(root, 'bin', 'harold');
 // ───────────────────────── settings ─────────────────────────
 // The environment wins; ~/.harold/env (where credentials already live) is next, so a setting written there
 // works in hooks and cron-like runners that never source a shell profile. Last comes office/settings, a
-// COMMITTED file for the workspace's non-secret settings (HAROLD_TZ, ...): it travels with
+// COMMITTED file for the repository's non-secret settings (HAROLD_TZ, ...): it travels with
 // the repository, so every machine, cloud session and scheduled job gets them with nothing to set up. Only
 // HAROLD_* names are read from it, never one that looks like a credential, and close's secret scan refuses
 // to commit a key there.
@@ -149,6 +149,8 @@ function outsideToolLines() {
     ...(c ? [`Contacts live in ${c} for details and deals (through your harness's connector); person and company cards hold the context and link to the ${c} record.`] : []),
   ];
 }
+// The one line that stands in for boot's blocker, alert and task sections (and alerts' task part) when tasks live in a tool.
+function tasksOutsideLine() { const t = outsideTool('HAROLD_TASKS'); return t ? `Tasks, questions and blockers live in ${t}: read what is due, open questions and old blockers there.` : ''; }
 function isCloudRunner() { return !!(process.env.CLAUDE_CODE_REMOTE || process.env.GITHUB_ACTIONS); }
 
 // Time zone: HAROLD_TZ (IANA name) wins; otherwise the zone of whatever machine runs this. A cloud
@@ -375,14 +377,14 @@ function closeReply(hook, kind, text) {
 
 // ───────────────────────── knowledge loaders ─────────────────────────
 // The files every session reads. Harold itself is the memory: there is no separate memory, status or alerts file.
-function coreFiles(root) { return [...new Set(CORE)].filter(rel => rel !== L('facts') || fs.existsSync(path.join(root, rel))); }  // the facts file is optional: a workspace that filed its facts into the cards has none
+function coreFiles(root) { return [...new Set(CORE)].filter(rel => rel !== L('facts') || fs.existsSync(path.join(root, rel))); }  // the facts file is optional: a repository that filed its facts into the cards has none
 const CORE = [
   'AGENTS.md', L('facts'), L('projects_map'), L('sync_map'),
 ];
 
 // Roles and playbooks: a role is a standing session's job description (roles/<name>.md); a playbook is
 // a kind of work any agent uses (playbooks/<name>/SKILL.md, written in the standard skill format). Every path here is
-// from the workspace root.
+// from the repository root.
 // The rule files only the Chief of Staff edits, and that a long-running session re-reads when they change.
 function ruleHomes(root) { return [...new Set(['roles', 'playbooks', 'templates'].map(L))].filter(d => fs.existsSync(path.join(root, d))); }
 // The path of a named role or playbook: roles/<name>.md or playbooks/<name>/SKILL.md.
@@ -444,7 +446,7 @@ function loadProjects(root) {
 }
 
 // A project whose files live in their own repository carries `- repo: owner/name[, sub/path/] (note)`.
-// Its folder is then a path in that repository, not in this workspace. A repo: line that names no
+// Its folder is then a path in that repository, not in this repository. A repo: line that names no
 // GitHub repository ("none: local-only", "own remote, name not recorded") still says where the files
 // are, so the folder is known, not missing. A project with no repo: line lives in its parent's
 // repository: the project named by its parent: field, else the project whose folder is the first
@@ -568,7 +570,7 @@ function readHousekeeping(root) { try { const j = JSON.parse(readFull(path.join(
 // (searchable with harold search, not loaded at startup), or, for AGENTS.md, moves detail into the
 // playbook, role or file that owns it. Nothing is deleted. Override per file in harold/housekeeping.json →
 // "size_budgets", and AGENTS.md's with the HAROLD_AGENTS_BUDGET setting too. The 36,000 default for AGENTS.md
-// fits a starter's constitution; a workspace that has slimmed its own sets a tighter budget there.
+// fits a starter's constitution; a repository that has slimmed its own sets a tighter budget there.
 const SIZE_BUDGETS = { 'AGENTS.md': 36000, [L('processes')]: 15000 };
 function sizeBudgets(root) {
   const o = readHousekeeping(root).size_budgets; const b = { ...SIZE_BUDGETS };
@@ -582,7 +584,7 @@ function sizeBudgets(root) {
 const STATE_DIR = `${L('run_state')}/.sessions`;
 function explicitSessionId(hook) { return (hook && (hook.session_id || hook.conversation_id)) || process.env.HAROLD_SESSION_ID || process.env.CLAUDE_SESSION_ID || null; }
 function sessionId(hook) { return explicitSessionId(hook) || `terminal-${process.ppid}`; }
-// harold/.last-boot (gitignored): the latest boot in this workspace (session id, HEAD, time). A tool without hooks runs
+// harold/.last-boot (gitignored): the latest boot in this repository (session id, HEAD, time). A tool without hooks runs
 // each command in its own shell, so boot and close never share a parent process; close finds its session here.
 const LAST_BOOT = `${L('run_state')}/.last-boot`;
 function readLastBoot(root) {
@@ -592,7 +594,7 @@ function readLastBoot(root) {
 const STARTER_ORIGIN = /[/:][^/:]+\/harold-template(?:\.git)?\/?$/i;
 function originIsStarter(root) { const o = git(root, ['remote', 'get-url', 'origin']); return o.code === 0 && STARTER_ORIGIN.test(o.out); }
 function gitHead(root) { const h = git(root, ['rev-parse', '--verify', '-q', 'HEAD']); return h.code === 0 && h.out ? h.out : null; }
-// close's session: the hook's (or the environment's) id; with none, the session of the latest boot in this workspace.
+// close's session: the hook's (or the environment's) id; with none, the session of the latest boot in this repository.
 function closeSession(root, hook) {
   const id = explicitSessionId(hook);
   if (id) return { id };
@@ -613,9 +615,9 @@ function loadState(root, id) { try { return JSON.parse(readFull(statePath(root, 
 function saveState(root, id, st) { const p = statePath(root, id); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(st, null, 2)); }
 
 // ───────────────────────── layout check ─────────────────────────
-// Homes a workspace may lack: created on first use, generated, or only some workspaces have them. Every other home in
+// Homes a repository may lack: created on first use, generated, or only some repositories have them. Every other home in
 // the table must exist; check warns and `harold layout` exits 1 when one does not.
-// These homes are optional: a workspace may have none of them.
+// These homes are optional: a repository may have none of them.
 const LAYOUT_OPTIONAL = new Set(['key_files', 'processes', 'roles', 'playbooks', 'facts', 'events', 'site_facts', 'vault', 'project_cards', 'learnings', 'inbox', 'tests', 'decisions', 'priorities', 'archive', 'connector_rules', 'harness_wiring', 'calendar', 'tasks', 'briefs',
   'housekeeping_notes', 'heartbeats', 'session_history', 'search_db', 'graph',
   'housekeeping', 'brief_prompt', 'housekeeping_prompt', 'upstream', 'update_manifest']);
@@ -624,7 +626,7 @@ function layoutFindings(root) {
   const rows = Object.keys(def).map(k => ({ key: k, path: lay[k], moved: lay[k] !== def[k], exists: fs.existsSync(path.join(root, lay[k])), optional: LAYOUT_OPTIONAL.has(k) }));
   const problems = [], warnings = [];
   for (const r of rows) {
-    if (path.isAbsolute(r.path) || r.path.split('/').includes('..')) problems.push(`${r.key} → ${r.path}: a home must be a path inside the workspace (set by ${layoutMod.overrideName(r.key)})`);
+    if (path.isAbsolute(r.path) || r.path.split('/').includes('..')) problems.push(`${r.key} → ${r.path}: a home must be a path inside the repository (set by ${layoutMod.overrideName(r.key)})`);
     else if (!r.exists && !r.optional) problems.push(`${r.key} → ${r.path} does not exist${r.moved ? ` (moved by ${layoutMod.overrideName(r.key)}: git mv it there, or fix the setting)` : ''}`);
   }
   const names = new Set([...Object.keys(process.env), ...[...committedSettingsText().matchAll(/^\s*(?:export\s+)?(HAROLD_PATH_[A-Z0-9_]+)\s*=/gm)].map(m => m[1])].filter(n => n.startsWith('HAROLD_PATH_')));
@@ -665,7 +667,7 @@ function runCheck(root, today, opts = {}) {
   // Boot rebuilds a stale index itself, so only check and close report it.
   if (!opts.boot) { const idx = indexStale(root); if (idx) warnings.push(`search index ${idx} (boot rebuilds it)`); }
   // A clone of the public starter still pushes to it: every close would end in PUSH FAILED (or worse, if it is
-  // your own public fork). The workspace belongs in a private repository of your own.
+  // your own public fork). It belongs in a private repository of your own.
   const origin = git(root, ['remote', 'get-url', 'origin']);
   if (origin.code === 0 && STARTER_ORIGIN.test(origin.out)) shown(`origin is ${origin.out.replace(/\/\/[^@/]*@/, '//')}, which looks like the public Harold starter (or a fork of it): close commits locally and never pushes there. Create your own PRIVATE repository and point origin at it: git -C "${root}" remote set-url origin <your private repo URL>, then git push -u origin HEAD. (If this already is your own private repository, rename it to silence this.)`);
   const cm = tryRead(path.join(root, 'CLAUDE.md'));
@@ -872,7 +874,7 @@ function cmdBoot(root, today, opts, hook) {
     saveState(root, id, st);
   }
   if (st.recompacted) { delete st.recompacted; delete st.recompactedAtMs; saveState(root, id, st); }
-  // The latest boot in this workspace, for a close that arrives with no session id (a tool without hooks). Scheduled
+  // The latest boot in this repository, for a close that arrives with no session id (a tool without hooks). Scheduled
   // jobs keep out of it: their boot is not a session anyone will close by hand.
   if (!process.env.HAROLD_HOUSEKEEPING_JOB && process.env.HAROLD_JOB !== '1' && !/^(brief-job|housekeeping)-/.test(id)) {
     const lbId = adopted ? adopted.id : id;
@@ -900,7 +902,7 @@ function cmdBoot(root, today, opts, hook) {
   const sec = (prio, lines, pointer) => { if (lines.length) S.push({ prio, lines, pointer }); };
   sec(100, [
     `# HAROLD BOOTED — ${today.weekday} ${today.iso} ${today.hm} ${TZ}`,
-    `Workspace root: ${root}   (use absolute paths under it for every read and write)`,
+    `Repository root: ${root}   (use absolute paths under it for every read and write)`,
     `Your role: the Chief of Staff follows ${procPath('chief-of-staff')}; a project manager follows ${procPath('project-manager')} and its project page; a worker follows its brief and files what it learned before it finishes.`,
     ...(setting('HAROLD_OPERATOR') ? [`Operator: ${setting('HAROLD_OPERATOR')}`] : []),
     `Harness: ${st.harness}${adopted ? `   (this run loads the context for the session its hook registered ${Math.round((nowMs - adopted.bootedAtMs) / 1000)}s ago; that harness cannot show hook output to the model)` : resumed ? '   (resumed)' : ''}`,
@@ -926,11 +928,13 @@ function cmdBoot(root, today, opts, hook) {
     `Active: ${dp.active.map(p => p.name).join(', ') || 'none'}`], `Projects: ${dp.active.length} active; ${cli} pulse`);
   // The pulse's own count line repeats the projects line; what follows it stays.
   { const pl = pulseBootLines(root); sec(45, /^## Project pulse: \d+ active/.test(pl[0] || '') ? pl.slice(1) : pl, null); }
-  sec(55, c.ctx.blockers.rows.length ? [`## Open Blocker tasks (${c.ctx.blockers.rows.length})`,
+  const outLine = tasksOutsideLine();
+  if (outLine) sec(55, [outLine], outLine);
+  else sec(55, c.ctx.blockers.rows.length ? [`## Open Blocker tasks (${c.ctx.blockers.rows.length})`,
     ...c.ctx.blockers.rows.map(b => `- ${b.id} (${b.age ?? '?'}d) ${b.what}${b.project ? ` (${b.project})` : ''}`)] : ['Open Blocker tasks: none.'],
     `Open Blocker tasks: ${c.ctx.blockers.rows.length}; ${cli} task list`);
-  sec(40, alertBootLines(root, today), `Alerts: ${CLI(root)} alerts`);
-  sec(42, taskBootLines(root, today), `Tasks: ${cli} task list`);
+  { const al = alertBootLines(root, today); if (al) sec(40, al, `Alerts: ${CLI(root)} alerts`); }
+  if (!outLine) sec(42, taskBootLines(root, today), `Tasks: ${cli} task list`);
   sec(44, coldBootLines(root, today), `Gone cold: ${cli} cold`);
   }
   const maint = c.warnings.filter(w => !c.bootShown.includes(w));
@@ -1370,7 +1374,7 @@ function projectViewLines(root, today, p) {
     buf.push(txt);
   } else {
     const rp = projectRepo(p, loadProjects(root).projects);
-    buf.push(`No project page in this workspace${rp && rp.repo ? ` (its files live in ${rp.repo})` : ''}; resolve it with ${cli} where ${name}.`);
+    buf.push(`No project page in this repository${rp && rp.repo ? ` (its files live in ${rp.repo})` : ''}; resolve it with ${cli} where ${name}.`);
   }
   const mine = openTasks(taskCards(root)).filter(t => (t.project || '').toLowerCase() === lc);
   const isQuestion = t => /^\[question\]/i.test(String(t.title).trim());
@@ -1440,7 +1444,8 @@ function blockedByConsistency(root) {
 const ALERT_SOON_DAYS = 2, ALERT_BLOCKER_DAYS = 7, ALERT_EVENT_DAYS = 10;
 function computeAlerts(root, today) {
   const t = today.iso, soon = addDaysIso(t, ALERT_SOON_DAYS), alerts = [];
-  const open = openTasks(taskCards(root));
+  const outside = !!outsideTool('HAROLD_TASKS');   // tasks, questions and blockers live in the operator's tool: no cards to read
+  const open = outside ? [] : openTasks(taskCards(root));
   const isQuestion = x => /^\[question\]/i.test(String(x.title).trim());
   const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(a.ref).localeCompare(String(b.ref), undefined, { numeric: true });
   for (const x of open.filter(isQuestion).sort(byDue)) alerts.push({ kind: 'decision', ref: x.ref, title: x.title.replace(/^\[question\]\s*/i, ''), project: x.project, due: x.due || null, source: x.file });
@@ -1457,7 +1462,7 @@ function computeAlerts(root, today) {
   }
   people.sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
   alerts.push(...people);
-  for (const b of loadBlockers(root, today).rows.filter(b => b.age !== null && b.age > ALERT_BLOCKER_DAYS)) {
+  for (const b of (outside ? [] : loadBlockers(root, today).rows).filter(b => b.age !== null && b.age > ALERT_BLOCKER_DAYS)) {
     alerts.push({ kind: 'blocker', ref: b.id, title: b.what, project: b.project, waiting_on: b.waitingOn, since: b.raised, days: b.age, source: b.file });
   }
   for (const e of loadEvents(root, today).rows.filter(e => e.daysOut !== null && e.daysOut >= 0 && e.daysOut < ALERT_EVENT_DAYS && !/complete/i.test(e.prep))) {
@@ -1486,6 +1491,7 @@ function alertLines(alerts, max) {
 function alertBootLines(root, today) {
   const alerts = computeAlerts(root, today);
   const head = `## Alerts — worked out from the cards today (never saved); full list with sources: ${CLI(root)} alerts`;
+  if (tasksOutsideLine()) return alerts.length ? [head, ...alertLines(alerts, 5)] : [];   // the tasks line stands in; nothing else to show
   return alerts.length ? [head, ...alertLines(alerts, 5)] : [head, 'None: no task due within 2 days, no open question, no follow-up past its date, no Blocker task over 7 days.'];
 }
 function cmdAlerts(root, today, argv) {
@@ -1498,7 +1504,8 @@ function cmdAlerts(root, today, argv) {
     console.log(JSON.stringify({ date: today.iso, tz: TZ, total: alerts.length, counts, alerts }, null, 2));
     return 0;
   }
-  console.log([`# Alerts — worked out from the cards, ${today.iso} ${TZ} — ${alerts.length}`, '', ...(alerts.length ? alertLines(alerts) : ['None.'])].join('\n'));
+  const outLine = tasksOutsideLine();
+  console.log([`# Alerts — worked out from the cards, ${today.iso} ${TZ} — ${alerts.length}`, '', ...(outLine ? [outLine, ''] : []), ...(alerts.length ? alertLines(alerts) : outLine ? [] : ['None.'])].join('\n').trimEnd());
   return 0;
 }
 
@@ -1723,7 +1730,7 @@ function changedSince(root, sinceMs, dirs) {
 // Heartbeat rollover. Status is the latest heartbeat, so the live file needs only recent entries: a file that grows
 // forever is cut from the start by readers with a size limit (the connector's read stops at 100,000 characters) and
 // loses its newest lines. Every project's heartbeats live in one place, `harold/heartbeats/<project-slug>.jsonl`
-// (the slug of its name in office/projects.md), whether or not its files live in this workspace. The live file keeps the last HB_DAYS days and never fewer than
+// (the slug of its name in office/projects.md), whether or not its files live in this repository. The live file keeps the last HB_DAYS days and never fewer than
 // HB_MIN entries; past HB_MAX_BYTES the oldest go too (still never below HB_MIN). Older entries move, unchanged and
 // in order, to `harold/heartbeats/<project-slug>/YYYY-MM.jsonl` by the month of their date. Nothing is deleted; a line that is not
 // a dated heartbeat stays in the live file. The archive is written first and skips lines it already holds, so an
@@ -1935,7 +1942,7 @@ function formatWarningLines(root, changed, base) {
   const records = changed.filter(f => f.endsWith('.md') && (cards.has(f) || homes.some(h => f.startsWith(h))) && !f.endsWith('/README.md') && exists(f));
   const isRole = f => f.startsWith(L('roles') + '/') && f.split('/').length === L('roles').split('/').length + 1 && f.endsWith('.md') && !f.endsWith('/README.md');
   const isPlaybook = f => f.startsWith(L('playbooks') + '/') && path.basename(f) === 'SKILL.md';
-  const fmt = k => exists(`${L('templates')}/${k}.md`);   // a workspace without the role or playbook format is not checked against one
+  const fmt = k => exists(`${L('templates')}/${k}.md`);   // a repository without the role or playbook format is not checked against one
   const procs = changed.filter(f => ((isRole(f) && fmt('role')) || (isPlaybook(f) && fmt('playbook'))) && exists(f));
   const tool = path.join(root, 'bin', 'harold-format-check');
   const files = [...records, ...procs];
@@ -2138,7 +2145,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   if (job === 'brief') return closeBriefJob(root, today, opts, hook);
   const id = sess.id;
   let st = loadState(root, id);
-  // No session id from the harness: this close belongs to the latest boot in this workspace.
+  // No session id from the harness: this close belongs to the latest boot in this repository.
   if (!st && sess.lastBoot) st = { id, bootedAtMs: sess.lastBoot.bootedAtMs, head: sess.lastBoot.head, blocks: 0 };
   const final = !!opts.final;
   const stopHookActive = !!(hook && hook.stop_hook_active);
@@ -2156,8 +2163,8 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   // look new (a fresh clone, a checkout, a sync that touched them) never count. Without any boot: only what is
   // uncommitted now counts.
   const baseCommit = st ? st.head : gitHead(root);
-  if (sess.lastBoot && !explicitSessionId(hook)) notes.push(`no session id from the harness: using the latest boot in this workspace (${sess.lastBoot.bootedAt || new Date(sess.lastBoot.bootedAtMs).toISOString()})`);
-  if (!st) notes.push('no boot record in this workspace (boot did not run) — only uncommitted changes from the last 6h count');
+  if (sess.lastBoot && !explicitSessionId(hook)) notes.push(`no session id from the harness: using the latest boot in this repository (${sess.lastBoot.bootedAt || new Date(sess.lastBoot.bootedAtMs).toISOString()})`);
+  if (!st) notes.push('no boot record in this repository (boot did not run) — only uncommitted changes from the last 6h count');
   // A harness that never shows session-start output to the model (HARNESSES[].noStartContext): until the agent has
   // run boot itself, it is working without its instructions.
   if (hook && (HARNESSES[hook._harness] || {}).noStartContext && st && st.contextDelivered === false && !st.adoptedAt) problems.push(`Harold's context is not loaded: ${hook._harness} does not pass session-start hook output to the model. Run ${CLI(root)} boot now, read what it prints, and check your work against it before you finish.`);
@@ -2236,7 +2243,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   for (const r of rollHeartbeats(root, today.iso)) notes.push(r.error ? `heartbeats not rolled: ${r.rel} (${r.error})` : `heartbeats rolled: ${r.rel}, ${r.moved} moved to ${r.months.join(', ')}, ${r.kept} kept`);
 
   // 5b. link graph: refresh the index, then harold/graph.json (the compact graph, no note text, that a chat
-  //     surface without the workspace can read from the repo; rewritten only when it changed, so it rides along
+  //     surface without the repository can read from the repo; rewritten only when it changed, so it rides along
   //     in this commit). Never a block.
   {
     const g = haroldIndex(root, ['graph-json'], 60000);
@@ -2379,7 +2386,7 @@ function pushNoUpstream(root) {
   const hasOrigin = git(root, ['remote', 'get-url', 'origin']).code === 0;
   const local = git(root, ['rev-list', '--count', 'HEAD', '--not', '--remotes']).out || '?';
   if (!hasOrigin) {
-    // A workspace kept on one machine on purpose has no remote: not a failure, but never "nothing to push".
+    // A repository kept on one machine on purpose has no remote: not a failure, but never "nothing to push".
     return local === '0' ? 'nothing to push' : `local only: no git remote "origin", ${local} commit(s) not pushed anywhere`;
   }
   if (!branch) return `NOT PUSHED: detached HEAD with no upstream, so there is no branch to push (${local} commit(s) only here) — check out a branch, then: git -C "${root}" push -u origin <branch>`;
@@ -2468,8 +2475,8 @@ function cmdWhere(root, args, json) {
   const rp = projectRepo(top, projects);
   // Only archived and autonomous are hand-set; whether it is active or quiet is derived (harold pulse).
   const tag = TERMINAL_STATUSES.includes(setStatusWord(top)) ? ` [${setStatusWord(top)}]` : '';
-  if (rp && rp.repo) console.log(`${top.name}${tag}\nrepo: ${rp.repo}${rp.sub ? `, ${rp.sub}/` : ''} (its files live there${rp.via ? `, in ${rp.via}'s repo` : ''}, not in this workspace)\nlink: ${rp.url}`);
-  else if (rp) console.log(`${top.name}${tag}\nrepo: ${rp.note} (not in this workspace)`);
+  if (rp && rp.repo) console.log(`${top.name}${tag}\nrepo: ${rp.repo}${rp.sub ? `, ${rp.sub}/` : ''} (its files live there${rp.via ? `, in ${rp.via}'s repo` : ''}, not in this repository)\nlink: ${rp.url}`);
+  else if (rp) console.log(`${top.name}${tag}\nrepo: ${rp.note} (not in this repository)`);
   else console.log(`${top.name}${tag}\nfolder: ${path.join(root, top.folder || '')}`);
   if (top.routes) console.log('routes:\n' + top.routes.split(';').map(r => '  ' + r.trim()).join('\n'));
   if (top.card) console.log(`card: ${path.join(root, top.card)}`);
@@ -2904,12 +2911,12 @@ function closeHousekeepingJob(root, today, opts, hook) {
 
 // ───────────────────────── update (the starter's machinery, never the operator's content) ─────────────────────────
 // `harold update` brings the Harold-owned files listed in tools/update-manifest.txt up to the starter
-// (tools/upstream.json: its url and ref, and the starter commit this workspace last updated from). It never
+// (tools/upstream.json: its url and ref, and the starter commit this repository last updated from). It never
 // touches the operator's content. A machinery file edited here since the last update is not overwritten: the
 // starter's copy lands beside it as <file>.upstream for a session to merge by hand. AGENTS.md is the operator's
 // own (filled in): never overwritten; when the starter's changed, AGENTS.md.upstream is written the same way.
 // A file counts as unedited when it is byte-identical to the starter's copy at the last update, or to any version
-// the starter ever shipped (so a workspace that never ran update, or copied files by hand, still updates cleanly).
+// the starter ever shipped (so a repository that never ran update, or copied files by hand, still updates cleanly).
 const UPSTREAM_FILE = L('upstream');
 // The manifest's path INSIDE THE STARTER (read with git show), so in the starter's own layout, never relocated.
 const MANIFEST_FILE = layoutMod ? layoutMod.defaults().update_manifest : 'tools/update-manifest.txt';
@@ -2991,7 +2998,7 @@ function cmdUpdate(root, today, argv) {
   const base = up.commit && git(root, ['cat-file', '-e', `${up.commit}^{commit}`]).code === 0 ? up.commit : null;
   // Never go backwards: a ref that the recorded update already contains (e.g. main, after updating from a newer branch).
   if (base && head !== base && git(root, ['merge-base', '--is-ancestor', head, base]).code === 0) {
-    console.log(`harold update — starter ${url} ${ref} at ${head.slice(0, 10)} (${when})\nThis workspace already has it: its last update (${base.slice(0, 10)}${up.date ? ` on ${up.date}` : ''}) is newer and contains ${ref}. Nothing to update.`);
+    console.log(`harold update — starter ${url} ${ref} at ${head.slice(0, 10)} (${when})\nThis repository already has it: its last update (${base.slice(0, 10)}${up.date ? ` on ${up.date}` : ''}) is newer and contains ${ref}. Nothing to update.`);
     return 0;
   }
   const manText = gitBuf(root, ['show', `${head}:${MANIFEST_FILE}`]);
@@ -3001,7 +3008,7 @@ function cmdUpdate(root, today, argv) {
   const owned = p => !isUserContent(p) && man.own.some(x => pathMatches(p, x)) && !man.exclude.some(x => pathMatches(p, x)) && !skip.some(x => pathMatches(p, x)) && !p.endsWith('.upstream');
   const newT = lsTree(root, head), baseT = base ? lsTree(root, base) : new Map();
   const hist = upstreamHistory(root, head, [...man.own, 'AGENTS.md']);
-  // Manifest, starter tree and lists are in the starter's layout; this workspace's files are found through relocate().
+  // Manifest, starter tree and lists are in the starter's layout; this repository's files are found through relocate().
   const tracked = git(root, ['ls-files', '-z'], { timeout: 30000 }).out.split('\0').filter(Boolean).map(unrelocate);
   const cand = new Set([...newT.keys(), ...baseT.keys(), ...tracked].filter(owned));
   for (const s of man.seed) if (newT.has(s) && !skip.some(x => pathMatches(s, x))) cand.delete(s);
@@ -3051,7 +3058,7 @@ function cmdUpdate(root, today, argv) {
   const W = dry ? 'would be ' : '';
   const buf = [`harold update${dry ? ' --dry-run (nothing changed)' : ''} — starter ${url} ${ref} at ${head.slice(0, 10)} (${when})`,
     `last update: ${up.commit ? `${String(up.commit).slice(0, 10)}${up.date ? ` on ${up.date}` : ''}${base ? '' : ' (not in the fetched history: files compared against every version the starter shipped)'}` : 'none recorded (files compared against every version the starter shipped)'}`];
-  const sect = (title, list, fmt = x => x) => { if (list.length) { buf.push(`${title} (${list.length}):`); list.forEach(x => buf.push(`  ${fmt(relocate(x))}`)); } };  // named where they are in this workspace
+  const sect = (title, list, fmt = x => x) => { if (list.length) { buf.push(`${title} (${list.length}):`); list.forEach(x => buf.push(`  ${fmt(relocate(x))}`)); } };  // named where they are in this repository
   sect(`${W}updated`, R.updated); sect(`${W}added`, R.added); sect(`${W}added (seed: yours from now on)`, R.seeded);
   sect(`${W}removed (the starter removed them; unedited here)`, R.removed);
   sect('NEEDS MERGE (edited here and changed in the starter)', R.merge, x => `${x}  ← starter's copy ${dry ? 'would be written to' : 'in'} ${x}.upstream`);
@@ -3071,7 +3078,7 @@ function cmdUpdate(root, today, argv) {
   return 0;
 }
 
-// Boot's one line when the starter has moved past what this workspace last updated from. One `git ls-remote`, at
+// Boot's one line when the starter has moved past what this repository last updated from. One `git ls-remote`, at
 // most every 12 hours, inside a 2.5-second budget; skipped in scheduled jobs, with no recorded update, and on failure.
 function upstreamNotice(root) {
   if (isJobEnv() || process.env.HAROLD_HOUSEKEEPING_JOB || setting('HAROLD_UPDATE_CHECK') === '0') return null;
@@ -3087,9 +3094,9 @@ function upstreamNotice(root) {
     try { fs.mkdirSync(path.dirname(cp), { recursive: true }); fs.writeFileSync(cp, JSON.stringify({ url, ref, sha, atMs: Date.now() })); } catch (_) {}
   }
   if (!sha || sha === up.commit) return null;
-  // The workspace may have updated from a newer branch that already contains the starter's ref.
+  // The repository may have updated from a newer branch that already contains the starter's ref.
   if (git(root, ['cat-file', '-e', `${sha}^{commit}`]).code === 0 && git(root, ['merge-base', '--is-ancestor', sha, up.commit]).code === 0) return null;
-  return `Harold update available: the starter's ${ref} is at ${sha.slice(0, 7)}; this workspace last updated from ${String(up.commit).slice(0, 7)}${up.date ? ` on ${up.date}` : ''}. See what would change: ${CLI(root)} update --dry-run`;
+  return `Harold update available: the starter's ${ref} is at ${sha.slice(0, 7)}; this repository last updated from ${String(up.commit).slice(0, 7)}${up.date ? ` on ${up.date}` : ''}. See what would change: ${CLI(root)} update --dry-run`;
 }
 
 // ───────────────────────── main ─────────────────────────
@@ -3126,7 +3133,7 @@ function main() {
     console.error(LAYOUT_ERR); process.exit(2);
   }
   if (!root) {
-    const msg = `⛔ HAROLD: cannot resolve the workspace root from ${process.cwd()} (need a directory containing AGENTS.md plus office/settings, or a settings file: ${layoutMod.table().settings.join(' or ')}). Set HAROLD_ROOT or invoke bin/harold by its own path.`;
+    const msg = `⛔ HAROLD: cannot resolve the repository root from ${process.cwd()} (need a directory containing AGENTS.md plus office/settings, or a settings file: ${layoutMod.table().settings.join(' or ')}). Set HAROLD_ROOT or invoke bin/harold by its own path.`;
     if (cmd === 'close' && hook) { closeReply(hook, 'notice', msg); process.exit(0); }
     if (cmd === 'boot' && hook) { startReply(hook, msg); process.exit(0); }
     console.error(msg); process.exit(2);
@@ -3179,7 +3186,7 @@ function main() {
     case 'layout': code = cmdLayout(root, opts); break;
     case 'root': console.log(root); break;
     default:
-      console.log(`harold — Harold's tooling (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, grok-desktop, antigravity, qwen,\n                     grok, kimi, hermes, amp, openclaw); close --detach returns at once; boot --compacted marks a compaction (Hermes, OpenClaw)\n  file daily|contact ...   (contact: log an interaction, upsert or follow up a contact card, or a contact's task)\n  brief start|finish|status|notify   the scheduled morning brief (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit (1st and 15th)\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (close does this)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print workspace root`);
+      console.log(`harold — Harold's tooling (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, grok-desktop, antigravity, qwen,\n                     grok, kimi, hermes, amp, openclaw); close --detach returns at once; boot --compacted marks a compaction (Hermes, OpenClaw)\n  file daily|contact ...   (contact: log an interaction, upsert or follow up a contact card, or a contact's task)\n  brief start|finish|status|notify   the scheduled morning brief (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit (1st and 15th)\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (close does this)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print repository root`);
       code = cmd ? 2 : 0;
   }
   process.exit(code);

@@ -1,6 +1,6 @@
 # Harold for Kimi Code. Kimi Code reads hooks only from its own config (~/.kimi-code/config.toml, or $KIMI_CODE_HOME/config.toml),
 # never from a project, so copy these three blocks into that file. Each command does nothing unless the folder Kimi runs in is
-# a Harold workspace (or HAROLD_ROOT names one), so they are safe in every other project.
+# a Harold repository (or HAROLD_ROOT names one), so they are safe in every other project.
 #   SessionStart  boot. Kimi never shows a hook's output to the model, so this registers the session and the agent runs
 #                 bin/harold boot itself (AGENTS.md says so; close warns until it has, and that run prints the context).
 #   Stop          close. Close only warns now; the warning list is printed on stderr.

@@ -14,6 +14,8 @@ Every record in Harold follows the format for its type, and every role and playb
 | Role (a standing identity's job description and rules) | `roles/<name>.md` | `role.md` |
 | Playbook (how a kind of recurring work is done, whatever the role) | `playbooks/<name>/SKILL.md` | `playbook.md` |
 
+In these paths `<slug>` is a name in lowercase with hyphens ("Acme Launch" becomes `acme-launch`). Links to a project, person or company use the page's own name (`[[Acme Launch]]`); only archive and dated file names use the slug.
+
 ## Rules for Every Record
 
 1. **One record per thing.** Search first (`bin/harold search`, `bin/harold where`). If the record exists, update it; never start a second note, a "-v2", an "update" file or a dossier beside it.

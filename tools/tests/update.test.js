@@ -198,7 +198,7 @@ test('boot says, in one line, when the starter has moved past the recorded updat
   const v2 = s.commitUp('v2');
   fs.rmSync(P('office/logs/.sessions/upstream-check.json'), { force: true });
   b = harold(s.ws, s.home, ['boot', '--via=claude'], {}, start('u2'));
-  assert.match(b.out, new RegExp(`Harold update available: the starter's main is at ${v2.slice(0, 7)}; this workspace last updated from ${v1.slice(0, 7)} on 2026-10-01`));
+  assert.match(b.out, new RegExp(`Harold update available: the starter's main is at ${v2.slice(0, 7)}; this repository last updated from ${v1.slice(0, 7)} on 2026-10-01`));
   // Cached: no second look at the remote within the window (the cache is what is read).
   const cache = JSON.parse(read(P('office/logs/.sessions/upstream-check.json')));
   assert.strictEqual(cache.sha, v2);

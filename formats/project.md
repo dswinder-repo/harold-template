@@ -3,7 +3,7 @@ tags: [project]
 status:               # blank, or archived when the project ends (whether it is active is worked out by bin/harold pulse; `autonomous` is set only on the map entry in office/projects.md)
 type:                 # organisation | venture | workstream | personal | tool
 parent:               # slug of the parent project or organization, if any
-folder: {{path/relative/to/workspace}}
+folder: {{path/relative/to/repository}}
 owner: the operator
 manager:              # session id of the project's manager, e.g. session_...; blank when none
 aliases: []

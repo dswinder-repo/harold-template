@@ -107,7 +107,7 @@ firstRun('no hooks, no session id: close finds the latest boot, and the starter\
   // A normal turn: the turn ends and close finds the latest boot.
   const c = shell(w, ['close']);
   assert.strictEqual(c.code, 0, c.out + c.err);
-  assert.match(c.out, /using the latest boot in this workspace/);
+  assert.match(c.out, /using the latest boot in this repository/);
   assert.doesNotMatch(c.out, /session file/i);
   assert.match(c.out, /git: pushed 1 commit/);
 });

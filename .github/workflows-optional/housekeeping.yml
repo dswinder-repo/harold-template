@@ -5,7 +5,7 @@ name: Harold housekeeping
 #
 # OPTIONAL. Runs Harold's clean-up audit (the 1st and 15th of the month) on GitHub's machines (no computer of
 # yours needs to be on), silently, and pushes the results:
-#   full-audit    the 1st and 15th   playbooks/clean-up-audit/SKILL.md, plus the size slim-down
+#   full-audit    the 1st and 15th   playbooks/clean-up-audit/SKILL.md
 # The prompt is tools/jobs/housekeeping-prompt.md. Anything worth your attention lands as one line in
 # office/briefs/housekeeping-notes.md, and the next morning brief shows it once.
 #

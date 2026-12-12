@@ -1,6 +1,6 @@
 # Harness Setups Outside the Hidden Folders
 
-OpenClaw, Hermes Agent and Kimi Code cannot read Harold's start-up and close-out setup from this repository's hidden folders (`.claude/`, `.cursor/`, `.grok/` and the like), so their setups live here and are installed once by hand. Each lets the harness run `bin/harold boot` at session start and `bin/harold close` at the end of every turn (`--final` at session end). Every command first checks that it is inside a Harold workspace and otherwise does nothing.
+OpenClaw, Hermes Agent and Kimi Code cannot read Harold's start-up and close-out setup from this repository's hidden folders (`.claude/`, `.cursor/`, `.grok/` and the like), so their setups live here and are installed once by hand. Each lets the harness run `bin/harold boot` at session start and `bin/harold close` at the end of every turn (`--final` at session end). Every command first checks that it is inside a Harold repository and otherwise does nothing.
 
 | Tool | Wiring file | Start of session | After compaction | End of every turn | End of session | One-time step |
 |---|---|---|---|---|---|---|

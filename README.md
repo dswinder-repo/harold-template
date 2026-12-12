@@ -65,7 +65,7 @@ Any recurring job (the morning brief, the clean-up audit on the 1st and 15th, or
 
 ## Updating
 
-Harold's machinery is the tooling, roles, playbooks, formats and harness wiring (the list is `tools/update-manifest.txt`). `bin/harold update --dry-run` shows what newer machinery the starter has; `bin/harold update` applies it without touching your records or your edits. A file you edited is never overwritten: the starter's copy is written beside it as `<file>.upstream` for a session to merge. A playbook or role you deleted is never restored; one you renamed or added yourself is left alone; and one the starter removes is deleted only if you never edited it. `AGENTS.md` is yours: when the starter's changes, it is written beside yours as `AGENTS.md.upstream`.
+Harold's machinery is the tooling, roles, playbooks, formats and harness wiring (the list is `tools/update-manifest.txt`). `bin/harold update --dry-run` shows what newer machinery the starter has; `bin/harold update` applies it without touching your records or your edits. A file you edited is never overwritten: the starter's copy is written beside it as `<file>.upstream` for a session to merge. A playbook or role you deleted is never restored (setup runs `bin/harold update` once to record the starter version your copy began from); one you renamed or added yourself is left alone; and one the starter removes is deleted only if you never edited it. `AGENTS.md` is yours: when the starter's changes, it is written beside yours as `AGENTS.md.upstream`.
 
 ## Tests
 

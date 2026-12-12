@@ -4,7 +4,7 @@ description: "Fact-check a final document before it goes outside, and fix the re
 ---
 # Playbook: Document Check
 
-Every final document is an audit: the records are not infallible, and checking against outside sources catches its errors at the moment they would cause harm, and fixes them at the source. Templates for this playbook's reports are in `playbooks/document-check/templates.md`.
+Every final document is an audit: the records are not infallible, and checking against outside sources catches their errors at the moment they would cause harm, and fixes them at the source. Templates for this playbook's reports are in `playbooks/document-check/templates.md`.
 
 ## Steps
 

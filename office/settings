@@ -1,4 +1,4 @@
-# Harold's non-secret settings for this workspace. COMMITTED: every machine, cloud session and scheduled job
+# Harold's non-secret settings for this repository. COMMITTED: every machine, cloud session and scheduled job
 # reads them, so they work with nothing to set up. Precedence: the environment, then ~/.harold/env, then this file.
 #
 # Only HAROLD_* names are read here, and never one that looks like a credential (KEY, TOKEN, SECRET, PASSWORD).

@@ -4,7 +4,7 @@ description: "Keep the records accurate, consistent and fresh with a clean-up au
 ---
 # Playbook: Clean-Up Audit
 
-The records are plain Markdown; search it with `bin/harold search "<query>"` (run `bin/harold index` first if results look stale). The step numbers are fixed: the unattended housekeeping job (`tools/jobs/housekeeping-prompt.md`) and the cascade rules (`tools/jobs/sync-map.md`) cite them.
+The records are plain Markdown; search them with `bin/harold search "<query>"` (run `bin/harold index` first if results look stale). The step numbers are fixed: the unattended housekeeping job (`tools/jobs/housekeeping-prompt.md`) and the cascade rules (`tools/jobs/sync-map.md`) cite them.
 
 ## Steps
 
@@ -39,7 +39,7 @@ Key facts appear in several files; check they agree and fix downstream files fro
 
 ### Step 4: Orphaned Files
 
-Find files referenced from nowhere, with no clear purpose, or duplicating another. Check especially the workspace root (only directories and Harold's own top-level files belong there; loose deliverables go to their project folder), each organization's folder, and every `archive/` folder (nothing active should sit there). Move misplaced files, update references, and list true orphans for the operator to confirm deletion.
+Find files referenced from nowhere, with no clear purpose, or duplicating another. Check especially the repository root (only directories and Harold's own top-level files belong there; loose deliverables go to their project folder), each organization's folder, and every `archive/` folder (nothing active should sit there). Move misplaced files, update references, and list true orphans for the operator to confirm deletion.
 
 ### Step 5: Link Integrity
 
@@ -77,7 +77,7 @@ Compare every `people/` card whose type is not `team` (its `company`, `role`, `e
 
 ### Step 10: Loose Sources
 
-No source sits loose at the workspace root or directly in an organization folder, and every project folder holds only its page, `documents/`, `assets/` and `archive/`; move any stray into the right one (originals to `assets/`, notes to `research/` or `meetings/`).
+No source sits loose at the repository root or directly in an organization folder, and every project folder holds only its page, `documents/`, `assets/` and `archive/`; move any stray into the right one (originals to `assets/`, notes to `research/` or `meetings/`).
 
 ### Step 11: Size Budgets
 

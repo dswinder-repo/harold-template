@@ -56,5 +56,5 @@ Both runtimes keep per-agent memory and run on a schedule; neither shares one me
 idea to borrow is a standing per-agent schedule.
 
 ## What It Means for Us
-- **[[acme-launch]]:** keep the shared records as the difference; consider timed check-ins per project manager.
+- **[[Acme Launch]]:** keep the shared records as the difference; consider timed check-ins per project manager.
 -->

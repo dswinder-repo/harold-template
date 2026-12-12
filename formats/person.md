@@ -40,6 +40,7 @@ last_updated: {{date}}
 - {{[[Person or company or project]] — why}}
 
 <!-- FORMAT: person card. Copy only the skeleton above, never this block.
+These types and their cascades are an example set; the operator replaces them with their own.
 
 Sections, in this order:
 - Identity line: role, company, location, how the operator knows them. Replaced when any changes (corrections follow
