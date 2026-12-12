@@ -19,6 +19,14 @@ WARN (a person reads these, the fact check decides):
     reworded, e.g. "Nov 18, 2026" -> "2026-11-18")
   - over the format's length budget; extra "##" sections; a "##" title not in Title Case (the format's own titles are
     Title Case and required exactly)
+  - a project page over its character budgets (formats/project.md; numbers under "size_budgets" → "project_page" in
+    tools/jobs/housekeeping.json): Current Status over its warning size or not exactly the format's seven bullets,
+    Details over its budget, the whole page over its budget; and, when compared with --base, a Current Status that was
+    appended to instead of replaced (more than seven bullets, a second status block, dated progress bullets, or an
+    "_Updated" stamp left behind)
+
+  bin/harold-format-check --sizes [--json] <page>...   the project-page checks alone (sizes and structure, no fact
+    comparison), one line of measurements per page; bin/harold check --project-pages runs it over every active page.
 
 Roles and playbooks are checked for structure only, never for lost facts, and only ever warned about:
 the sections of their format missing, out of order or not in Title Case, extra sections, the length budget, and for a
@@ -27,7 +35,7 @@ fenced code blocks are not sections.
 
 Exit 0 when nothing FAILs, 1 otherwise.
 """
-import os, re, subprocess, sys, glob
+import os, re, subprocess, sys, glob, json
 import importlib.machinery, importlib.util
 
 ROOT = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip() or os.getcwd()
@@ -37,6 +45,19 @@ harold_layout = importlib.util.module_from_spec(importlib.util.spec_from_loader(
 LAYOUT = harold_layout.load(ROOT)
 def home(key): return LAYOUT[key]
 BASE_DEFAULT = None  # None: the repository's first commit
+# Project-page budgets (formats/project.md). The numbers live in the housekeeping settings
+# (tools/jobs/housekeeping.json here) under "size_budgets" → "project_page"; these defaults stand in only where a
+# workspace has not set them. Characters are counted as written (Unicode characters, not bytes).
+PAGE_BUDGET_DEFAULTS = {'lines': 120, 'status_chars': 700, 'status_warn_chars': 900, 'status_bullets': 7, 'details_chars': 6000, 'page_chars': 12000}
+def page_budgets():
+    b = dict(PAGE_BUDGET_DEFAULTS)
+    try:
+        o = json.load(open(os.path.join(ROOT, home('housekeeping')), encoding='utf-8')).get('size_budgets', {}).get('project_page', {})
+        for k, v in (o.items() if isinstance(o, dict) else []):
+            if k in b and isinstance(v, (int, float)) and v > 0: b[k] = int(v)
+    except (OSError, ValueError, KeyError, AttributeError): pass
+    return b
+PAGE_BUDGETS = page_budgets()
 TYPES = {  # folder -> (template, line budget)
     home('people') + '/': ('person', 50), home('companies') + '/': ('company', 60),
     home('intel') + '/': ('intel', 150), home('meetings') + '/': ('meeting', 80),
@@ -100,6 +121,75 @@ def template_headings(t):
     text = open(os.path.join(ROOT, home('templates'), t + '.md'), encoding='utf-8').read().split('<!-- FORMAT')[0]
     return [h for h in re.findall(r'^## (.+?)\s*$', text, re.M) if '{{' not in h]
 
+def section(text, title):
+    """The body of a "## <title>" section (to the next "## " heading), or None when the page has none."""
+    m = re.search(r'(?ms)^## ' + re.escape(title) + r'[ \t]*\n(.*?)(?=^## |\Z)', strip_fences(text))
+    return m.group(1) if m else None
+STAMP = re.compile(r'^_Updated\b[^\n]*_\s*$', re.M)
+def status_text(body):
+    """Current Status as counted against its budget: its lines without the "_Updated" stamp and blank lines."""
+    return '\n'.join(l.rstrip() for l in STAMP.sub('', body).split('\n') if l.strip())
+def top_bullets(body): return re.findall(r'(?m)^[-*+][ \t]+(.*)$', body)
+BULLET_LABEL = re.compile(r'^\*\*([^*]+?):?\*\*')
+def status_labels():
+    """The seven bullet labels the project format names under Current Status ("Where it stands", ...)."""
+    try: body = section(open(os.path.join(ROOT, home('templates'), 'project.md'), encoding='utf-8').read().split('<!-- FORMAT')[0], 'Current Status') or ''
+    except OSError: return []
+    return [m.group(1).strip() for b in top_bullets(body) for m in [BULLET_LABEL.match(b)] if m]
+MON = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?'
+DATED = re.compile(r'\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2} ' + MON + r'(?!\w)|\b' + MON + r' \d{1,2}\b')
+PROGRESS = re.compile(r'^(?:\*\*)?(?:Decided|Merged|Shipped|Released|Deployed|Launched|Agreed|Approved|Completed|Finished|Fixed|Added|Built)\b', re.I)
+
+def page_measure(text):
+    """Characters and lines of a project page and of its Current Status and Details sections."""
+    st, de = section(text, 'Current Status'), section(text, 'Details')
+    return {'chars': len(text), 'lines': text.count('\n'),
+            'status_chars': len(status_text(st)) if st is not None else None, 'status_bullets': len(top_bullets(st)) if st is not None else None,
+            'details_chars': len(de.strip()) if de is not None else None}
+
+def page_size_warnings(text):
+    """A project page against its character budgets (formats/project.md): warnings, never a FAIL."""
+    b, m, warns = PAGE_BUDGETS, page_measure(text), []
+    st = section(text, 'Current Status')
+    if st is not None:
+        if m['status_chars'] > b['status_warn_chars']:
+            warns.append(f"Current Status is {m['status_chars']:,} characters, budget about {b['status_chars']:,} (warned over {b['status_warn_chars']:,}): replace it whole with the seven short bullets; dated progress goes to History, deeper detail to Details or a file in documents/")
+        want = status_labels()
+        have = [mm.group(1).strip() for x in top_bullets(st) for mm in [BULLET_LABEL.match(x)] if mm]
+        missing = [w for w in want if w not in have]
+        if m['status_bullets'] != b['status_bullets']: warns.append(f"Current Status has {m['status_bullets']} bullets, the format names exactly {b['status_bullets']}{(' (missing: ' + ', '.join(missing) + ')') if missing else ''}")
+        elif missing: warns.append(f"Current Status bullets missing: {', '.join(missing)}")
+    if m['details_chars'] is not None and m['details_chars'] > b['details_chars']:
+        warns.append(f"Details is {m['details_chars']:,} characters, budget {b['details_chars']:,}: move the deeper detail to a file in the project's documents/ folder, summarised and linked from Details")
+    if m['chars'] > b['page_chars']:
+        warns.append(f"page is {m['chars']:,} characters, budget {b['page_chars']:,}: rewrite it to the format (the old text goes word for word to the archive file, linked under History)")
+    return warns
+
+def appended_status(old, new):
+    """Current Status grown by appending instead of being replaced whole, judged against the page as it was at --base.
+    Only a Current Status that changed is judged."""
+    ns, os_ = section(new, 'Current Status'), section(old, 'Current Status')
+    if ns is None or os_ is None or status_text(ns) == status_text(os_): return []
+    named, why = set(status_labels()), []
+    n = len(top_bullets(ns))
+    if n > PAGE_BUDGETS['status_bullets']: why.append(f'{n} bullets, not {PAGE_BUDGETS["status_bullets"]}')
+    stamps = STAMP.findall(ns)
+    if len(stamps) > 1 or re.search(r'(?m)^#{3,} ', ns) or len(re.findall(r'(?m)^## Current Status\s*$', new)) > 1: why.append('a second status block')
+    dated = []
+    for x in re.findall(r'(?m)^\s*[-*+][ \t]+(.*)$', ns):
+        lab = BULLET_LABEL.match(x)
+        if lab and lab.group(1).strip() in named: continue
+        if DATED.search(x) or PROGRESS.match(x): dated.append(x.strip()[:40])
+    if dated: why.append('dated progress bullets (' + '; '.join(f'"{d}"' for d in dated[:3]) + ')')
+    sd = lambda t: (re.search(r'_Updated\s+(\d{4}-\d{2}-\d{2})', t) or [None, None])[1]
+    new_d, old_d = sd(ns), sd(os_)
+    lu = ((frontmatter(new) or {}).get('last_updated') or '')[:10]
+    if not stamps: why.append('no "_Updated" stamp')
+    elif new_d and old_d and new_d == old_d: why.append(f'the "_Updated" stamp was left at {new_d}')
+    elif new_d and re.match(r'\d{4}-\d{2}-\d{2}$', lu) and new_d < lu: why.append(f'the "_Updated" stamp ({new_d}) is older than the page\'s last change ({lu})')
+    if not why: return []
+    return [f"Current Status appended to, not replaced ({'; '.join(why)}): replace the section whole with the format's seven bullets and a fresh \"_Updated\" stamp, and move dated progress to the day's History line"]
+
 SMALL_WORDS = {'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'vs', 'via', 'per', 'with'}
 
 def title_case(h):
@@ -157,7 +247,7 @@ def archive_text(rel):
 def check(rel, base, src=None):
     pk = procedure_kind(rel)
     if pk: return check_procedure(rel, pk)
-    kind = None if os.path.basename(rel) == 'README.md' else ('project', 120) if rel in PAGES else next(((t, b) for p, (t, b) in sorted(TYPES.items(), key=lambda kv: -len(kv[0])) if rel.startswith(p)), None)
+    kind = None if os.path.basename(rel) == 'README.md' else ('project', PAGE_BUDGETS['lines']) if rel in PAGES else next(((t, b) for p, (t, b) in sorted(TYPES.items(), key=lambda kv: -len(kv[0])) if rel.startswith(p)), None)
     fails, warns = [], []
     path = os.path.join(ROOT, rel)
     if not os.path.exists(path):
@@ -196,9 +286,46 @@ def check(rel, base, src=None):
         pm = re.search(r'(?ms)^## Prep\s*$.*?(?=^## |\Z)', new) if t == 'meeting' else None
         if pm: n -= pm.group(0).count('\n')  # the Prep section is not counted against the budget
         if n > budget: warns.append(f'{n} lines, budget about {budget}')
+        if t == 'project':
+            warns += page_size_warnings(new)
+            if old is not None: warns += appended_status(old, new)
     return fails, warns
 
+def structure_warnings(rel, new):
+    """The format's structure checks on a project page, as warnings (the --sizes report)."""
+    want = template_headings('project')
+    have = re.findall(r'^## (.+?)\s*$', new, re.M)
+    out = []
+    missing = [h for h in want if h not in have]
+    if missing: out.append(f'sections missing: {", ".join(missing)}')
+    order = [h for h in have if h in want]
+    if order != [h for h in want if h in have]: out.append(f'sections out of order: {" / ".join(order)}')
+    extra = [h for h in have if h not in want]
+    if extra: out.append(f'extra sections: {", ".join(extra)}')
+    n = new.count('\n')
+    if n > PAGE_BUDGETS['lines']: out.append(f'{n} lines, budget about {PAGE_BUDGETS["lines"]}')
+    return out
+
+def sizes(argv):
+    """--sizes [--json] <page>...: each project page measured against its budgets, with its warnings."""
+    as_json = '--json' in argv
+    rows = []
+    for rel in [a for a in argv if a != '--json']:
+        rel = os.path.relpath(os.path.abspath(rel), ROOT)
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path): rows.append({'file': rel, 'missing': True, 'warnings': ['file missing']}); continue
+        new = open(path, encoding='utf-8', errors='replace').read()
+        rows.append({'file': rel, **page_measure(new), 'warnings': structure_warnings(rel, new) + page_size_warnings(new)})
+    if as_json: print(json.dumps({'budgets': PAGE_BUDGETS, 'pages': rows}, indent=1)); return 0
+    for r in rows:
+        if r.get('missing'): print(f"warn {r['file']}: file missing"); continue
+        f = lambda v: 'none' if v is None else f'{v:,}'
+        print(f"{'warn' if r['warnings'] else 'ok  '} {r['file']}: {r['chars']:,} chars, {r['lines']} lines; Current Status {f(r['status_chars'])} chars in {f(r['status_bullets'])} bullets; Details {f(r['details_chars'])} chars")
+        for w in r['warnings']: print('  warn ' + w)
+    return 0
+
 def main(argv):
+    if argv[:1] == ['--sizes']: return sizes(argv[1:])
     base = BASE_DEFAULT
     if argv[:1] == ['--base']: base, argv = argv[1], argv[2:]
     if base is None:

@@ -559,8 +559,10 @@ function briefDraftLines(root, today, opts = {}) {
   return buf;
 }
 
-// harold/housekeeping.json: {"cloud": true|false, "size_budgets": {"<file>": <chars>}}. Missing or
-// unreadable means cloud off and the default budgets.
+// harold/housekeeping.json: {"cloud": true|false, "size_budgets": {"<file>": <chars>, "project_page": {...}}}. Missing or
+// unreadable means cloud off and the default budgets. "project_page" holds the project-page budgets (characters for
+// Current Status, Details and the whole page, the bullet count and the line budget), read by bin/harold-format-check;
+// sizeBudgets below takes only the per-file numbers.
 const HK_FILE = L('housekeeping');
 const HK_JOBS = ['full-audit'];
 function readHousekeeping(root) { try { const j = JSON.parse(readFull(path.join(root, HK_FILE))); return j && typeof j === 'object' ? j : {}; } catch (_) { return {}; } }
@@ -768,7 +770,38 @@ function pulseBootLines(root) {
 
 
 // ───────────────────────── commands ─────────────────────────
+// check --project-pages [--json]: every active project's page (bin/harold pulse's reading of active) against the
+// project-page budgets in formats/project.md, through bin/harold-format-check --sizes. The clean-up audit runs it
+// (Step 11a). Warnings only: it exits 0 unless the check itself cannot run.
+function cmdCheckProjectPages(root, today, opts) {
+  const lp = loadProjects(root), projects = lp.projects || [];
+  if (lp.ok === false) { console.error(`harold check --project-pages: cannot read ${L('projects_map')}: ${lp.err}`); return 2; }
+  const dp = derivedProjects(root, projects);
+  const pages = dp.active.map(p => ({ name: p.name, file: projectPagePath(root, p) }));
+  const files = pages.filter(p => p.file);
+  const tool = path.join(root, 'bin', 'harold-format-check');
+  let rows = [], budgets = {};
+  if (files.length) {
+    const r = spawnSync('python3', [tool, '--sizes', '--json', ...files.map(p => p.file)], { cwd: root, encoding: 'utf8', timeout: 60000 });
+    try { const j = JSON.parse(r.stdout); rows = j.pages; budgets = j.budgets; } catch (_) { console.error(`harold check --project-pages: the format check did not run: ${((r.stderr || '') + (r.error ? r.error.message : '')).trim().slice(0, 200)}`); return 2; }
+  }
+  const byFile = new Map(rows.map(x => [x.file, x]));
+  const out = pages.map(p => ({ name: p.name, file: p.file || null, ...(p.file ? byFile.get(p.file) || {} : { warnings: ['no project page found'] }) }));
+  const over = out.filter(x => (x.warnings || []).length);
+  if (opts.json) { console.log(JSON.stringify({ today: today.iso, derived: dp.ok, budgets, pages: out }, null, 1)); return 0; }
+  const n = v => v == null ? '–' : Number(v).toLocaleString('en-US');
+  const buf = [`harold check --project-pages — ${today.iso}: ${out.length} active project page(s)${dp.ok ? '' : ` (derived status unavailable: ${dp.err}; the map's status: active stands in)`}`];
+  if (budgets.page_chars) buf.push(`budgets: page ${n(budgets.page_chars)} chars and about ${budgets.lines} lines; Current Status about ${n(budgets.status_chars)} chars (warned over ${n(budgets.status_warn_chars)}) in ${budgets.status_bullets} bullets; Details ${n(budgets.details_chars)} chars`);
+  for (const x of out) {
+    buf.push(`${(x.warnings || []).length ? 'WARN' : 'ok  '}  ${x.name} — ${x.file || 'no page'}${x.file ? `: ${n(x.chars)} chars, ${n(x.lines)} lines; Current Status ${n(x.status_chars)} chars in ${n(x.status_bullets)} bullets; Details ${n(x.details_chars)} chars` : ''}`);
+    (x.warnings || []).forEach(w => buf.push(`      ${w}`));
+  }
+  buf.push(`RESULT: ${over.length} of ${out.length} over budget or off the format`);
+  console.log(buf.join('\n'));
+  return 0;
+}
 function cmdCheck(root, today, opts) {
+  if (opts.projectPages) return cmdCheckProjectPages(root, today, opts);
   const c = runCheck(root, today);
   const okPb = c.procedures.items.filter(i => i.ok).length;
   const buf = [];
@@ -1953,11 +1986,14 @@ function formatWarningLines(root, changed, base) {
   for (const line of r.stdout.split('\n')) {
     const h = line.match(/^(?:FAIL|ok)\s+(\S.*)$/); if (h) { cur = { file: h[1], bits: [] }; out.push(cur); continue; }
     const d = line.match(/^\s+(?:FAIL|warn)\s+(.+)$/);
-    if (d && cur && /^(sections missing|sections out of order|section titles not in Title Case|extra sections|no frontmatter|frontmatter|title is not|no \*\*|leftover|FORMAT block|\d+ lines, budget)/.test(d[1])) cur.bits.push(d[1]);
+    if (d && cur && /^(sections missing|sections out of order|section titles not in Title Case|extra sections|no frontmatter|frontmatter|title is not|no \*\*|leftover|FORMAT block|\d+ lines, budget|Current Status |Details is [\d,]+ characters|page is [\d,]+ characters)/.test(d[1])) cur.bits.push(d[1]);
   }
+  // A Current Status grown by appending is said plainly, one line per page, apart from the format list.
+  const appended = [];
+  for (const x of out) { const i = x.bits.findIndex(b => b.startsWith('Current Status appended')); if (i >= 0) appended.push(`Project page ${x.file}: ${x.bits.splice(i, 1)[0]}`); }
   const line = (label, bad) => bad.length ? [`${label}: ${bad.slice(0, 6).map(x => `${x.file}: ${x.bits.join('; ')}`).join(' | ')}${bad.length > 6 ? ` (+${bad.length - 6} more)` : ''}`] : [];
   const bad = out.filter(x => x.bits.length), proc = new Set(procs);
-  return [...line(`Record format (${L('templates')}/)`, bad.filter(x => !proc.has(x.file))),
+  return [...appended, ...line(`Record format (${L('templates')}/)`, bad.filter(x => !proc.has(x.file))),
     ...line(`Role and playbook format (${L('templates')}/role.md, ${L('templates')}/playbook.md)`, bad.filter(x => proc.has(x.file)))];
 }
 
@@ -3111,7 +3147,7 @@ function main() {
   const argv = process.argv.slice(2);
   const cmd = argv[0];
   const via = ((argv.find(a => a.startsWith('--via=')) || '').slice(6) || '').toLowerCase() || null;
-  const opts = { json: argv.includes('--json'), full: argv.includes('--full'), final: argv.includes('--final'), repair: argv.includes('--repair'), dryRun: argv.includes('--dry-run'), detach: argv.includes('--detach'), compacted: argv.includes('--compacted'), via };
+  const opts = { json: argv.includes('--json'), full: argv.includes('--full'), final: argv.includes('--final'), repair: argv.includes('--repair'), dryRun: argv.includes('--dry-run'), detach: argv.includes('--detach'), compacted: argv.includes('--compacted'), projectPages: argv.includes('--project-pages'), via };
   { // boot --project <name>: a manager's view of one project (the name may hold spaces; it runs to the next flag)
     const i = argv.findIndex(a => a === '--project' || a.startsWith('--project='));
     if (i >= 0) {
@@ -3186,7 +3222,7 @@ function main() {
     case 'layout': code = cmdLayout(root, opts); break;
     case 'root': console.log(root); break;
     default:
-      console.log(`harold — Harold's tooling (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, grok-desktop, antigravity, qwen,\n                     grok, kimi, hermes, amp, openclaw); close --detach returns at once; boot --compacted marks a compaction (Hermes, OpenClaw)\n  file daily|contact ...   (contact: log an interaction, upsert or follow up a contact card, or a contact's task)\n  brief start|finish|status|notify   the scheduled morning brief (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit (1st and 15th)\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (close does this)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print repository root`);
+      console.log(`harold — Harold's tooling (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  check --project-pages [--json]   every active project page against its budgets (formats/project.md)\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, grok-desktop, antigravity, qwen,\n                     grok, kimi, hermes, amp, openclaw); close --detach returns at once; boot --compacted marks a compaction (Hermes, OpenClaw)\n  file daily|contact ...   (contact: log an interaction, upsert or follow up a contact card, or a contact's task)\n  brief start|finish|status|notify   the scheduled morning brief (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit (1st and 15th)\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (close does this)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print repository root`);
       code = cmd ? 2 : 0;
   }
   process.exit(code);

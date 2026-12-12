@@ -89,14 +89,21 @@ Boot and `bin/harold check` warn when a start-up file is over its character budg
 
 ### Step 11a: Project Records
 
-For each active project's page (`bin/harold pulse`):
+**Size first.** Run `bin/harold check --project-pages`: it measures every active project's page (active as `bin/harold pulse` reads it) against the budgets in `formats/project.md` (Current Status about 700 characters in exactly its seven bullets, warned over 900; Details up to 6,000 characters; the whole page under 12,000 characters and about 120 lines; the numbers are set under `"size_budgets"` → `"project_page"` in `tools/jobs/housekeeping.json`). Every page it warns about is rewritten to the format:
+- **The full old text goes word for word** to `archive/projects/<slug>-YYYY-MM.md`, linked under History, before anything is cut. Nothing is deleted.
+- **Current Status is replaced whole** with the seven bullets and a fresh `_Updated` stamp; dated progress moves to its day's History line.
+- **Deeper Details move** to a file in the project's `documents/` folder, which Details summarises in a few sentences and links.
+- **Every decision the operator made keeps its meaning and its date**, wherever it lands.
+- **A page with a manager** (`manager:` set, the session live) is its manager's to rewrite: the audit asks that manager, through the Chief of Staff, naming the warnings; it never rewrites a managed page itself. The unattended job lists those pages in its report and in one housekeeping note for the Chief of Staff to pass on.
+
+Then, for each active project's page:
 - **The top stays current:** what the project is, where it stands (the latest heartbeat), the next step, and the links line (`formats/project.md`).
 - **History older than 30 days** is condensed to one line per week (older than six months, one per month), covering what was achieved and every decision the operator made; the full lines move word for word to `archive/projects/<slug>-YYYY-MM.md`, linked from History. Nothing is deleted.
 - **The operator's decisions are never summarised away:** each keeps their meaning, its date and where they said it; one they later changed is rewritten in place, the old version moves to the archive file and the change goes on that day's History line (`formats/project.md`).
 - **The project's own log** gets the same care from its PM, asked through the Chief of Staff.
 - A finished project gets its status updated on the page and `status: archived` in `office/projects.md`; paused needs no change.
 
-Report pages tidied, entries archived, and anything that looked like a lost decision.
+Report each page's measures before and after (from `bin/harold check --project-pages`), pages tidied, pages handed to their managers, entries archived, and anything that looked like a lost decision.
 
 ### Step 12: Fix List Review
 
@@ -123,7 +130,7 @@ Write the report into `daily/YYYY-MM-DD-full-audit.md` with the template in `pla
 
 ## What Done Looks Like
 
-No stale dates older than 30 days, no known name inconsistencies, cross-file facts agreeing with their source of truth, no orphans in active folders, working links, tasks and records in sync, start-up files within budget, and a report in the day's audit note.
+No stale dates older than 30 days, no known name inconsistencies, cross-file facts agreeing with their source of truth, no orphans in active folders, working links, tasks and records in sync, start-up files and active project pages within budget (or handed to their managers), and a report in the day's audit note.
 
 ## Completion Checklist
 
@@ -133,4 +140,5 @@ When you finish, write this checklist into today's daily note under '## Playbook
 - [ ] New error patterns added to `research/terminology.md` (Step 2)
 - [ ] Card corrections recorded; ambiguous ones sent to the operator as housekeeping notes (Step 9)
 - [ ] Start-up files within budget; `AGENTS.md` detail moved to its owner, never archived (Step 11)
+- [ ] `bin/harold check --project-pages` run; every page over budget rewritten to the format, its old text archived word for word, or handed to its manager through the Chief of Staff (Step 11a)
 - [ ] Report written to `daily/YYYY-MM-DD-full-audit.md`, stating any skipped or partial run (Step 13)

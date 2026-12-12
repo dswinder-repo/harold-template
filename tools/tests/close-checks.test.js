@@ -5,6 +5,8 @@
  *   - a project with a live manager whose page is more than a day behind its newest daily note
  *   - a "Waiting on the operator" item on a project page with no open task card
  *   - a changed record whose headings do not match its format in formats/
+ *   - a project page over its character budgets, or whose Current Status was appended to instead of replaced; and
+ *     check --project-pages over every active page
  *
  * Each test builds a small workspace from this repository's own machinery (bin/, roles/, playbooks/, formats/, office settings),
  * with a local bare repository as origin and HOME pointed at an empty directory. Needs python3 for the format check.
@@ -378,4 +380,96 @@ test('follow-through: a card that only moved (renamed) is not a new card, and a 
   w.g('mv', 'people/Pat.md', 'people/Pat Example.md'); commit(w, 'move Pat');
   const out = run(w, ['close']).out;
   assert.doesNotMatch(out, /Pat Example\.md was filed/, 'a moved card is not a new card');
+});
+
+// Project-page budgets (formats/project.md): characters per section, a check over every active
+// page for the clean-up audit, and appending to Current Status said plainly at close-out. All warnings.
+const SEVEN = `- **Where it stands:** going.
+- **Just finished:** the first chapter.
+- **Running:** nothing.
+- **Waiting on the operator:** nothing.
+- **Next step:** keep going.
+- **Detail:** documents/plan.md
+- **Paused work:** none.
+`;
+const page7 = (stamp, updated, status = SEVEN, details = '### Scope\n\nThings.\n') => `---
+tags: [project]
+status: active
+type: venture
+folder: projects/Atlas
+aliases: [Atlas]
+last_updated: ${updated}
+manager: session_abc
+---
+
+# Atlas
+
+## Goal
+
+Make the atlas.
+
+## Current Status
+
+_Updated ${stamp} 09:00 UTC by the manager_
+
+${status}
+## Details
+
+${details}
+## People and Links
+
+- x
+
+## History
+
+- **1 Dec** — started.
+`;
+
+test('project pages: a Current Status appended to instead of replaced is said plainly at close-out, never blocking', () => {
+  const w = workspace();
+  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01')); commit(w, 'seven bullets');
+  run(w, ['boot']);
+  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', w.today, SEVEN + '- **Merged 9 Dec** — the maps.\n- Decided the printer.\n'));
+  dailyToday(w);
+  const r = run(w, ['close']);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(r.out, /Project page projects\/Atlas\/Atlas\.md: Current Status appended to, not replaced \(9 bullets, not 7; dated progress bullets .*"_Updated" stamp was left at 2026-12-01\): replace the section whole .* move dated progress to the day's History line/);
+  assert.match(r.out, /Record format \(formats\/\): projects\/Atlas\/Atlas\.md: Current Status has 9 bullets, the format names exactly 7/);
+});
+
+test('project pages: a Current Status replaced whole with a fresh stamp is not called appending', () => {
+  const w = workspace();
+  put(w, 'projects/Atlas/Atlas.md', page7('2026-12-01', '2026-12-01')); commit(w, 'seven bullets');
+  run(w, ['boot']);
+  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN.replace('the first chapter.', 'the second chapter (merged 9 Dec).')));
+  dailyToday(w);
+  const out = run(w, ['close']).out;
+  assert.doesNotMatch(out, /appended to, not replaced/);
+  assert.doesNotMatch(out, /Atlas\.md: [^|]*(Current Status|Details is|page is)/, 'within budget');
+});
+
+test('project pages: a page packed into long lines is warned by characters at close-out, though its line count passes', () => {
+  const w = workspace();
+  const long = ('word '.repeat(800) + '\n').repeat(4);
+  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN, '### Scope\n\n' + long));
+  dailyToday(w);
+  const out = run(w, ['close']).out;
+  assert.match(out, /projects\/Atlas\/Atlas\.md: [^|]*Details is 16,0\d\d characters, budget 6,000/);
+  assert.match(out, /projects\/Atlas\/Atlas\.md: [^|]*page is [\d,]+ characters, budget 12,000/);
+  assert.doesNotMatch(out, /Atlas\.md: [^|]*\d+ lines, budget/, 'the line budget alone would have passed it');
+});
+
+test('check --project-pages measures every active project page against its budgets', () => {
+  const w = workspace();
+  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today, SEVEN + '- extra one\n')); commit(w, 'eight bullets');
+  const r = run(w, ['check', '--project-pages']);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(r.out, /1 active project page/);
+  assert.match(r.out, /WARN\s+Atlas — projects\/Atlas\/Atlas\.md: [\d,]+ chars, \d+ lines; Current Status \d+ chars in 8 bullets; Details \d+ chars/);
+  assert.match(r.out, /Current Status has 8 bullets, the format names exactly 7/);
+  const j = JSON.parse(run(w, ['check', '--project-pages', '--json']).out);
+  assert.strictEqual(j.budgets.page_chars, 12000);
+  assert.deepStrictEqual(j.pages.map(p => [p.name, p.status_bullets]), [['Atlas', 8]]);
+  put(w, 'projects/Atlas/Atlas.md', page7(w.today, w.today)); commit(w, 'seven');
+  assert.match(run(w, ['check', '--project-pages']).out, /ok\s+Atlas[\s\S]*RESULT: 0 of 1/);
 });

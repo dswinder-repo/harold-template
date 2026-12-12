@@ -213,3 +213,16 @@ test('boot says when tasks or contacts live in the operator\'s own tool, and say
   assert.match(off.out, /Open Blocker tasks: none/);
   assert.match(off.out, /no task due within 2 days/);
 });
+
+// check --project-pages: on a starter-shaped workspace it still runs, lists every active page
+// with its measures and exits 0 (warnings only); the close-out side is tested in close-checks.test.js.
+test('check --project-pages runs on the example workspace: every active page measured, warnings only', () => {
+  const w = workspace();
+  const r = run(w, ['check', '--project-pages']);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^harold check --project-pages — \d{4}-\d{2}-\d{2}: \d+ active project page\(s\)/);
+  assert.match(r.out, /RESULT: \d+ of \d+ over budget or off the format/);
+  const j = json(run(w, ['check', '--project-pages', '--json']));
+  assert.strictEqual(j.budgets.status_warn_chars, 900);
+  for (const p of j.pages.filter(p => p.file)) assert.ok(Number.isInteger(p.chars) && Array.isArray(p.warnings), JSON.stringify(p));
+});

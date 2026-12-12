@@ -59,14 +59,17 @@ Sections, in this order, and nothing else:
 - Links line(s): project home, repo, map entry. Replaced when a link changes.
 - Goal: one line. Replaced.
 - Frontmatter `manager:` names the project's manager session, set when it is launched and cleared when it is archived. The live session list is the source of truth for who is running; there is no roster.
-- Current Status: the seven bullets, about 700 characters in all. "Paused work" says what the last manager left
-  mid-way and where to pick it up, so a new manager starts from it. REPLACED WHOLE by every heartbeat; never a second
-  status block, never dated sub-sections. "Waiting on the operator" carries every open question for them; when they
+- Current Status: exactly the seven bullets, about 700 characters in all (the check warns over 900 characters, or on
+  more or fewer bullets). "Paused work" says what the last manager left
+  mid-way and where to pick it up, so a new manager starts from it. REPLACED WHOLE by every heartbeat, with a fresh
+  "_Updated" stamp; never a second status block, never dated sub-sections, never a bullet of dated progress ("Merged
+  9 Dec ...", "Decided ...": that goes to the day's History line). Close-out warns a session whose change appends. "Waiting on the operator" carries every open question for them; when they
   answer, the answer goes where it belongs (Details, or the day's History line) and the item leaves this list.
 - Details: how the project works now (scope, design, terms, money, roles, rules), under 3-8 ### topic headings,
   in plain sentences. Each fact once, rewritten in place when it changes (the old version goes to the archive
   file, archive/projects/<slug>-YYYY-MM.md, the change to the day's History line); never "(replaced ...)" or dated update paragraphs. Up to about
-  60 lines; past that, the detail lives in a file in the project's folder in Harold and Details summarizes and links it.
+  60 lines and 6,000 characters; past that, the detail lives in a file in the project's documents/ folder and Details
+  summarizes and links it.
 - People and Links: one line per person or company, with their role here. Merged; duplicates removed.
 - History: one line per working day for the last 30 days, newest first, max one sentence each. Each heartbeat
   rewrites TODAY's line (merging the day's finished work into one sentence), never adds a second line for the day.
@@ -75,7 +78,14 @@ Sections, in this order, and nothing else:
   under the History heading.
 
 Not on the page: test numbers, commit hashes, session IDs (other than `manager:`), branch names, long specs (they go in files in the project's folder;
-"Detail" and Details point there; code details stay with the code). Whole page: aim for under 120 lines.
+"Detail" and Details point there; code details stay with the code). Whole page: under 12,000 characters and about
+120 lines.
+
+Budgets: characters are what count, since a page packed into long lines passes a line count.
+bin/harold-format-check measures each page against them (the numbers are set under "size_budgets" → "project_page"
+in tools/jobs/housekeeping.json; change them there to suit you); close-out warns on a page the session changed, and the
+clean-up audit runs `bin/harold check --project-pages` over every active page and has any page over budget rewritten
+to this format.
 
 Example:
 
