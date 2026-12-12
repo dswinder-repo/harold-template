@@ -169,6 +169,20 @@ class IndexTest(unittest.TestCase):
         self.assertIn(('meetings/2026-01-01-kickoff.md', 'people/Jane Doe.md', 'frontmatter:attendees'), e)
         self.assertIn(('meetings/2026-01-01-kickoff.md', 'people/Bob Smith.md', 'frontmatter:attendees'), e)
 
+    def test_names_as_written(self):
+        # Notes named as written, date first, and the old lowercase-hyphen names side by side: both are dated and linked.
+        write(self.root, 'meetings/2026-02-03 Acme Kickoff.md', '---\ntags: [meeting]\n---\n# Acme Kickoff\n\nWith [[Jane Doe]].\n')
+        write(self.root, 'research/Pricing Benchmarks.md', '---\ntags: [intel]\ndate: 2026-01-20\n---\n# Pricing Benchmarks\n\nFor [[Acme Corp]].\n')
+        write(self.root, 'daily/2026-02-03 Chief of Staff.md', '# 2026-02-03 — Chief of Staff\n\nFiled [[2026-02-03 Acme Kickoff]], read [[Pricing Benchmarks]] and [[2026-01-01-kickoff]].\n')
+        self.build()
+        e, g = self.edges(), self.graph()
+        for dst in ('meetings/2026-02-03 Acme Kickoff.md', 'research/Pricing Benchmarks.md', 'meetings/2026-01-01-kickoff.md'):
+            self.assertIn(('daily/2026-02-03 Chief of Staff.md', dst, 'wikilink'), e)
+        self.assertNotIn('daily/2026-02-03 Chief of Staff.md', g.broken)
+        self.assertEqual(g.nodes['meetings/2026-02-03 Acme Kickoff.md']['last_updated'], '2026-02-03')   # the name's date
+        self.assertEqual(g.nodes['research/Pricing Benchmarks.md']['last_updated'], '2026-01-20')          # no date in the name: date:
+        self.assertEqual(g.nodes['daily/2026-02-03 Chief of Staff.md']['last_updated'], '2026-02-03')
+
     def test_frontmatter_comments_are_never_values(self):
         fm, _ = hi.frontmatter("---\nmanager:   # session id of the project's manager, e.g. session_...; blank when none\n"
                                "status: active  # a note\ntitle: Merge the starter (harold-template #40)\nquoted: \"a # b\"  # c\n"

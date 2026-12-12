@@ -1046,7 +1046,7 @@ function cmdBoot(root, today, opts, hook) {
   const maint = c.warnings.filter(w => !c.bootShown.includes(w));
   sec(92, [...(c.bootShown.length ? ['## Warnings', ...c.bootShown.map(w => `- ${w}`)] : []),
     ...(maint.length ? [`${maint.length} maintenance warning${maint.length === 1 ? '' : 's'}, listed in full by: ${cli} check`] : [])]);
-  sec(98, [`## Exit condition: filing. Before this session ends, a ${L('daily')} note for ${today.iso} (${L('daily')}/${today.iso}-<slug>.md) must exist describing what changed; every contact touched must have its card updated (a Timeline line and last_contact; ${cli} file contact '<json>' does both); ${outsideTool('HAROLD_TASKS') ? `every task, [question] and Blocker tasks included, lives in ${outsideTool('HAROLD_TASKS')}, the operator's task manager, not as a card` : `every task, [question] and Blocker tasks included, is a card in ${L('tasks')}/ (${cli} task create)`}. harold close verifies these and commits + pushes the repo.`]);
+  sec(98, [`## Exit condition: filing. Before this session ends, a ${L('daily')} note for ${today.iso} (${L('daily')}/${today.iso} <Session Name>.md) must exist describing what changed; every contact touched must have its card updated (a Timeline line and last_contact; ${cli} file contact '<json>' does both); ${outsideTool('HAROLD_TASKS') ? `every task, [question] and Blocker tasks included, lives in ${outsideTool('HAROLD_TASKS')}, the operator's task manager, not as a card` : `every task, [question] and Blocker tasks included, is a card in ${L('tasks')}/ (${cli} task create)`}. harold close verifies these and commits + pushes the repo.`]);
   const render = () => S.map(x => x.lines.join('\n')).join('\n\n');
   // A terminal prints everything (a person reads it whole). For the model (hook, or an agent-run boot), the
   // lowest-priority sections are cut to their pointer until the context fits the budget.
@@ -1147,6 +1147,22 @@ function fmSet(text, key, val) {
 const stripLinks = s => String(s || '').replace(/\[\[([^\]|]*)(?:\|[^\]]*)?\]\]/g, '$1').trim();
 const linkList = s => (String(s || '').match(/\[\[[^\]]+\]\]/g) || []).map(x => stripLinks(x));
 const cardDate = s => String(s || '').trim().slice(0, 10);
+// A name as written, made safe for a file name and a wikilink: "A: B" becomes "A - B", characters no file system or
+// wikilink allows (/ \ : * ? " < > | # [ ] ^) become spaces, runs of spaces close up, and nothing else changes
+// (capitals, spaces and other punctuation stay as written).
+function asWritten(s) {
+  return String(s || '').replace(/\s*:\s+/g, ' - ').replace(/[\/\\:*?"<>|#\[\]^\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').trim();
+}
+const oldSlug = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+// The daily note for a session on a date: daily/<date> <Name>.md, or the note that already exists for it under any
+// capitals or under the old name (<date>-<slug>.md), so a second line in the same session lands in the same note.
+function dailyNotePath(root, iso, name) {
+  const dir = path.join(root, L('daily'));
+  const want = [`${iso} ${name}.md`.toLowerCase(), `${iso}-${oldSlug(name)}.md`, `${iso}-${String(name).replace(/[^a-z0-9-]/gi, '-').toLowerCase()}.md`];
+  const have = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+  for (const w of want) { const f = have.find(x => x.toLowerCase() === w); if (f) return path.join(dir, f); }
+  return path.join(dir, `${iso} ${name}.md`);
+}
 function slugTitle(t) {
   let s = String(t).replace(/[\\/:*?"<>|#\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
   if (s.length > 60) { s = s.slice(0, 60); const i = s.lastIndexOf(' '); if (i > 30) s = s.slice(0, i); }
@@ -2378,7 +2394,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   const dailyDir = path.join(root, L('daily'));
   const todaysNotes = fs.existsSync(dailyDir) ? fs.readdirSync(dailyDir).filter(f => f.startsWith(today.iso)) : [];
   const freshNote = todaysNotes.some(f => fs.statSync(path.join(dailyDir, f)).mtimeMs >= sinceMs);
-  if (changed.length && !freshNote) problems.push(`${changed.length} knowledge file(s) changed this session but no ${L('daily')} note for ${today.iso} was written or updated today. Write ${root}/${L('daily')}/${today.iso}-<descriptive-slug>.md (${L('templates')}/daily.md: What Was Done, Contacts Touched, Files Changed, Next) or append to an existing one. Changed: ${changed.slice(0, 8).join(', ')}${changed.length > 8 ? ` (+${changed.length - 8})` : ''}`);
+  if (changed.length && !freshNote) problems.push(`${changed.length} knowledge file(s) changed this session but no ${L('daily')} note for ${today.iso} was written or updated today. Write ${root}/${L('daily')}/${today.iso} <Session Name>.md (${L('templates')}/daily.md: What Was Done, Contacts Touched, Files Changed, Next) or append to an existing one. Changed: ${changed.slice(0, 8).join(', ')}${changed.length > 8 ? ` (+${changed.length - 8})` : ''}`);
   if (final && changed.length && !todaysNotes.length) problems.push(`final close: knowledge changed this session, a ${L('daily')} note for ${today.iso} is required`);
 
   // 3. contacts filed: every contact named under "Contacts touched" in today's daily notes has a person or company
@@ -2579,10 +2595,13 @@ function cmdFile(root, today, args, opts = {}) {
   const kind = args[0]; const now = new Date().toISOString();
   if (kind === 'daily') {
     // A new note gets the daily format's skeleton (formats/daily.md); the text goes at the end of What Was Done.
-    const [slug, ...rest] = args.slice(1); const text = rest.join(' ');
-    if (!slug || !text) { console.error('usage: harold file daily <slug> "<text>"'); return 2; }
-    const p = path.join(root, L('daily'), `${today.iso}-${slug.replace(/[^a-z0-9-]/gi, '-').toLowerCase()}.md`);
-    if (!fs.existsSync(p)) fs.writeFileSync(p, `---\ntags: [daily]\ndate: ${today.iso}\nsession: ${slug}\nproject:\n---\n# ${today.iso} — ${slug}\n\n## What Was Done\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- none\n\n## Next\n\n- none\n`);   // empty sections say none (formats/daily.md)
+    // The note is named as written, date first: daily/YYYY-MM-DD <Session Name>.md. Today's note under the old
+    // lowercase-hyphen name (YYYY-MM-DD-<slug>.md), or under the same name in other capitals, is kept and added to.
+    const [raw, ...rest] = args.slice(1); const text = rest.join(' ');
+    const name = asWritten(raw);
+    if (!name || !text) { console.error('usage: harold file daily "<session name>" "<text>"'); return 2; }
+    const p = dailyNotePath(root, today.iso, name);
+    if (!fs.existsSync(p)) fs.writeFileSync(p, `---\ntags: [daily]\ndate: ${today.iso}\nsession: ${name}\nproject:\n---\n# ${today.iso} — ${name}\n\n## What Was Done\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- none\n\n## Next\n\n- none\n`);   // empty sections say none (formats/daily.md)
     const add = text.endsWith('\n') ? text : text + '\n';
     const cur = readFull(p), m = cur.match(/^## What Was Done[ \t]*\n/m);
     if (!m) fs.appendFileSync(p, add);
@@ -2887,6 +2906,7 @@ const HK_CONTEXT = `${L('run_state')}/.housekeeping-context.md`;
 const HK_NOTES = L('housekeeping_notes');
 const HK_ORDER = ['full-audit'];
 const HK_TITLE = { 'full-audit': 'FULL AUDIT' };
+const HK_NOTE = { 'full-audit': 'Full Audit' };   // the job's daily note: daily/<date> Full Audit.md
 function loadHkJob(root) { try { return JSON.parse(readFull(path.join(root, HK_JOB_FILE))); } catch (_) { return null; } }
 function saveHkJob(root, j) { fs.writeFileSync(path.join(root, HK_JOB_FILE), JSON.stringify(j, null, 2)); }
 function inHousekeepingJob(root, today) {
@@ -2977,15 +2997,18 @@ function housekeepingGate({ nowMs, tz = TZ, job = null, cloud = false, done: don
   }
   return { ...g, due: false, reason: reasons.join('; ') };
 }
-// The jobs whose daily note (daily/<date>-<job>.md) already exists today: the record that a job ran.
+// A job's daily note is named as written: daily/<date> Full Audit.md. Other capitals, and the old name
+// (daily/<date>-full-audit.md), count too (dailyNotePath).
+const hkNote = (iso, id) => `${L('daily')}/${iso} ${HK_NOTE[id] || id}.md`;
+// The jobs whose daily note already exists today: the record that a job ran.
 function hkDoneToday(root, iso) {
   const j = loadHkJob(root);   // a job that already ended today (even unfinished) is not started again today
-  return HK_JOBS.filter(id => fs.existsSync(path.join(root, L('daily'), `${iso}-${id}.md`)) || (j && j.job === id && j.date === iso && j.finished));
+  return HK_JOBS.filter(id => fs.existsSync(dailyNotePath(root, iso, HK_NOTE[id] || id)) || (j && j.job === id && j.date === iso && j.finished));
 }
 function hkProblems(root, job) {
   const problems = [];
   const changed = git(root, ['status', '--porcelain', '--untracked-files=all', '--', L('daily')]).out.split('\n').filter(Boolean).map(l => l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
-  if (!changed.some(f => path.basename(f).startsWith(job.date))) problems.push(`no daily note: write ${L('daily')}/${job.date}-${job.job}.md listing what was checked and every file changed`);
+  if (!changed.some(f => path.basename(f).startsWith(job.date))) problems.push(`no daily note: write ${hkNote(job.date, job.job)} listing what was checked and every file changed`);
   return { problems };
 }
 // Push HEAD to the branch the job runs on, replaying onto whatever other writers pushed meanwhile.
@@ -3083,7 +3106,7 @@ function cmdHousekeeping(root, today, argv, now) {
       `START ${g.job} (${HK_TITLE[g.job]}) ${today.iso} — runner: ${r.runner}${r.url ? ' ' + r.url : ''}`,
       `fired: ${fmtLocal(nowMs)}; ${g.reason}.`,
       `context: ${ctxPath} (${Buffer.byteLength(ctx)} bytes, the output of bin/harold boot --full). Read it first.`,
-      `Do the ${HK_TITLE[g.job]} as ${L('housekeeping_prompt')} says. Write ${L('daily')}/${today.iso}-${g.job}.md (it is the record that the job ran), then run: ${CLI(root)} housekeeping finish`,
+      `Do the ${HK_TITLE[g.job]} as ${L('housekeeping_prompt')} says. Write ${hkNote(today.iso, g.job)} (it is the record that the job ran), then run: ${CLI(root)} housekeeping finish`,
     ].join('\n'));
     warnTz(); return 0;
   }

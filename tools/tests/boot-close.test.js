@@ -83,6 +83,7 @@ test('over budget, boot cuts its lowest-priority sections to a pointer line, nev
   assert.doesNotMatch(b.out, /CONTEXT GATE/);
   assert.match(b.out, /# HAROLD BOOTED/);
   assert.match(b.out, /## Exit condition: filing/);
+  assert.match(b.out, /\(daily\/\d{4}-\d{2}-\d{2} <Session Name>\.md\) must exist/, 'the daily note is named as written, date first');
   assert.match(b.out, /^Alerts: .*bin\/harold alerts$/m, 'the alerts section became its pointer');
   assert.doesNotMatch(b.out, /## Alerts — worked out/, 'the full alerts section is gone, only its pointer remains');
 });

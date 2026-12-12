@@ -175,12 +175,24 @@ test('cold lists active or pending people past their warmth limit; boot prints t
 
 test('file daily: a new note gets the daily format\'s skeleton, and each line lands at the end of What Was Done', () => {
   const w = workspace();
-  const rel = run(w, ['file', 'daily', 'probe', '- first thing']).out.trim();
-  run(w, ['file', 'daily', 'probe', '- second thing']);
+  const rel = run(w, ['file', 'daily', 'Probe Session', '- first thing']).out.trim();
+  assert.match(rel, /^daily\/\d{4}-\d{2}-\d{2} Probe Session\.md$/, 'named as written, date first');
+  assert.strictEqual(run(w, ['file', 'daily', 'probe session', '- second thing']).out.trim(), rel, 'the same name in other capitals is the same note');
   const t = read(w, rel);
-  assert.match(t, /^---\ntags: \[daily\]\ndate: \d{4}-\d{2}-\d{2}\nsession: probe\nproject:\n---\n/);
+  assert.match(t, /^---\ntags: \[daily\]\ndate: \d{4}-\d{2}-\d{2}\nsession: Probe Session\nproject:\n---\n# \d{4}-\d{2}-\d{2} — Probe Session\n/);
   assert.deepStrictEqual(t.match(/^## .+$/gm), ['## What Was Done', '## Contacts Touched', '## Files Changed', '## Next']);
   assert.match(t, /## What Was Done\n\n- first thing\n- second thing\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- none\n\n## Next\n\n- none\n$/);
+});
+
+test('file daily: today\'s note under the old lowercase-hyphen name is kept and added to, never doubled', () => {
+  const w = workspace();
+  const old = `daily/${w.today}-probe-run.md`;
+  fs.writeFileSync(path.join(w.ws, old), `---\ntags: [daily]\ndate: ${w.today}\nsession: probe-run\nproject:\n---\n# ${w.today} — probe-run\n\n## What Was Done\n\n- earlier\n`);
+  assert.strictEqual(run(w, ['file', 'daily', 'Probe Run', '- later']).out.trim(), old);
+  assert.strictEqual(run(w, ['file', 'daily', 'probe-run', '- last']).out.trim(), old);
+  assert.match(read(w, old), /- earlier\n- later\n- last\n$/);
+  assert.deepStrictEqual(fs.readdirSync(path.join(w.ws, 'daily')).filter(f => f.startsWith(w.today)), [`${w.today}-probe-run.md`]);
+  assert.match(run(w, ['file', 'daily', 'A/B: test #2?', '- x']).out.trim(), new RegExp(`^daily/${w.today} A B - test 2\\.md$`), 'a colon becomes a dash; characters no file system or wikilink allows become spaces');
 });
 
 test('file contact: a new card has no empty role, a Timeline line keeps a blank line before the next section, and a contact task names its project or says it has none', () => {

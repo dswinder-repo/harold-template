@@ -380,6 +380,19 @@ test('follow-through: a meeting note with a complete record and an updated page 
   assert.doesNotMatch(run(w, ['close']).out, /Follow-through/);
 });
 
+test('names as written: a meeting note and daily notes named date first, with spaces and capitals, count like the old names', () => {
+  const w = workspace();
+  put(w, 'meetings/2026-12-05 Atlas Call.md', MEETING);
+  put(w, 'projects/Atlas/Atlas.md', page('2026-12-05'));
+  put(w, 'daily/2026-12-06 Playbook Runs.md', `---\ntags: [daily]\ndate: 2026-12-06\nproject: Atlas\n---\n\n# 2026-12-06 — Playbook Runs\n${RECORD('meeting-debrief')}`);
+  const bare = run(w, ['close']);
+  assert.match(bare.out, new RegExp(`no daily note for ${w.today} was written or updated today\\. Write .*daily/${w.today} <Session Name>\\.md`));
+  put(w, `daily/${w.today} Chief of Staff.md`, `---\ntags: [daily]\ndate: ${w.today}\nproject: global\n---\n\n# ${w.today} — Chief of Staff\n\nWorked.\n`);
+  const r = run(w, ['close']);
+  assert.doesNotMatch(r.out, /Follow-through|no daily note/);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+});
+
 test('follow-through: a meeting note whose project page was not updated since the meeting is warned', () => {
   const w = workspace();
   put(w, 'meetings/2026-12-05-atlas-call.md', MEETING);

@@ -114,15 +114,24 @@ test('start: the audit runs once on its day; a second start keeps it; a job with
   const r = harold(w, ['housekeeping', 'start'], env);
   assert.strictEqual(r.code, 0, r.out + r.err);
   assert.match(r.out, /^START full-audit \(FULL AUDIT\) 2026-10-15/);
+  assert.match(r.out, /Write daily\/2026-10-15 Full Audit\.md \(it is the record that the job ran\)/);
   assert.match(r.gh, /due=true/); assert.match(r.gh, /job=full-audit/);
   const ctx = fs.readFileSync(path.join(w.ws, 'office/logs/.housekeeping-context.md'), 'utf8');
   assert.ok(ctx.length > 1000);
   const again = harold(w, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-10-15T01:05:00' });
   assert.match(again.out, /^START \(already started .*\) — job: full-audit/);
   clearJob(w);
-  harold(w, ['file', 'daily', 'full-audit', 'Scan done.'], env);   // the daily note is the record that the job ran
+  harold(w, ['file', 'daily', 'Full Audit', 'Scan done.'], env);   // the daily note is the record that the job ran
   const done = harold(w, ['housekeeping', 'start'], { ...env, HAROLD_NOW: '2026-10-15T07:00:00' });
   assert.match(done.out, /^NOT DUE: .*full-audit: already done today \(2026-10-15\)/);
+  clearJob(w);
+});
+
+test('a job\'s daily note under the old name (date-full-audit) still counts as the record that it ran', () => {
+  const env = { HAROLD_TZ: 'America/Chicago', HAROLD_NOW: '2026-11-15T07:00:00' };
+  fs.writeFileSync(path.join(w.ws, 'daily/2026-11-15-full-audit.md'), '---\ntags: [daily]\ndate: 2026-11-15\n---\n# 2026-11-15 — full-audit\n\nScan done.\n');
+  assert.match(harold(w, ['housekeeping', 'start'], env).out, /^NOT DUE: .*full-audit: already done today \(2026-11-15\)/);
+  fs.rmSync(path.join(w.ws, 'daily/2026-11-15-full-audit.md'));
   clearJob(w);
 });
 
@@ -152,13 +161,13 @@ test('finish: refuses until the daily note is written, then commits everything e
   assert.strictEqual(early.code, 2);
   assert.match(early.out, /no daily note/);
   fs.appendFileSync(path.join(x.ws, 'office/facts.md'), '\n- Audit checked a fact.\n');
-  harold(x, ['file', 'daily', 'full-audit', 'Checked alerts, events, names.'], env);
+  harold(x, ['file', 'daily', 'Full Audit', 'Checked alerts, events, names.'], env);
   const ok = harold(x, ['housekeeping', 'finish'], env);
   assert.strictEqual(ok.code, 0, ok.out + ok.err);
   assert.match(ok.out, /^FINISH ok: full-audit 2026-10-01, \d+ file\(s\) committed locally/);
   const files = x.git('show', '--name-only', '--format=%s', 'HEAD').stdout;
   assert.match(files, /^chore\(housekeeping\): full-audit 2026-10-01/);
-  assert.match(files, /office\/facts\.md/); assert.match(files, /daily\/2026-10-01-full-audit\.md/);
+  assert.match(files, /office\/facts\.md/); assert.match(files, /daily\/2026-10-01 Full Audit\.md/);
   assert.doesNotMatch(files, /housekeeping-job|housekeeping-context/);
   assert.match(harold(x, ['housekeeping', 'finish'], env).out, /already saved/);
 });
