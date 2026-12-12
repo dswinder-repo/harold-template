@@ -7,8 +7,8 @@
  *   node --test tests/harnesses.test.js
  *
  * Same method as tests/hooks.test.js: each workspace is a throwaway copy of this repository with HOME pointed at
- * an empty directory. The input is what each tool documents (or, where its source is the documentation, what that
- * source sends); the assertions are on what each tool documents accepting back. The plugins are loaded with a stand-in
+ * an empty directory. The input is what each harness documents (or, where its source is the documentation, what that
+ * source sends); the assertions are on what each harness documents accepting back. The plugins are loaded with a stand-in
  * for the host API. These tests prove Harold's side of each contract; they do not run the tools themselves.
  */
 'use strict';
@@ -59,7 +59,7 @@ function daily(w) { fs.writeFileSync(path.join(w.ws, `daily/${w.today}-hook-test
 const stateOf = (w, id) => JSON.parse(fs.readFileSync(path.join(w.ws, `office/logs/.sessions/${id}.json`), 'utf8'));
 async function until(fn, ms = 15000) { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; }
 
-// What each tool sends on stdin (field names from its documentation or source).
+// What each harness sends on stdin (field names from its documentation or source).
 const antigravity = (event, id, extra = {}) => ({ conversationId: id, workspacePaths: ['/tmp'], transcriptPath: '/tmp/t.json', artifactDirectoryPath: '/tmp/a', modelName: 'm', lastUserInput: 'hi', hookEventName: event, cwd: '/tmp', ...extra });
 const qwen = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: event, timestamp: new Date().toISOString(), permission_mode: 'default', ...extra });
 const grok = (event, id, extra = {}) => ({ hookEventName: event.replace(/[A-Z]/g, (c, i) => (i ? '_' : '') + c.toLowerCase()), hook_event_name: event, sessionId: id, session_id: id, cwd: '/tmp', workspaceRoot: '/tmp', timestamp: new Date().toISOString(), ...extra });

@@ -15,7 +15,7 @@ Open an issue with the **Bug report** form. Say what you ran, what you expected 
 
 ## Ask for Wiring for Another Harness
 
-Harold is wired for nine harnesses: Claude Code, Codex, Antigravity, Grok Build, Qwen Code, Kimi Code, Amp, Hermes Agent and OpenClaw (the table is in `office/harness-wiring.md`). To ask for another harness, open an issue with the **Harness or tool request** form and link the tool's documentation for session hooks or plugins.
+Harold is wired for nine harnesses: Claude Code, Codex, Antigravity, Grok Build, Qwen Code, Kimi Code, Amp, Hermes Agent and OpenClaw (the table is in `office/harness-wiring.md`). To ask for another harness, open an issue with the **Harness request** form and link the harness's documentation for session hooks or plugins.
 
 ## Propose a Change
 

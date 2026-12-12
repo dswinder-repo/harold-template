@@ -6,7 +6,7 @@
  *
  * Each workspace is a throwaway copy of this repository (its own git repo, no remote), with HOME
  * pointed at an empty directory so no real ~/.harold/env credentials are read. The
- * hook input is what each tool documents sending on stdin; the assertions are on what each tool
+ * hook input is what each harness documents sending on stdin; the assertions are on what each harness
  * documents accepting back:
  *   Claude Code, Codex  SessionStart: plain stdout. Stop: {} or {"decision":"block","reason"}.
  *   Grok Build desktop           sessionStart: {"additional_context"}. stop: {} or {"followup_message"}.
@@ -53,7 +53,7 @@ function run(w, args, input, env = {}) {
 }
 const json = r => { try { return JSON.parse(r.out); } catch (e) { throw new Error(`not JSON (exit ${r.code}): ${r.out.slice(0, 300)} ${r.err.slice(0, 300)}`); } };
 
-// What each tool sends (field names from their hook documentation).
+// What each harness sends (field names from their hook documentation).
 const claude = (event, id, extra = {}) => ({ session_id: id, transcript_path: '/tmp/t.jsonl', cwd: '/tmp', hook_event_name: event, permission_mode: 'default', ...extra });
 const codex = (event, id, extra = {}) => ({ session_id: id, transcript_path: null, cwd: '/tmp', hook_event_name: event, model: 'gpt-5', ...(event === 'Stop' ? { turn_id: 't1', stop_hook_active: false, last_assistant_message: 'ok' } : {}), ...extra });
 const cursorBase = (event, id) => ({ conversation_id: id, generation_id: 'g1', model: 'm', hook_event_name: event, cursor_version: '2.1.0', workspace_roots: ['/tmp'], user_email: null, transcript_path: null });
@@ -297,7 +297,7 @@ test('The shipped hook files parse and point every event at bin/harold with the 
   for (const [ev, sub] of [['sessionStart', 'boot'], ['stop', 'close'], ['sessionEnd', 'close --final']]) assert.ok(cu.hooks[ev][0].command.includes(`/bin/harold" ${sub} --via=grok-desktop`), `cursor ${ev}`);
 });
 
-test('The hook commands resolve the workspace from a subfolder, with and without the tool’s project variable', () => {
+test('The hook commands resolve the workspace from a subfolder, with and without the harness’s project variable', () => {
   const w = workspace();
   const sub = path.join(w.ws, 'people');
   const cmds = [

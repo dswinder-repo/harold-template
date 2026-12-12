@@ -14,7 +14,7 @@ Harold is a framework: records, roles, playbooks and a constitution, plus a smal
 - **One step at a time, in order.** Say what the step is for in one sentence, ask what you need, do it, confirm it in one line, and move on.
 - **Say this early, in plain words:** Harold saves the operator's work by committing it with git and pushing it to their own private repository at the end of every turn. That repository will hold their working life (people, meetings, decisions), so it must be private, and it must be theirs.
 - **If the operator stops partway,** the next session picks up where this one left off: `bin/harold check` names what is still missing, and this playbook resumes at the first unfinished step.
-- **You need a shell.** Setup needs to run commands, on the operator's computer or in a cloud session. On a computer, git, Node 18 or newer and Python 3.8 or newer must be installed (help the operator install whichever is missing); cloud sessions usually have them. If your tool can only chat, say so and ask the operator to paste the same instruction into a harness that can run commands.
+- **You need a shell.** Setup needs to run commands, on the operator's computer or in a cloud session. On a computer, git, Node 18 or newer and Python 3.8 or newer must be installed (help the operator install whichever is missing); cloud sessions usually have them. If your harness can only chat, say so and ask the operator to paste the same instruction into a harness that can run commands.
 
 ### 1. Where Harold Lives, and a Private Copy
 
