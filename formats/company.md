@@ -1,6 +1,6 @@
 ---
 tags: [company]
-type:        # vc | angel | pe | family-office | partner | accelerator | customer | other (economic development bodies are partners with an ecosystem label)
+type:        # vc | angel | pe | family-office | partner | accelerator | customer | other
 location:
 website:
 status:      # active | watching | dormant | archived

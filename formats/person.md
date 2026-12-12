@@ -1,7 +1,7 @@
 ---
 tags: [person]
 type:          # exactly one: investor | partner | founder | team | other. Older cards say `category:`; both are read
-labels: []     # any number of extra tags, e.g. [ecosystem, board]. Never a copy of the type
+labels: []     # any number of extra tags, e.g. [advisor, board]. Never a copy of the type
 company:       # [[Company]] link
 role:
 location:
