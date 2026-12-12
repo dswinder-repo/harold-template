@@ -6,7 +6,7 @@ Thank you for helping improve Harold. This page covers how to report a problem, 
 
 - **Never paste your own workspace content.** Your Harold workspace holds your notes, contacts and settings. An issue or pull request is public. Describe the problem in general terms, and strip names, keys and anything private from logs.
 - **Keep to Harold's machinery.** A contribution changes how Harold works for everyone: its structure, playbooks, boot and close, the checks, or the harness wiring. Your own notes, settings and preferences stay in your workspace.
-- **Harold works on any model and every supported harness.** A change must not favour or assume one harness or model. Name a tool only where it is wiring, listed alongside the others Harold supports.
+- **Harold works the same in every supported harness, with whichever model it runs.** A change must not favour or assume one harness or model. Name a tool only where it is wiring, listed alongside the others Harold supports.
 - **Only what every user needs.** A change goes in only if you can say why every Harold user needs it. Anything that only makes sense for one person's way of working belongs in that person's own copy.
 
 ## Report a Problem
@@ -20,7 +20,7 @@ Harold is wired for nine harnesses: Claude Code, Codex, Antigravity, Grok Build,
 ## Propose a Change
 
 1. Fork this repository and make the change on a branch of your fork. Never make it in your own workspace, which holds your private content.
-2. Run the tests: `node --test tools/tests/*.test.js` and `python3 -m pytest tools/tests/`.
+2. Run the tests: `node --test tools/tests/*.test.js` and `python3 -m unittest discover -s tools/tests -p 'test_*.py'`.
 3. Open a pull request against `main`. Say what the change does and why every Harold user needs it.
 
 Nothing reaches `main` except through a reviewed pull request. Changes to the documentation site are made separately; mention in your pull request if the docs would need to change too.

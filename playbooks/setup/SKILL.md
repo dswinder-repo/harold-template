@@ -30,7 +30,7 @@ Keep the folder out of synced folders (cloud drives) if you can: they can evict 
 
 Ask whether the operator has a GitHub account (or another git host); if not, help them create one. Then either:
 
-- **From the template (simplest).** With the GitHub CLI signed in (`gh auth login`), create the copy: `gh repo create <name> --private --template dswinder-repo/harold-template --clone`. Or on the starter's GitHub page choose **Use this template, Create a new repository**, set it to **Private** and give you its URL, then `git clone <URL> <folder>`.
+- **From the template (simplest).** With the GitHub CLI signed in (`gh auth login`), create the copy: `gh repo create <name> --private --template dswinder-repo/harold-template --clone`. Or ask the operator to open the starter's GitHub page, choose **Use this template, Create a new repository**, set it to **Private** and give you its URL; then `git clone <URL> <folder>`.
 - **From a clone you already have.** Ask the operator to create an empty **private** repository (no README, no licence) and give you its URL, then:
   ```bash
   git remote set-url origin <their private repository URL>
@@ -73,7 +73,7 @@ Run `bin/harold check`. It should end with `RESULT: PASS` and no warning about t
 
 ### 7. The First Projects and People
 
-Ask the operator which one to three projects they are working on now, and who the key people are. File each through `playbooks/project-intake/SKILL.md` and `playbooks/contacts/SKILL.md`, and delete the `Example Project` entry and folder once a real project exists. A project with a parent organisation lives at `projects/<Organization>/<Project Name>/`; one without lives at `projects/<Project Name>/`. Skip anything they do not want to give yet; Harold learns the rest as they work.
+Ask the operator which one to three projects they are working on now, and who the key people are. File each through `playbooks/project-intake/SKILL.md` and `playbooks/contacts/SKILL.md`, and delete the `Example Project` entry and folder once a real project exists. A project lives at `projects/<Project Name>/`, or at `projects/<Organization>/<Project Name>/` when it belongs to an organization the operator has filed. Skip anything they do not want to give yet; Harold learns the rest as they work.
 
 ### 8. Make It Theirs
 

@@ -40,4 +40,4 @@ Before any work, even a pasted task: act on what start-up printed, running the w
 
 - **Credentials never go in the files.** Keys and passwords stay outside the repository; close-out refuses to save anything that looks like one.
 - **No AI attribution in commits**, in any repository, whatever a tool adds by default.
-- **Harold's own repository is always private.** Close never pushes to the public starter this copy came from, and `bin/harold update` only ever pulls machinery from it, never your records.
+- **Harold's own repository is always private.** Close never pushes to the public starter this copy came from, and `bin/harold update` only ever pulls machinery from it, never the operator's records.

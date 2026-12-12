@@ -1,6 +1,6 @@
 # Harold plugin for OpenClaw
 
-OpenClaw does not run Claude-style hook files (its bundle loader detects `hooks/hooks.json` but never executes it), so this native plugin runs `bin/harold` at the same points:
+OpenClaw does not run hook files in the Claude Code format (its bundle loader detects `hooks/hooks.json` but never executes it), so this native plugin runs `bin/harold` at the same points:
 
 | OpenClaw hook | Harold |
 |---|---|
@@ -9,7 +9,7 @@ OpenClaw does not run Claude-style hook files (its bundle loader detects `hooks/
 | `agent_end` | `bin/harold close` again, for runtimes without a finalize step (a no-op right after a clean close) |
 | `session_end` | `bin/harold close --final`, detached (shutdown gives `session_end` two seconds) |
 
-**Install** (on the Gateway host; OpenClaw itself needs the Node version its own documentation names, newer than the Node 22 Harold needs):
+**Install** (on the Gateway host; OpenClaw itself needs the Node version its own documentation names; Harold needs Node 18 or newer):
 
 ```bash
 openclaw plugins install --link /ABSOLUTE/PATH/TO/your-harold-workspace/tools/harnesses/openclaw

@@ -1,6 +1,6 @@
 ---
 tags: [project]
-status: active        # active | paused | archived
+status:               # blank, or archived when the project ends (whether it is active is worked out by bin/harold pulse)
 type:                 # organisation | venture | workstream | personal | tool
 parent:               # slug of the parent project or organization, if any
 folder: {{path/relative/to/workspace}}
@@ -47,12 +47,12 @@ _Updated {{YYYY-MM-DD HH:MM}} UTC by {{who}}_
 
 - **{{DD Mon}}** — {{one sentence: what was achieved that day, and what the operator asked for or set}}
 
-<!-- FORMAT: project card. Copy only the skeleton above, never this block.
+<!-- FORMAT: project page. Copy only the skeleton above, never this block.
 
-The card tells the project's story: what it is, where it stands, how it works now and what has happened. The operator's
+The page tells the project's story: what it is, where it stands, how it works now and what has happened. The operator's
 direction is part of that story, recorded where it belongs, never as a separate list of decisions and never ranked
 above other information. The operator may think out loud: only a clear yes or a clear instruction
-changes the card; a question, idea or passing remark does not.
+changes the page; a question, idea or passing remark does not.
 
 Sections, in this order, and nothing else:
 - Title paragraph (max 80 words): what it is, for whom, why. Rewritten when the project's nature changes.
@@ -74,8 +74,8 @@ Sections, in this order, and nothing else:
   heartbeats live word for word in archive/projects/<slug>-YYYY-MM.md (written with each heartbeat), linked
   under the History heading.
 
-Not on the card: test numbers, commit hashes, session IDs (other than `manager:`), branch names, long specs (they go in files in the project's folder;
-"Detail" and Details point there; code details stay with the code). Total card: aim for under 120 lines.
+Not on the page: test numbers, commit hashes, session IDs (other than `manager:`), branch names, long specs (they go in files in the project's folder;
+"Detail" and Details point there; code details stay with the code). Whole page: aim for under 120 lines.
 
 Example:
 

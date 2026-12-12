@@ -4,15 +4,15 @@ Every record in Harold follows the format for its type, and every role and playb
 
 | Record | Lives in | Template |
 |---|---|---|
-| Project page | `projects/<Organization>/<Project>/<Project>.md`, named after the project (the map entry's `card:`) | `project.md` |
+| Project page | `projects/<Project>/<Project>.md` (or `projects/<Organization>/<Project>/<Project>.md` inside an organization), named after the project (the map entry's `card:`) | `project.md` |
 | Person | `people/<Full Name>.md` | `person.md` |
 | Company | `companies/<Name>.md` | `company.md` |
 | Task (a blocker is a task too) | `tasks/<Short title>.md` | `task.md` |
 | Meeting | `meetings/YYYY-MM-DD-<slug>.md`, unique; `project:` names the main project and `projects:` any others | `meeting.md` |
-| Intel | `research/<topic-slug>.md`; `project:` and `projects:` name the projects it serves | `intel.md` |
+| Research note | `research/<topic-slug>.md`; `project:` and `projects:` name the projects it serves | `intel.md` |
 | Daily note | `daily/YYYY-MM-DD-<slug>.md` | `daily.md` |
 | Role (a standing identity's job description and rules) | `roles/<name>.md` | `role.md` |
-| Playbook (a kind of work any agent uses) | `playbooks/<name>/SKILL.md` | `playbook.md` |
+| Playbook (how a kind of recurring work is done, whatever the role) | `playbooks/<name>/SKILL.md` | `playbook.md` |
 
 ## Rules for Every Record
 
@@ -23,4 +23,4 @@ Every record in Harold follows the format for its type, and every role and playb
 5. **Stay within budget.** Each format gives section lengths. Detail beyond that lives in the project's own repo or files, linked by path; the record says where.
 6. **Frontmatter is the index.** Fill every field the template has; set `last_updated` on every edit; `project:` names a project from `office/projects.md` or `global`.
 7. **What changed goes in the daily note,** not in the record. The record shows the result.
-8. **No decision records.** There is no separate list or note of the operator's decisions: their direction is recorded in the record it belongs to (usually the project card) as part of its story, and no piece of their information ranks above another.
+8. **No decision records.** There is no separate list or note of the operator's decisions: their direction is recorded in the record it belongs to (usually the project page) as part of its story, and no piece of their information ranks above another.

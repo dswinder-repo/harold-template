@@ -39,7 +39,7 @@ When editing **any** of the files below, check the cascade column. If the field 
 | Field | Authoritative Source | Also Appears In | Cascade |
 |-------|---------------------|-----------------|---------|
 | Contact names & roles | the person and company cards (`people/`, `companies/`) | Project pages, task list | The cards are the master roster. Project pages reference relevant contacts. |
-| Contact spelling | `playbooks/clean-up-audit/SKILL.md` (Step 2 error table) | All files | When misspelling found → fix everywhere → add pattern to health check Step 2 |
+| Contact spelling | `playbooks/clean-up-audit/SKILL.md` (Step 2 error table) | All files | When misspelling found → fix everywhere → add the pattern to the clean-up audit's Step 2 table |
 | New contacts | the person card (`people/`) | The company card, relevant project page | Create the person card → add to the company card → add to the project page if project-specific |
 
 **Validation rule:** Names on project pages should match the person card's spelling exactly.

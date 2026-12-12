@@ -8,29 +8,29 @@ Most assistant errors are skipped lookups, each cheap to prevent and expensive t
 
 ## Steps
 
-### 1. Names, titles and organizations
+### 1. Names, Titles and Organizations
 
 Before using any person, company, title or event name:
 
 - [ ] **Is it spelled correctly?** Check the card first: `bin/harold search "<name>"`, then `people/` and `companies/`.
 - [ ] **Does the card agree?** Look the person up (`bin/harold search "<name>"`). The person card and the company card must match on name, title (`role`) and organization (`company`). If they disagree and the evidence settles which is right, fix the card first (the most important update), then the rest; if it does not, say so and ask which is right. Never pick one silently.
 - [ ] **Do I actually know what this is?** If not, research it before continuing. Unknown name or entity = stop and research before continuing.
-- [ ] **Is it a known contact?** Search the cards and the records before treating anyone as new; also the project's own contact lists and investor indexes (`bin/harold where <project>` finds the project, and its page has a "Where to Look" section) and the project pages.
+- [ ] **Is it a known contact?** Search the cards and the records before treating anyone as new; also the project pages and any contact lists or investor indexes in the project's `documents/` (`bin/harold where <project>` finds the project).
 - [ ] **Did the input come from transcription or voice?** Names from transcripts are frequently wrong. Verify every one.
 
 **If data is missing:** no person card means the name is unverified. Either research it or mark it in the output as unverified (for example `Jane Doe [spelling unverified]`). Never present a guessed spelling as fact.
 
-### 2. Cross-reference (news and intel)
+### 2. Cross-Reference News and Intel
 
 When presenting news or market intel, don't just report it: connect it to what the knowledge base already knows.
 
-- [ ] **Does it relate to an existing partnership, agreement or relationship?** Search the records (`bin/harold search "<company or topic>"`), and the partnership documents in the project's own folders (the project's "Where to Look" section names them).
+- [ ] **Does it relate to an existing partnership, agreement or relationship?** Search the records (`bin/harold search "<company or topic>"`), and the partnership documents in the project's `documents/`.
 - [ ] **Does it affect an upcoming event?** Check the calendar.
 - [ ] **Does it touch an active project?** Check `office/projects.md` (or `bin/harold where <topic>`) and `bin/harold pulse`.
 - [ ] **Is there a second-order connection?** Think about a live project, open task, person or upcoming meeting it touches indirectly, and open Blocker tasks (`bin/harold task list`, titles starting "Blocker:").
 - [ ] **Hand the news or intel to `playbooks/analyst/SKILL.md`, every time:** the analyst decides whether it changes any record, and applies it.
 
-### 3. Dates and timelines
+### 3. Dates and Timelines
 
 Before using any date reference:
 
@@ -43,7 +43,7 @@ Before using any date reference:
 
 **If data is missing:** if the date cannot be verified, say "date unverified" in the output rather than guessing.
 
-### 4. Context and location
+### 4. Context and Location
 
 Before stating where someone is or what they are doing, or making a location- or availability-based suggestion:
 
@@ -52,7 +52,7 @@ Before stating where someone is or what they are doing, or making a location- or
 - [ ] **Check `bin/harold alerts`** for time-bound context (deadlines, follow-ups, blockers).
 - [ ] **Don't assume.** If you are not certain, say so or look it up.
 
-### 5. Facts and grounding
+### 5. Facts and Grounding
 
 Before stating a figure, metric or claim (no uncited numbers; no inference dressed as fact):
 
@@ -62,18 +62,18 @@ Before stating a figure, metric or claim (no uncited numbers; no inference dress
 
 **If data is missing:** look it up; if it truly cannot be found, say so and leave it out. Never fill the gap from memory, even with a caveat.
 
-### 6. File categorization
+### 6. Where Files Go
 
 Before creating or filing any document, think the categorization through:
 
 - [ ] **Which project does it belong to?** Resolve the folder through `office/projects.md` (`bin/harold where <topic>`). Never hard-code a project path.
-- [ ] **Project-specific or cross-project?** Project-specific goes to that project's folder; cross-project goes to the shared location `office/projects.md` names (a project that has a shared `General/` folder says so in its "Where to Look" section).
-- [ ] **Committed event or one under consideration?** Committed → on the calendar, with a prep task. Considering → noted as such, not in the upcoming table.
+- [ ] **Project-specific or cross-project?** A project's documents and files go in its folder (`documents/` or `assets/`); meeting and research notes go in the shared `meetings/` and `research/` homes, with `project:` naming the main project and `projects:` the others, or `project: global` when no project owns them.
+- [ ] **Committed event or one under consideration?** Committed → on the calendar, with a prep task. Considering → noted as such in its project's records, not on the calendar.
 - [ ] **Does the task card match the filing location?** A cross-project brief should not hang off a single project's task.
 
 **If data is missing:** if `bin/harold where` returns nothing, or reports "no clear match" (exit 3, `confident: false`), ask the operator one closed question about where it belongs, then add their answer as an alias in `office/projects.md`.
 
-### 7. Email and message drafts
+### 7. Email and Message Drafts
 
 Before presenting any draft (follow-ups must reference real dates and real content from the original outreach):
 
@@ -89,13 +89,13 @@ Before presenting any draft (follow-ups must reference real dates and real conte
 - [ ] **Is the most important thing first?**
 - [ ] **Are open questions and unverified items called out at the end,** not buried in the middle?
 
-### 9. Where errors are recorded (when the operator corrects something)
+### 9. When the Operator Corrects Something
 
 Act on a correction in the same turn, before any other work. A record fix (a wrong name, title, date or detail) is fixed everywhere it appears and recorded nowhere else. Anything else is fixed in the work at hand, and nothing the operator says in the moment becomes a rule. If a correction suggests Harold itself should work differently, the Chief of Staff proposes that to them and changes it only on their yes (`AGENTS.md` → Harold changes only when the operator decides). Do not keep an error log.
 
 ## Rules That Apply Throughout
 
-- **Always run before:** presenting a morning brief or daily brief; drafting emails or outreach; presenting research findings; writing meeting prep; filing new documents; presenting news with strategic callouts. It runs before task-specific playbooks finish their output: task playbook (gather + draft) → pre-flight verification → output.
+- **Always run before:** presenting a morning brief or daily brief; drafting emails or outreach; presenting research findings; writing meeting prep; filing new documents; presenting news with strategic callouts. It runs before task-specific playbooks finish their output: task playbook (gather and draft) → pre-flight checks → output.
 - **Quick version (for simple outputs):**
   1. Any unknown names? → Verify against the records first.
   2. Any dates? → Verify against the system date.

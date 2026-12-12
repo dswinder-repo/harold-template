@@ -27,7 +27,7 @@ One card per task in `tasks/`, named after a short readable title; the `id` in t
 - The `id` is unique. `bin/harold task create` pulls first and takes the highest id in `tasks/` and `archive/tasks/` plus one. If two sessions still pick the same id, `bin/harold check` fails and names both cards, and `bin/harold close` gives the card this session added (never one already on the remote) the next free id, updates any `blocked_by` in this session's new cards that named it, and says so. If it cannot tell which card is newer it reports the duplicate and changes nothing; renumber one by hand.
 - **Blockers are tasks.** Something a task is waiting on is a task card titled "Blocker: waiting on <who or what> for <task>", under the same project, with what is stuck and why in its body. The held-up task names it in `blocked_by` by its H-n ref; any task may be named there, not only a Blocker task. When a Blocker task is done or cancelled, clear `blocked_by` on the tasks it held up in the same turn. One open more than 7 days is chased by the Chief of Staff's check-in (`roles/chief-of-staff.md` → The Check-In).
 - Closing a task sets status to done or cancelled and fills `completed`.
-- Task signals update the card in the same turn, before any other work "done", "finished", "shipped" mean done; "started", "working on" mean in progress; "blocked", "waiting on", "paused" mean a note on the task plus a Blocker task named in its `blocked_by`; a new task is created under its most specific project; a priority or due-date change updates the field. Find the task by title or context, then confirm in a few words ("✓ Marked H-n done") without over-explaining.
+- Task signals update the card in the same turn, before any other work: "done", "finished", "shipped" mean done; "started", "working on" mean in progress; "blocked", "waiting on", "paused" mean a note on the task plus a Blocker task named in its `blocked_by`; a new task is created under its most specific project; a priority or due-date change updates the field. Find the task by title or context, then confirm in a few words ("✓ Marked H-n done") without over-explaining.
 - **A question for the operator** is a task whose title starts `[question]` followed by the question in one plain sentence; `bin/harold boot` and `bin/harold alerts` list them. Its body takes this form:
   ```
   [question] <the question in one plain sentence>
@@ -37,7 +37,7 @@ One card per task in `tasks/`, named after a short readable title; the `id` in t
   Options: First option || Second option (recommended) || Third option
   Asked by: <Project> : PM
   ```
-- When a milestone is done, close the cascade: close the task, change *Pending* to the completion date in the project page's milestones, close any Blocker task it was behind and clear `blocked_by` on the tasks that named it, and confirm briefly. Triggers: "done", "finished", "we got [X]", "[X] is live", or the monthly health check finding closed tasks with trailing context.
+- When a milestone is done, close the cascade: close the task, change *Pending* to the completion date in the project page's milestones, close any Blocker task it was behind and clear `blocked_by` on the tasks that named it, and confirm briefly. Triggers: "done", "finished", "we got [X]", "[X] is live", or the clean-up audit finding closed tasks with trailing context.
 
 Example:
 
@@ -56,5 +56,5 @@ completed:
 ---
 # Year 1 budget breakdown
 
-Split the budget between the group and Kenya, personnel and other spend.
+Split the year 1 budget into personnel and other spend, by quarter.
 -->

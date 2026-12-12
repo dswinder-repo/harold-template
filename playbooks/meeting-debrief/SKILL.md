@@ -4,7 +4,7 @@ description: "Capture a meeting's or event's outcomes in its one meeting note, t
 ---
 # Playbook: Meeting Debrief
 
-The operator may give raw notes, a transcript (Granola, Little Bird, Otter or similar), a recording (transcribe it first), an unstructured dump or a forwarded email. Process whatever is given, then ask only for the gaps.
+The operator may give raw notes, a transcript from a meeting note-taker, a recording (transcribe it first), an unstructured dump or a forwarded email. Process whatever is given, then ask only for the gaps.
 
 ## Steps
 
@@ -16,7 +16,7 @@ The operator may give raw notes, a transcript (Granola, Little Bird, Otter or si
 3. **Ask only for the gaps.** Never re-ask what the input answers. The debrief questions: How did it go (good, meh or rough, plus a sentence or two)? What did you learn? What do they need from us? What do we need from them? What is the next step, and when? For an event, also: what stood out, what surprised you, who was interesting? Pull any day-of notes from that day's daily note.
 4. **Write the meeting note** per `formats/meeting.md`: Summary, Action Items, Key Points and Related, with `[[wiki-links]]` to people, companies and projects. For an event, Key Points also carry **Content** (two or three pieces from the observations, each a topic, format and hook, plus quotes and data points with their source) and **Lessons for Next Time**, so the next edition's prep finds them.
 5. **Hand the people to `playbooks/contacts/SKILL.md`**, every attendee and everyone met: it runs the duplicate check, creates cards for new people, files the interaction on each card (frontmatter, Where Things Stand, Timeline line linking this note, facts learned) and turns every commitment into a task card.
-6. **Write each task ID into the note's `## Action Items`**, one line per commitment: `- [ ] Send the case studies to Jane Doe, due 2026-10-10 (H-42)`. An item that is not a task says why: `(no task: their own action, not the operator's)` or `(no task: an idea, not a commitment)`. `bin/harold close` blocks on an item with neither.
+6. **Write each task ID into the note's `## Action Items`**, one line per commitment: `- [ ] Send the case studies to Jane Doe, due 2026-10-10 (H-42)`. An item that is not a task says why: `(no task: their own action, not the operator's)` or `(no task: an idea, not a commitment)`. `bin/harold close` warns about an item with neither.
 7. **Hand the meeting to `playbooks/analyst/SKILL.md`, every time**, with the list of projects from step 2. The analyst decides what changes and applies it, including each discussed project's page (direction, decisions, progress, next step) and any research.
 8. **Draft the follow-up, if one is owed.** Check first whether earlier outreach exists: a follow-up is built differently from a first contact. Use the templates in `playbooks/meeting-debrief/follow-up-emails.md`. Reference specific points from the conversation and the promised materials, end with a clear next step, use verified dates (never "last week"), a 30-minute default meeting and "we" only for who is actually attending. Run `playbooks/pre-flight-checks/SKILL.md` on it. **Draft only; the operator sends it.**
 9. **Schedule the next touch.** A meeting agreed → the calendar invite. A dated reminder or deadline → a task card with its due date (contacts step 6 creates it). After an event, thank-you notes are due within 48 hours and meeting requests within a week. Mark the meeting's debrief task done.

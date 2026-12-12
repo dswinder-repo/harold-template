@@ -23,11 +23,11 @@ Follow it exactly; do not improvise or merge the steps. It pauses twice on purpo
 1. **Find it.** Boot prints "Today's morning brief draft"; `bin/harold brief status` prints the same. It says one of:
    - **READY** (in this checkout) → read `office/briefs/YYYY-MM-DD.md`.
    - **READY on origin, not in this checkout** → `git -C <root> pull --ff-only`, then read it. If the pull refuses, do not force it: read it with the `git show origin/<branch>:office/briefs/<date>.md` command boot printed, and say the checkout is behind.
-   - **NONE** → run Steps 1 and 2 live. The Chief of Staff hands the gathering to a worker on the model the manager chooses, with its reason, per `AGENTS.md` → "The right model for every job", with a self-contained brief (Step 1's consolidation, weather, calendar, overnight mail, configured intel and analyst callouts; Step 2's system state: tasks, alerts, blockers, project pages). The worker returns the drafted Step 1 and the Step 2 material; the Chief of Staff presents them, asks the questions and runs Step 3.
+   - **NONE** → run Steps 1 and 2 live. The Chief of Staff hands the gathering to a worker on a model it chooses, with its reason, per `AGENTS.md` → "The right model for every job", with a self-contained brief (Step 1's consolidation, weather, calendar, overnight mail, configured intel and analyst callouts; Step 2's system state: tasks, alerts, blockers, project pages). The worker returns the drafted Step 1 and the Step 2 material; the Chief of Staff presents them, asks the questions and runs Step 3.
    - **UNKNOWN** (origin unreachable) → retry once; if it still fails, run live and say why.
 2. **Show a ready draft as written**, headed by one line saying when it was generated (frontmatter `generated`) and the ages of the sources it states. Do not re-run its web searches. Read the alerts fresh (`bin/harold alerts`); refresh anything else only if the operator asks or it is plainly overtaken.
 3. **Still read overnight mail** that arrived after the draft (Step 1, item 6), ask "Anything else I should know today?" and stop, exactly as in Step 1: a draft written without the operator could not ask it.
-4. **Then finish Step 2 from the draft:** process their overnight updates (item 1), add the housekeeping line (item 3.5), adjust the draft's priorities where the overnight input changes them (say what changed and why) and ask "Does this look right?" (item 5). Then Step 3.
+4. **Then finish Step 2 from the draft:** process their overnight updates (item 1), add the housekeeping line (item 3, part 5), adjust the draft's priorities where the overnight input changes them (say what changed and why) and ask "Does this look right?" (item 5). Then Step 3.
 
 ### Step 1: Good Morning (No Tasks or Priorities Yet)
 
@@ -35,7 +35,7 @@ Open with one short line for the day (a holiday, a big meeting, a deadline, the 
 
 1. **Memory consolidation.** Read yesterday's daily notes. Promote anything referenced 3+ times this week to the page of the project it belongs to, if it is clearly load-bearing. If no daily note exists for the last 3+ days, say so and write one at session close.
 2. **Weather:** the forecast for the configured location.
-3. **Calendar:** today's and the coming week's events from every configured calendar, through a calendar connector (Google Calendar, Microsoft 365 or similar). No screenshots and no scripts against one machine's calendar: the brief must work from any harness, including an unattended cloud job. If the connector is missing or fails, say "Calendar unavailable: [reason]" on the first attempt and carry on; never infer the schedule from memory, and never present a day with no meetings as if that were true. If an employer blocks its calendar from connecting, say so and never work around it.
+3. **Calendar:** today's and the coming week's events from every configured calendar, through a calendar connector. No screenshots and no scripts against one machine's calendar: the brief must work in every supported harness, including an unattended cloud job. If the connector is missing or fails, say "Calendar unavailable: [reason]" on the first attempt and carry on; never infer the schedule from memory, and never present a day with no meetings as if that were true. If an employer blocks its calendar from connecting, say so and never work around it.
 4. **Morning intel** (each section optional; drop an unavailable one with a one-line note):
    - **Markets table** (Index/Asset · Price · Change): every configured row, with the exact price from the source; a row without data says "unavailable".
    - **Other sections** (for example sports): in the format the operator chose, limited to their interests.
@@ -63,7 +63,7 @@ Open with one short line for the day (a holiday, a big meeting, a deadline, the 
 
 1. **For each confirmed priority, find its owner.** Resolve its project (`bin/harold where <topic>`) and read the page's `manager:`; check the session is live (the harness's session list, `roles/chief-of-staff.md` → How Each Verb Is Done, per Harness).
 2. **Send it to that project manager** (the harness's message command): the priority as the operator confirmed it, what done looks like today, and links to the records it touches (tasks by H-n ref).
-3. **Where no manager owns it,** launch a worker on the model the manager chooses, with its reason, per `AGENTS.md` → "The right model for every job", with a self-contained brief as `roles/chief-of-staff.md` → Brief and Message PMs describes.
+3. **Where no manager owns it,** launch a worker on a model the Chief of Staff chooses, with its reason, per `AGENTS.md` → "The right model for every job", with a self-contained brief as `roles/chief-of-staff.md` → Brief and Message PMs describes.
 4. **Tell the operator in one line per priority** who has it. The work is theirs from here; they hear back through the managers' reports and the check-in.
 
 ## Rules That Apply Throughout

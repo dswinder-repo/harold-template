@@ -37,12 +37,11 @@ Key facts appear in several files; check they agree and fix downstream files fro
 | Contact names, titles, organizations | the person card and its company card, which must match; if they differ, ask the operator |
 | Key metrics and figures | the company card |
 | Project list and folders | `office/projects.md` |
-| Investor priority tiers (also on task cards and each investor's `outreach.md`) | the project's investor index (its page's "Where to Look") |
-| Financial metrics (also in the investor deck, LOCKED, and each investor's `profile.md`) | the project's own strategy page |
+| Figures in documents sent outside (a deck, a proposal) | the project's own document that holds them, linked from its page's Details |
 
 ### Step 4: Orphaned Files
 
-Find files referenced from nowhere, with no clear purpose, or duplicating another. Check especially the workspace root (only directories belong there; loose deliverables go to their project folder), each organization's `General/` folder, and every `archive/` folder (nothing active should sit there). Move misplaced files, update references, and list true orphans for the operator to confirm deletion.
+Find files referenced from nowhere, with no clear purpose, or duplicating another. Check especially the workspace root (only directories and Harold's own top-level files belong there; loose deliverables go to their project folder), each organization's folder, and every `archive/` folder (nothing active should sit there). Move misplaced files, update references, and list true orphans for the operator to confirm deletion.
 
 ### Step 5: Link Integrity
 
@@ -54,10 +53,10 @@ Compare the task cards (`bin/harold task list`) with the project pages: active t
 
 ### Step 7: Time-Sensitive External References
 
-Programs wind down, regulations change, organizations merge, people move, and a dead source cited in something sent outside damages credibility. Projects that cite outside programs keep a status file for them (the project's "Where to Look" names it), because "zombie" programs (website alive, program defunct) cause credibility problems in investor and partner materials.
+Programs wind down, regulations change, organizations merge, people move, and a dead source cited in something sent outside damages credibility. Projects that cite outside programs keep a status file for them in their `documents/`, because "zombie" programs (website alive, program defunct) cause credibility problems in investor and partner materials.
 
-- A reference or program known to be defunct (:x:) and still cited → remove it, or add a dated historical caveat.
-- One of uncertain status (:warning:) cited without a caveat → add a status note.
+- A reference or program known to be defunct and still cited → remove it, or add a dated historical caveat.
+- One of uncertain status cited without a caveat → add a status note.
 - One not verified in 60+ days → re-verify by web search and record the date; add new programs with their verified date.
 - Search the project folder for each program the status file names (`grep -ri "<program name>" <project folder>`) so a defunct one is never cited as live.
 
@@ -65,10 +64,10 @@ Programs wind down, regulations change, organizations merge, people move, and a 
 
 Tag, link, date and formatting fixes on `people/` cards are housekeeping: they do not change `last_updated`, warmth or status.
 
-- **8a. Orphaned notes** (no incoming links): people, intel and companies nobody links to → link them, or move them to `archive/` if truly orphaned.
-- **8b. Frontmatter.** Each record's frontmatter matches its format in `formats/` (person, company, intel, meeting, daily, task, project); normalize non-standard values (`durable-insight` → `durable`) and add what is missing.
+- **8a. Orphaned notes** (no incoming links): people, companies and research notes nobody links to → link them, or move them to `archive/` if truly orphaned.
+- **8b. Frontmatter.** Each record's frontmatter matches its format in `formats/` (person, company, research, meeting, daily, task, project); normalize non-standard values (`durable-insight` → `durable`) and add what is missing.
 - **8c. Stale daily notes.** Older than 30 days → extract any decision or intel never filed (decisions to their project page, intel through the analyst). Older than 90 days → archive to `archive/daily-YYYY-MM/`, by month.
-- **8d. Superseded intel.** A `timely` intel note past its `expires` date is refreshed or set to `status: superseded` with `superseded_by:` (`formats/intel.md`).
+- **8d. Superseded research.** A `timely` research note past its `expires` date is refreshed or set to `status: superseded` with `superseded_by:` (`formats/intel.md`).
 - **8e. Broken wiki-links.** Create the note if it should exist; otherwise fix the link.
 
 ### Step 9: Card Consistency
@@ -84,7 +83,7 @@ No source sits loose at the workspace root or directly in an organization folder
 
 ### Step 11: Size Budgets
 
-Boot and `bin/harold check` warn when a start-up file is over its character budget (`AGENTS.md` 12k here, `HAROLD_AGENTS_BUDGET` in `office/settings`; default `AGENTS.md` 36k; set under `"size_budgets"` in `tools/jobs/housekeeping.json`).
+Boot and `bin/harold check` warn when a start-up file is over its character budget. `AGENTS.md` defaults to 36,000 characters (`HAROLD_AGENTS_BUDGET` in `office/settings` changes it); other files' budgets are set under `"size_budgets"` in `tools/jobs/housekeeping.json`.
 
 - For each file over budget, move clearly stale sections (superseded, finished, or older than 90 days and not referenced by an active project) into `<same folder>/<name>-archive.md`, leaving a one-line pointer. Never move rules, instructions or anything current; if it cannot get under budget without a judgment call, tell the operator in one line. Nothing is deleted.
 - **`AGENTS.md` is all rules: nothing in it is archived.** Move detail (procedures, tables, definitions, reasons, examples) into the playbook, role or reference file that owns it, leaving a one-line pointer; every rule moved must land somewhere, none dropped or reworded away.

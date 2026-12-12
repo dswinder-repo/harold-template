@@ -44,7 +44,7 @@ Sections, in this order:
   archive/companies/<slug>.md).
 - Related.
 
-Whole card: aim for under 60 lines. Deep research on the company goes in an intel note linked from Related.
+Whole card: aim for under 60 lines. Deep research on the company goes in a research note linked from Related.
 
 Example:
 

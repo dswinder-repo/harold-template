@@ -28,9 +28,9 @@ When you finish, write this checklist into today's daily note under '## Playbook
 
 <!-- FORMAT: playbook. Copy only the skeleton above, never this block.
 
-A playbook is a kind of work any agent uses, whatever its role. It lives in its own folder,
-`playbooks/<name>/SKILL.md`. Its
-`description` is its only listing: every harness shows it to the agent from its skills folder.
+A playbook says how one kind of recurring work is done, whatever the role doing it. It lives in its own folder,
+`playbooks/<name>/SKILL.md`, in the standard skill format. Its `description` is its only listing: each supported
+harness shows it to the agent from its skills folder (`bin/harold-playbook-wiring.js sync` keeps those folders in step).
 
 - Frontmatter: the standard SKILL.md format. `name` is the folder's name, in lowercase with hyphens. `description` is
   one paragraph, under about 600 characters, saying what the playbook does and then when to use it; any agent decides
@@ -46,7 +46,7 @@ A playbook is a kind of work any agent uses, whatever its role. It lives in its 
 - Completion Checklist: one checkable line per step or rule, each naming the step it checks.
 - Sections are titled exactly as above, in Title Case. Extra `##` sections are allowed where a playbook needs them (a
   template it fills in, a reference table) but are warned about, so they stay rare.
-- About 250 lines at most; detail beyond that goes to a reference file in `office/` or the project's folder, linked.
+- About 250 lines at most; detail beyond that goes to a reference file in the playbook's own folder, linked.
 - A new playbook is proposed to the operator first and written only on their yes (`AGENTS.md`, "Harold changes only when the operator decides").
   Close warns when a new or changed playbook does not match this format; it never blocks.
 

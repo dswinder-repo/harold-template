@@ -16,7 +16,7 @@ As discussed, I'm sending over [promised materials]. [One line restating the val
 [Clear next step + timeline].
 
 Best,
-The operator
+[The operator's name]
 ```
 
 ## Partner (Including Economic Development Organizations)
@@ -33,7 +33,7 @@ Appreciate the conversation today. [Reference their priority or challenge].
 [Clear ask + timeline].
 
 Best,
-The operator
+[The operator's name]
 ```
 
-No em dashes anywhere in the copy, subject line included (pre-flight checks, step 8).
+Check every draft against the operator's style rules before presenting it (pre-flight checks, step 7).

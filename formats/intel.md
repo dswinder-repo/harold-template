@@ -31,9 +31,9 @@ last_updated: {{date}}
 
 ## Related
 
-- {{[[people]], [[companies]], [[projects]], earlier intel}}
+- {{[[people]], [[companies]], [[projects]], earlier research notes}}
 
-<!-- FORMAT: intel note. Copy only the skeleton above, never this block.
+<!-- FORMAT: research note (the file is named intel.md; the note lives in research/). Copy only the skeleton above, never this block.
 
 One note per topic. New information on a topic already covered is merged into the existing note (rewrite Summary,
 fold the new facts into Detail, add the source), never a new note per article or meeting. A dated comparison that

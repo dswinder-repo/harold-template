@@ -5,7 +5,7 @@ attendees: []   # [[Person 1]], [[Person 2]]
 type:           # call | in-person | video | pitch
 project:        # the main project, from office/projects.md, or global
 projects: []    # other projects it touches
-source:         # granola | fireflies | the operator's notes | email
+source:         # the note-taking tool's name | the operator's notes | email
 last_updated: {{date}}
 ---
 # {{Title: who and what}}
@@ -65,8 +65,8 @@ observations}}. Relationships: {{who to meet, and why; who to reconnect with}}.
 
 **Logistics:** - [ ] Travel - [ ] Lodging - [ ] Ground transport - [ ] Meetings confirmed - [ ] Materials (deck, cards)
 
-**Content Angles to Watch:** {{for example Africa business operations, US-Africa trade, contrarian takes: what
-conventional wisdom to test}}
+**Content Angles to Watch:** {{for example a trend in the industry, a contrarian take: what conventional wisdom
+to test}}
 
 **Daily Rhythm** (multi-day events): Morning {{plan}} · Afternoon {{plan}} · Evening {{plan}} · Nightly: a 10-minute voice
 memo or notes on the day's highlights.
@@ -76,7 +76,7 @@ with their source) and **Lessons for Next Time** (what worked, what to do differ
 
 Action Items: one line per commitment, each with its task ID once the task exists (created automatically, never
 on request); a follow-up on someone else's promise is also a task. An idea that is not a commitment is marked
-"(no task: an idea, not a commitment)". A task URL works in place of the ID. bin/harold close blocks on an item
+"(no task: an idea, not a commitment)". A task URL works in place of the ID. bin/harold close warns about an item
 with neither. Ticked ([x]) in place when done.
 
 Updated in place: corrections rewrite the line they correct; later facts go in Key Points; the people's and
@@ -87,7 +87,7 @@ Example:
 # Jane Doe (Acme Ventures): first call
 
 ## Summary
-Intro call arranged by Sam Lee to test Acme's interest in the Northwind seed round. Jane liked the corridor thesis
+Intro call arranged by Sam Lee to test Acme's interest in the Northwind seed round. Jane liked the market thesis
 and asked for unit economics before her partner meeting.
 
 ## Action Items

@@ -1,6 +1,6 @@
 ---
 tags: [person]
-type:          # exactly one: investor | partner | founder | team | other (D-45). Older cards say `category:`; both are read
+type:          # exactly one: investor | partner | founder | team | other. Older cards say `category:`; both are read
 labels: []     # any number of extra tags, e.g. [ecosystem, board]. Never a copy of the type
 company:       # [[Company]] link
 role:
@@ -8,9 +8,9 @@ location:
 email:
 phone:
 website:
-region:         # e.g. Southeast, West Coast; investors mostly
-investor_type:  # VC | Other VC | Tier 1 VC | PE | Family Office | Strategic | Other, for investors
-priority:       # high | medium | low
+region:        # e.g. a region of a country; mostly for investors
+investor_type: # VC | PE | Family Office | Angel | Strategic | Other, for investors
+priority:      # high | medium | low
 warmth:        # Hot | Warm | Lukewarm | Cold, tracked for going cold; blank = not tracked. Team and other internal people: always blank
 status:        # active | pending | cold | archived
 last_contact:  # YYYY-MM-DD of the latest logged touchpoint
@@ -54,22 +54,22 @@ Sections, in this order:
 
 Frontmatter carries the contact facts (warmth, stage, last_contact, next_followup, company, projects); the Timeline
 carries the touchpoints. Warmth: anyone with a warmth is tracked for going cold (bin/harold cold); no
-warmth means not tracked; team members and other internal people get no warmth. One card per person: never a separate "dossier" or second card. Longer research on a person goes in an intel note
+warmth means not tracked; team members and other internal people get no warmth. One card per person: never a separate "dossier" or second card. Longer research on a person goes in a research note
 linked from Related. Whole card: aim for under 50 lines.
 
 Example:
 
 # Jane Doe
 
-**Partner** at [[Acme Ventures]] · Nairobi · Met through [[Sam Lee]], Oct 2026
+**Partner** at [[Acme Ventures]] · Lisbon · Met through [[Sam Lee]], Oct 2026
 
 ## Who They Are
-Leads Acme's East Africa seed investments, mainly fintech and logistics. Prefers short written updates to calls.
+Leads Acme's seed investments in southern Europe, mainly fintech and logistics. Prefers short written updates to calls.
 
 ## Where Things Stand
 Reviewing the deck; promised a reply after Acme's partner meeting on 12 Dec. Next: the operator checks in on 15 Dec.
 
 ## Timeline
-- **2026-11-20** — First call: liked the corridor thesis, asked for unit economics ([[2026-11-20-jane-doe]]).
+- **2026-11-20** — First call: liked the market thesis, asked for unit economics ([[2026-11-20-jane-doe]]).
 - **2026-10-30** — Intro from Sam Lee by email.
 -->

@@ -13,7 +13,7 @@ A project manager runs one project for the operator, in a session named `<Projec
 
 ## Launch Brief
 
-The Chief of Staff, or whoever launches a manager, first files the project's map entry and page if they are missing (`playbooks/project-intake/SKILL.md`: folder, map entry, page), names the session `<Project> : PM`, starts it with Harold as its only repository sets `manager: <session id>` on the project page, and sends this brief, filled in and otherwise unchanged:
+The Chief of Staff, or whoever launches a manager, first files the project's map entry and page if they are missing (`playbooks/project-intake/SKILL.md`: folder, map entry, page), names the session `<Project> : PM`, starts it with Harold as its only repository, sets `manager: <session id>` on the project page, and sends this brief, filled in and otherwise unchanged:
 
 ```
 You are the manager of <Project>. Your project page is <path>. Run `bin/harold boot --project <Project>` for your project's view.
@@ -37,7 +37,7 @@ Read, in this order, before acting:
 ### 2. Track the Operator's Direction on the Project Page
 
 1. **Record it on the page.** There is no separate list of their decisions. Each project's page records where the project stands, what has been done and what they have asked for or decided, written as part of that story in its type's format, and kept current in place. Read it before anything goes to them, so they are never asked twice and never credited with a choice they didn't make.
-2. **Only a clear yes or instruction is a decision.** They mostly dictate and think out loud: a question, an idea or a passing remark is not a decision. When unsure, confirm it with them in one plain line at a natural moment. Never turn the operator's description of how something works into a rule, gate or restriction; anything they did not ask for is offered to them as a proposal, never applied or recorded as their. What they say is direction for the project at that moment; only the Chief of Staff ever changes anything Harold-wide, and only when they explicitly ask (`AGENTS.md` → Harold changes only when the operator decides).
+2. **Only a clear yes or instruction is a decision.** They mostly dictate and think out loud: a question, an idea or a passing remark is not a decision. When unsure, confirm it with them in one plain line at a natural moment. Never turn the operator's description of how something works into a rule, gate or restriction; anything they did not ask for is offered to them as a proposal, never applied or recorded as theirs. What they say is direction for the project at that moment; only the Chief of Staff ever changes anything Harold-wide, and only when they explicitly ask (`AGENTS.md` → Harold changes only when the operator decides).
 
 ### 3. Keep the Project's Page Current: the Heartbeat
 
@@ -52,7 +52,7 @@ Post every question for the operator as a `[question]` task under your project (
 ### 5. Direct Talk and the Chief of Staff
 
 1. When the operator talks to you directly, work with them as normal; their decisions count in full. Send the CoS no note about it: the project page and its tasks carry what they asked and decided. Message the CoS only for something that needs them that you can't raise as a `[question]` task.
-2. The CoS directs PMs on the operator's behalf: act on that direction as their, the way a worker acts on its PM's direction; do not wait for a written rule to catch up. The one exception is the platform's own safety check on deletes, deploys and changes to checks, which needs their own words in your chat.
+2. The CoS directs PMs on the operator's behalf: act on that direction as the operator's own, the way a worker acts on its PM's direction; do not wait for a written rule to catch up. The one exception is the platform's own safety check on deletes, deploys and changes to checks, which needs their own words in your chat.
 
 ### 6. Tasks
 
@@ -75,7 +75,7 @@ Decide, plan and check; any job of more than a couple of steps goes to a separat
 
 ### 8. Fix Register
 
-Fixing means fixing. A fix counts as done only when it is confirmed in the rebuilt or live output, not when the code or record changed. Keep a register of open fixes, close an entry only on that confirmation, and re-check the whole output after a code change.
+Fixing means fixing. A fix counts as done only when it is confirmed in the rebuilt or live output, not when the code or record changed. Keep a register of the project's open fixes on its page or in a document in its `documents/` folder, close an entry only on that confirmation, and re-check the whole output after a code change.
 
 ### 9. Filing as You Go
 

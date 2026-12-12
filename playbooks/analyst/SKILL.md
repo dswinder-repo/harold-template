@@ -24,7 +24,7 @@ description: "Apply new intel across the whole knowledge base: decide what it ch
 
    | What changed | Where it goes |
    |--------------|---------------|
-   | A project's direction, decisions, progress or next step (including everything a meeting decided for any project it discussed) | that project's page, `<folder>/<Folder Name>.md` from `bin/harold where`: Current Status, Details and History per `formats/project.md`, and `next_step` in `office/projects.md` when it moved. For an investor in a project's raise, also the investor's profile in the folder the page's "Where to Look" names |
+   | A project's direction, decisions, progress or next step (including everything a meeting decided for any project it discussed) | that project's page, `<folder>/<Folder Name>.md` from `bin/harold where`: Current Status, Details and History per `formats/project.md`, and `next_step` in `office/projects.md` when it moved. For an investor in a project's raise, also the investor's profile in the project's `documents/` |
    | An upcoming meeting | a **Talking Points** label in that meeting note's Prep section (`formats/meeting.md`): things the operator would actually say |
    | Investor or buyer conversations | talking points or objection handling on the project's page or in its `documents/` |
    | Strategy, positioning, competition | the project's page or its strategy document |
@@ -39,7 +39,7 @@ description: "Apply new intel across the whole knowledge base: decide what it ch
    - Edit the project page directly, whoever you are and whichever harness you run in, and name the change in today's daily note.
    - Be specific: "use this as a proof point when investors ask about reliability", never "relevant to the raise".
    - Applying intel is not a conversation: never log it as a contact interaction. To pass intel to a colleague, use a task.
-   - For investor materials, public writing or strategic decisions, check key claims against the source or a second model (the Model Council, `tools/model-council/`: `council_research` at `quick` depth to fact-check, `standard` for strategic questions) before they go into a file.
+   - For investor materials, public writing or strategic decisions, check key claims against the source before they go into a file. A second opinion from another model helps here; the optional Model Council add-on (https://github.com/dswinder-repo/model-council) does this if the operator has installed it.
 5. **File research.** Research and durable intel (still true beyond this week) go to the top-level `research/` folder, never a project folder, as one note per topic, `research/<topic-slug>.md`, in the format of `formats/intel.md`: `project:` names the main project (or `global`) and `projects:` every other project it bears on. New information on a covered topic merges into the existing note. Link the note with `[[wiki-links]]` to the projects, people and companies it touches. Research the operator asks for goes deep: run independent streams in parallel workers on models chosen for the job, deliver more than a report (a tracker or spreadsheet and an action plan), model a new system on a proven one, keep the current priority visibly first, and check the depth before presenting; if the first pass looks shallow, redo it.
 6. **Write the run record** in today's `daily/YYYY-MM-DD-<slug>.md` under `## Playbook run: analyst`: the source, then one line per change (`<insight> → <file> — <what changed>`), then the completion checklist. When nothing applied, the record is the one line from step 1.
 
