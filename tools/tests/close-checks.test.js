@@ -442,6 +442,39 @@ test('follow-through: a card that only moved (renamed) is not a new card, and a 
 });
 
 
+// A rename is not a new note, whether it is committed or not, made with git mv or a plain move; a genuinely new note is
+// still flagged.
+const NOTE = '---\ntags: [research]\ndate: 2026-11-02\nproject: Somewhere Unmapped\n---\n\n# Market Notes\n\nWhat we learned about the market, at enough length that a moved copy pairs with its old path.\n';
+test('a renamed note is not a new note, committed or not; a genuinely new note still is', () => {
+  const w = workspace();
+  put(w, 'research/market-notes.md', NOTE); put(w, 'research/pricing-notes.md', NOTE.replace('Market', 'Pricing'));
+  dailyToday(w); commit(w, 'notes'); w.g('push', '-q');
+  const s1 = { HAROLD_SESSION_ID: 'rename-uncommitted' };
+  run(w, ['boot'], s1);
+  fs.renameSync(path.join(w.ws, 'research/market-notes.md'), path.join(w.ws, 'research/Market Notes — Q4.md'));   // a plain move, not staged
+  w.g('mv', 'research/pricing-notes.md', 'research/Pricing Notes.md');                                             // staged, not committed
+  let out = run(w, ['close'], s1).out;
+  assert.doesNotMatch(out, /not tied to a project/, 'uncommitted renames are not new notes');
+  const s2 = { HAROLD_SESSION_ID: 'rename-committed' };
+  run(w, ['boot'], s2);
+  w.g('mv', 'research/Pricing Notes.md', 'research/2026-11-02 Pricing Notes.md'); commit(w, 'rename');
+  put(w, 'research/Brand New.md', NOTE.replace('Market', 'Brand'));
+  out = run(w, ['close'], s2).out;
+  assert.match(out, /new note\(s\) not tied to a project: research\/Brand New\.md\./, 'a genuinely new note is flagged, alone');
+});
+
+test('follow-through: a card moved without git, and not yet committed, is not a new card', () => {
+  const w = workspace();
+  put(w, 'people/Pat.md', '---\ntags: [person]\ntype: contact\nlast_updated: 2026-12-04\n---\n# Pat\n\nMet at the summit; works on trade finance.\n');
+  dailyToday(w); commit(w, 'add Pat');
+  run(w, ['close']);
+  fs.renameSync(path.join(w.ws, 'people/Pat.md'), path.join(w.ws, 'people/Pat Example.md'));
+  put(w, 'people/Robin New.md', '---\ntags: [person]\ntype: contact\nlast_updated: 2026-12-04\n---\n# Robin New\n');
+  const out = run(w, ['close']).out;
+  assert.doesNotMatch(out, /Pat Example\.md was filed/, 'a moved card is not a new card');
+  assert.match(out, /Follow-through: people\/Robin New\.md was filed/, 'a genuinely new card is still followed through');
+});
+
 // ── Blocks ──
 // close_checks in the housekeeping settings makes a finding a block. A block never loses work: close commits and pushes
 // first, then sends the session back (Claude Code: exit 2 with the message on stderr; other harnesses: their own block

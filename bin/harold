@@ -640,6 +640,30 @@ function gitChangedSet(root, base) {
   if (d.code !== 0 || u.code !== 0) return null;
   return new Set([...d.out.split('\0'), ...u.out.split('\0')].map(s => s.trim()).filter(Boolean));
 }
+// Files that are NEW since `base` (a commit), whether committed, staged, unstaged or untracked, with renames left out:
+// a file that only moved (git -M pairs it with the path it left) is not new, so a renamed note is never called a new
+// note. The working tree is read through a throwaway copy of the index, so a move made without git (a deleted path
+// and an untracked one) pairs up too, and the real index is never touched. Returns { added, renamed } (Sets of
+// repository paths), or null when git cannot say.
+function addedSince(root, base) {
+  if (!base || git(root, ['cat-file', '-e', `${base}^{commit}`]).code !== 0) return null;
+  const tmp = path.join(os.tmpdir(), `harold-index-${process.pid}-${Date.now()}`);
+  try {
+    const idx = path.resolve(root, git(root, ['rev-parse', '--git-path', 'index']).out || '.git/index');
+    if (fs.existsSync(idx)) fs.copyFileSync(idx, tmp);
+    const env = { GIT_INDEX_FILE: tmp };
+    if (git(root, ['add', '-A'], { env }).code !== 0) return null;
+    const d = git(root, ['diff', '--cached', '--name-status', '-z', '-M', '-l', '10000', base], { env });
+    if (d.code !== 0) return null;
+    const added = new Set(), renamed = new Set(), t = d.out.split('\0');
+    for (let i = 0; i < t.length;) {
+      const st = t[i++]; if (!st) continue;
+      if (/^[RC]/.test(st)) { i++; const to = t[i++]; if (st[0] === 'R') renamed.add(to); else added.add(to); }
+      else { const f = t[i++]; if (st === 'A') added.add(f); }
+    }
+    return { added, renamed };
+  } finally { try { fs.rmSync(tmp, { force: true }); } catch (_) {} }
+}
 // What THIS session changed, so a block never judges pages other sessions pushed and this one only pulled.
 // Its own work is what is uncommitted now plus the commits this clone made since boot: HEAD's reflog entries written by a
 // commit, an amend or a rebase replaying one ("commit…", "… (pick)", "(reword)", …), never the moves a pull, merge,
@@ -1119,7 +1143,7 @@ function conflictScan(root, files = []) {
   if (marked.length) why.push(`conflict markers (<<<<<<< ... >>>>>>>) still in ${marked.slice(0, 8).join(', ')}${marked.length > 8 ? ` (+${marked.length - 8} more)` : ''}`);
   return why;
 }
-function git(root, args, opts = {}) { const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: opts.timeout || 120000 }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; }
+function git(root, args, opts = {}) { const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: opts.timeout || 120000, ...(opts.env ? { env: { ...process.env, ...opts.env } } : {}) }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; }
 // ───────────────────────── cards: tasks, people, companies ─────────────────────────
 // Tasks and contacts are markdown cards: one task card per task in tasks/ (formats/task.md, ref in
 // the frontmatter `id: H-n`), person cards in people/ and company cards in companies/ (person.md, company.md). This
@@ -2157,12 +2181,13 @@ function followThroughLines(root, todayIso) {
   let base = marker.head && git(root, ['cat-file', '-e', `${marker.head}^{commit}`]).code === 0 ? marker.head : null;
   // No commit older than the lookback (a shallow or young clone): start from the oldest commit we have, never from an empty tree, which would call every existing card new.
   if (!base) { const b = git(root, ['rev-list', '-1', `--before=${FT_LOOKBACK_DAYS} days ago`, 'HEAD']); base = b.out || git(root, ['rev-list', '--max-parents=0', 'HEAD']).out.split('\n').filter(Boolean).pop() || git(root, ['hash-object', '-t', 'tree', '/dev/null']).out; }
-  const added = new Set([
-    // -M: a card that only moved (renamed) is not a new card; only content that is new is followed through.
-    ...git(root, ['diff', '--name-only', '-M', '-l', '10000', '--diff-filter=A', base, 'HEAD']).out.split('\n'),
-    ...git(root, ['diff', '--name-only', '--diff-filter=A', 'HEAD']).out.split('\n'),
-    ...git(root, ['ls-files', '--others', '--exclude-standard']).out.split('\n'),
-  ].filter(Boolean).filter(f => f.endsWith('.md') && fs.existsSync(path.join(root, f))));
+  // A card that only moved or was renamed, committed or not, is not a new card; only content that is new is followed through.
+  const nw = addedSince(root, base);
+  const added = new Set((nw ? [...nw.added] : [
+    ...git(root, ['diff', '--name-only', '-z', '-M', '-l', '10000', '--diff-filter=A', base, 'HEAD']).out.split('\0'),
+    ...git(root, ['diff', '--name-only', '-z', '-M', '--diff-filter=A', 'HEAD']).out.split('\0'),
+    ...git(root, ['ls-files', '-z', '--others', '--exclude-standard']).out.split('\0'),
+  ]).filter(Boolean).filter(f => f.endsWith('.md') && fs.existsSync(path.join(root, f))));
   const items = new Map((marker.open || []).filter(i => fs.existsSync(path.join(root, i.file))).map(i => [i.file, i]));
   const addDate = f => { const m = path.basename(f).match(FT_ISO); if (m) return m[1];
     const l = git(root, ['log', '-1', '--format=%cs', '--diff-filter=A', '--', f]).out; return l || todayIso; };
@@ -2373,9 +2398,9 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
     const pj = loadProjects(root).projects || [];
     const resolves = v => { const q = String(v || '').trim().replace(/^\[\[|\]\]$/g, '').toLowerCase(); if (!q) return false; if (q === 'global') return true;
       return pj.some(p => [p.name, p.folder, path.basename(p.folder || ''), path.basename(p.card || '', '.md'), ...(p.aliasList || [])].some(x => String(x || '').toLowerCase() === q)); };
-    // A note moved by a folder change is not new: renames (git -M) keep their history.
-    const renamed = new Set(git(root, ['diff', '--name-status', '-M', '--diff-filter=R', baseCommit, 'HEAD']).out.split('\n').map(l => l.split('\t')[2]).filter(Boolean));
-    const isNew = f => !renamed.has(f) && git(root, ['cat-file', '-e', `${baseCommit}:${f}`]).code !== 0;
+    // A note that only moved or was renamed is not new, whether the rename is committed or not (addedSince).
+    const nw = addedSince(root, baseCommit);
+    const isNew = nw ? f => nw.added.has(f) : f => git(root, ['cat-file', '-e', `${baseCommit}:${f}`]).code !== 0;
     const fresh = [...sinceBase].filter(f => fs.existsSync(path.join(root, f)) && isNew(f));
     const orphanNotes = fresh.filter(f => new RegExp(`^${reHome('intel')}/[^/]+\\.md$`).test(f)).filter(f => {
       const fm = (readFull(path.join(root, f)).match(/^---\n([\s\S]*?)\n---/) || [])[1] || '';
