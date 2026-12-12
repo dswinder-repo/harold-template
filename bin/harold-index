@@ -1241,7 +1241,8 @@ def set_status(p):
 
 def page_status(p, card, folder):
     """The project's terminal status, if any: the map's, else the page's own frontmatter `status:` (a page that says
-    archived or autonomous is one, whatever the map says). Any other word is '' or the map's, never judged here."""
+    archived is archived, whatever the map says; autonomous is set only on the map, so a page's autonomous is not read).
+    Any other word is '' or the map's, never judged here."""
     raw = set_status(p)
     if raw in TERMINAL: return raw
     for rel in (card, f'{folder}/{os.path.basename(folder)}.md' if folder else ''):
@@ -1249,7 +1250,7 @@ def page_status(p, card, folder):
         t = read_rel(rel)
         if t is None: continue
         m = re.match(r'[a-z]+', str(frontmatter(t)[0].get('status') or '').strip().lower())
-        if m and m.group(0) in TERMINAL: return m.group(0)
+        if m and m.group(0) == 'archived': return m.group(0)
         break
     return raw
 
@@ -1272,7 +1273,7 @@ def page_manager(p, card, folder):
     return None
 
 def pulse_data(include_inactive=False):
-    """Every project's derived status. archived and autonomous (hand-set, in the map or on the page) are never judged. Any other project is
+    """Every project's derived status. archived (hand-set, in the map or on the page) and autonomous (hand-set, in the map only) are never judged. Any other project is
     active when its page names a manager (`manager:`) or it has activity within HAROLD_PULSE_DAYS days,
     and quiet otherwise. A legacy hand-set active or paused is ignored. include_inactive adds the terminal ones."""
     rows = graph_rows()
@@ -1375,10 +1376,10 @@ def pulse_text(data, show_all=False):
         f"- {o['name']} — {o['status']}; {o['active_projects']} active, {o['quiet_projects']} quiet projects" for o in orgs]
     other = [x for x in data['projects'] if x['status'] not in ('active', 'quiet')]
     if show_all and other: L += ['', 'Not judged (archived or autonomous):'] + [f"- {x['name']} [{x['status']}]" for x in other]
-    L += ['', 'Activity: meeting, daily and decision notes linked with the project card (either way), files in its folder, meeting notes that name it without a link (dates written in the notes), '
+    L += ['', 'Activity: meeting and daily notes linked with the project card (either way), files in its folder, meeting notes that name it without a link (dates written in the notes), '
               f'open task cards due ({home('tasks')}/), and meeting notes dated ahead, all within HAROLD_PULSE_DAYS of today, '
               f'and git commits that add or change files in its folder and touch no more than {PULSE_BULK_PROJECTS} projects\' folders. The page\'s Current Status "_Updated" stamp, where it has one, decides alone; the card\'s frontmatter date and links from person, company or intel cards do not count. A project is active with a manager (its page\'s manager: field) '
-              f'or activity within HAROLD_PULSE_DAYS ({days}) days; archived or autonomous (in {home("projects_map")} or on the page) are not judged. '
+              f'or activity within HAROLD_PULSE_DAYS ({days}) days; archived (in {home("projects_map")} or on the page) and autonomous (in {home("projects_map")} only) are not judged. '
               f"Record the next step on the project page: Current Status → Next step, and next_step: in its frontmatter."]
     if data['git'] != 'ok': L.append(f"Git history not used here ({data['git']}): commits were not counted.")
     return '\n'.join(L)

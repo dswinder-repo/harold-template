@@ -207,16 +207,15 @@ test('people with no warmth are not tracked as gone cold', () => {
   assert.deepStrictEqual(j.people.map(p => p.name).sort(), ['Cold Carl', 'Other Olly']);
 });
 
-test('retired settings: no brief time, no site check, no roster, schedule file, trigger log or blockers home', () => {
+test('retired settings: no site check, no roster, schedule file, trigger log or blockers home', () => {
   const s = fs.readFileSync(path.join(REPO, 'office/settings'), 'utf8');
-  for (const k of ['HAROLD_BRIEF_TIME', 'HAROLD_CHECKS', 'HAROLD_NO_CADENCE_TYPES', 'HAROLD_PATH_ROSTER', 'HAROLD_PATH_SCHEDULED_WORK', 'HAROLD_PATH_TRIGGER_LOG', 'HAROLD_PATH_BLOCKERS'])
+  for (const k of ['HAROLD_CHECKS', 'HAROLD_NO_CADENCE_TYPES', 'HAROLD_PATH_ROSTER', 'HAROLD_PATH_SCHEDULED_WORK', 'HAROLD_PATH_TRIGGER_LOG', 'HAROLD_PATH_BLOCKERS'])
     assert.doesNotMatch(s, new RegExp(`^${k}=`, 'm'), k);
   assert.doesNotMatch(s, /^HAROLD_SHARED_HOMES=.*blockers/m);
   for (const f of ['office/team.md', 'office/schedule.md', 'bin/harold-site-qa', 'blockers']) assert.ok(!fs.existsSync(path.join(REPO, f)), `${f} is retired`);
   const w = workspace();
   const st = run(w, ['brief', 'status']);
   assert.match(st.out, /the brief is on demand here/);
-  assert.doesNotMatch(st.out, /HAROLD_BRIEF_TIME|due at \d\d:\d\d/);
   const boot = run(w, ['boot'], { HAROLD_SESSION_ID: 'ret-1' });
   assert.doesNotMatch(boot.out, /No daily note in \d+ days|## Scheduled work|roster/i);
   const f = run(w, ['file', 'trigger', 'x', 'ran', 'y']);

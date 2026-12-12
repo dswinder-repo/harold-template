@@ -62,7 +62,7 @@ jobs:
           log-file: /tmp/scheduled-job.log
           max-turns: 100
           commands: "bin/harold,cat,date,ls,git log,git status,git diff"
-          # Subscription first; the API key is for when you have none (the secrets are listed at the top of this file).
+          # Subscription first; the API key is for when you have none (the secrets are listed at the top of morning-brief.yml).
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           anthropic-base-url: ${{ secrets.ANTHROPIC_BASE_URL }}

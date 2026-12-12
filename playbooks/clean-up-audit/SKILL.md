@@ -100,7 +100,6 @@ Then, for each active project's page:
 - **The top stays current:** what the project is, where it stands (the latest heartbeat), the next step, and the links line (`formats/project.md`).
 - **History older than 30 days** is condensed to one line per week (older than six months, one per month), covering what was achieved and every decision the operator made; the full lines move word for word to `archive/projects/<slug>-YYYY-MM.md`, linked from History. Nothing is deleted.
 - **The operator's decisions are never summarised away:** each keeps their meaning, its date and where they said it; one they later changed is rewritten in place, the old version moves to the archive file and the change goes on that day's History line (`formats/project.md`).
-- **The project's own log** gets the same care from its PM, asked through the Chief of Staff.
 - A finished project gets its status updated on the page and `status: archived` in `office/projects.md`; a project on hold needs no change.
 
 Report each page's measures before and after (from `bin/harold check --project-pages`), pages tidied, pages handed to their managers, entries archived, and anything that looked like a lost decision.

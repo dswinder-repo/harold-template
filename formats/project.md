@@ -1,6 +1,6 @@
 ---
 tags: [project]
-status:               # blank, archived or autonomous. Pulse reads archived and autonomous here (as in the project map) and never judges those projects; active or quiet is worked out from the manager and recent activity, never set by hand; a project on hold says so in Current Status
+status:               # blank or archived; autonomous is set only in office/projects.md, never here. Pulse reads archived here (as in the project map) and never judges those projects; active or quiet is worked out from the manager and recent activity, never set by hand; a project on hold says so in Current Status
 type:                 # organisation | venture | workstream | personal | tool
 parent:               # slug of the parent project or organization, if any
 folder: {{path/relative/to/repository}}
@@ -17,6 +17,7 @@ next_step:            # one line, the same as Current Status → Next step
 {{One paragraph: what it is, who is on the other side, why it exists.}}
 
 **Project home:** `{{folder}}/` · **Repo:** {{owner/repo or none}} · **Map entry:** `office/projects.md` → `## {{name}}`
+
 ## Goal
 
 {{One line.}}

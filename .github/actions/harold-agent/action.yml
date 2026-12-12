@@ -1,12 +1,12 @@
 name: Harold agent
 description: >-
   Runs a scheduled job's prompt with the agent that repository variable HAROLD_AGENT names, on your
-  subscription when you have one and an API key only when you don't. Used by morning-brief.yml and
-  housekeeping.yml; the top of morning-brief.yml lists each agent and the secrets it needs.
+  subscription when you have one and an API key only when you don't. Used by morning-brief.yml,
+  housekeeping.yml and scheduled-job.yml; the top of morning-brief.yml lists each agent and the secrets it needs.
 
 # Every agent gets the same prompt, runs at the repository root, and may run only the shell commands in
 # `commands` (bin/harold and a few read-only helpers). Where a CLI cannot restrict its shell to a list, the
-# note says so. The agent's sandbox may block git and the network; the workflow's Finish step commits and
+# note says so. The agent's sandbox may block git and the network; the workflow's final step commits and
 # pushes outside the agent either way.
 #
 # Sign-in files (codex and grok on a subscription): restored from the secret, or from the renewed copy

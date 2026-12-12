@@ -8,6 +8,11 @@
 # Setup asks for it and writes it here.
 # HAROLD_TZ="America/Chicago"
 #
+# The scheduled morning brief's time, HH:MM on a 24-hour clock in HAROLD_TZ (default 06:30), and how many hours after
+# it a late or retried scheduled run may still start the brief (default 6; 0 = no limit). Only a scheduled brief reads them.
+# HAROLD_BRIEF_TIME="06:30"
+# HAROLD_BRIEF_WINDOW_HOURS="6"
+#
 # Your name, as Harold should address you. Setup asks for it and writes it here.
 # HAROLD_OPERATOR="Your Name"
 #

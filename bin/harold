@@ -35,7 +35,11 @@
  * Settings come from the environment, then from ~/.harold/env (HAROLD_ENV_FILE overrides the path), then from the
  * committed settings file (bin/harold-layout.json "settings"; non-secret HAROLD_* settings only, so every machine and
  * scheduled job shares them):
+ *   HAROLD_OPERATOR    the operator's name, as Harold addresses them (setup writes it); boot prints it.
  *   HAROLD_TZ          IANA time zone, e.g. America/Chicago. Default: the zone of the machine running this.
+ *   HAROLD_BRIEF_TIME  the scheduled brief's time, HH:MM 24-hour, local time in HAROLD_TZ. Default 06:30.
+ *   HAROLD_BRIEF_WINDOW_HOURS  hours after HAROLD_BRIEF_TIME a late or retried scheduled run may still start the brief.
+ *                      Default 6; 0 = no limit.
  *   HAROLD_STALE_DAYS  days after which a maintained note counts as stale in related/search. Default 30.
  *   HAROLD_HUB_DEGREE  link count above which a note is a hub, left out of related's neighbours. Default 40.
  *   HAROLD_PULSE_DAYS  days without activity after which a project with no manager is quiet. Default 14.
@@ -530,7 +534,7 @@ function detachedPushTarget(root, branch) {
   }
   return { action: 'default' };
 }
-// Today's morning brief draft (harold/briefs/<date>.md), written by the scheduled brief job before the
+// Today's morning brief draft (L('briefs')/<date>.md), written by the scheduled brief job before the
 // operator sits down. Boot says where it is so a "good morning" shows it instead of re-running Steps 1-2:
 // in this checkout, only on origin (not pulled yet), or nowhere. It reports, it never pulls.
 function briefDraft(root, today, opts = {}) {
@@ -568,7 +572,7 @@ function briefDraftLines(root, today, opts = {}) {
   return buf;
 }
 
-// harold/housekeeping.json: {"cloud": true|false, "size_budgets": {"<file>": <chars>, "project_page": {...}}}. Missing or
+// L('housekeeping'): {"cloud": true|false, "size_budgets": {"<file>": <chars>, "project_page": {...}}}. Missing or
 // unreadable means cloud off and the default budgets. "project_page" holds the project-page budgets (characters for
 // Current Status, Details and the whole page, the bullet count and the line budget), read by bin/harold-format-check;
 // sizeBudgets below takes only the per-file numbers.
@@ -579,7 +583,7 @@ function readHousekeeping(root) { try { const j = JSON.parse(readFull(path.join(
 // Character budgets for the files every session loads at startup. Going over never breaks anything:
 // boot notes it, and the clean-up audit (1st and 15th) moves stale sections into an archive file beside it
 // (searchable with harold search, not loaded at startup), or, for AGENTS.md, moves detail into the
-// playbook, role or file that owns it. Nothing is deleted. Override per file in harold/housekeeping.json →
+// playbook, role or file that owns it. Nothing is deleted. Override per file in L('housekeeping') →
 // "size_budgets", and AGENTS.md's with the HAROLD_AGENTS_BUDGET setting too. The 36,000 default for AGENTS.md
 // fits a starter's constitution; a repository that has slimmed its own sets a tighter budget there.
 const SIZE_BUDGETS = { 'AGENTS.md': 36000, [L('processes')]: 15000 };
@@ -595,7 +599,7 @@ function sizeBudgets(root) {
 const STATE_DIR = `${L('run_state')}/.sessions`;
 function explicitSessionId(hook) { return (hook && (hook.session_id || hook.conversation_id)) || process.env.HAROLD_SESSION_ID || process.env.CLAUDE_SESSION_ID || null; }
 function sessionId(hook) { return explicitSessionId(hook) || `terminal-${process.ppid}`; }
-// harold/.last-boot (gitignored): the latest boot in this repository (session id, HEAD, time). A tool without hooks runs
+// L('run_state')/.last-boot (gitignored): the latest boot in this repository (session id, HEAD, time). A tool without hooks runs
 // each command in its own shell, so boot and close never share a parent process; close finds its session here.
 const LAST_BOOT = `${L('run_state')}/.last-boot`;
 function readLastBoot(root) {
@@ -777,14 +781,14 @@ function cmdPulse(root, argv) {
 // caller (the boot map, its pulse section, the digest and check); its JSON carries the boot text too.
 const TERMINAL_STATUSES = ['archived', 'autonomous'];
 const setStatusWord = p => ((String(p.status || '').trim().toLowerCase().match(/^[a-z]+/) || [''])[0]);
-// The project's terminal status: the map's, else its page's own `status:` when that says archived or autonomous
-// (harold-index page_status reads it the same way).
+// The project's terminal status: the map's, else its page's own `status:` when that says archived. autonomous is set
+// only on the map entry, never on the page (harold-index page_status reads it the same way).
 function projectStatusWord(root, p) {
   const w = setStatusWord(p); if (TERMINAL_STATUSES.includes(w)) return w;
   const page = projectPagePath(root, p); if (!page) return w;
   let fm = {}; try { fm = frontmatter(readFull(path.join(root, page))); } catch (_) {}
   const pw = (String(fm.status || '').trim().toLowerCase().match(/^[a-z]+/) || [''])[0];
-  return TERMINAL_STATUSES.includes(pw) ? pw : w;
+  return pw === 'archived' ? pw : w;
 }
 let pulseMemo = null;
 function pulseJson(root) {
@@ -1405,7 +1409,7 @@ function taskListCmd(root, today, f) {
 
 function taskCreateCmd(root, today, pos, f) {
   const title = pos.join(' ').trim();
-  if (!title) { console.error('usage: task create "<title>" [--project <name>] [--due YYYY-MM-DD] [--priority high|medium|low] [--contact <name>] [--desc "<text>"]'); return 2; }
+  if (!title) { console.error('usage: task create "<title>" [--project <name>] [--due YYYY-MM-DD] [--priority high|medium|low] [--contact <name>] [--blocked-by H-<n>] [--desc "<text>"]'); return 2; }
   if (taskSecret(title, f.desc)) { console.error('refused: the title or description looks like it contains a key or secret. Tasks are committed to git; put credentials in ~/.harold/env and describe the task without them.'); return 2; }
   if (f.priority && !PRIORITIES.includes(f.priority)) { console.error(`refused: --priority must be one of ${PRIORITIES.join(', ')}`); return 2; }
   if (f.due && !validDue(f.due)) { console.error('refused: --due must be a real date as YYYY-MM-DD'); return 2; }
@@ -1622,18 +1626,26 @@ function addTimelineLine(text, line, when) {
     if (at < 0) { const last = lines.map(l => /^- /.test(l)).lastIndexOf(true); at = last < 0 ? (lines[0] === '' ? 1 : 0) : last + 1; }
     lines.splice(at, 0, line);
     if (at === 1 && lines[0] === '' && lines[2] !== undefined && lines[2] !== '' && !/^- /.test(lines[2])) lines.splice(2, 0, '');
-    return text.slice(0, start) + lines.join('\n') + text.slice(end);
+    let body = lines.join('\n');
+    if (next >= 0 && !body.endsWith('\n\n')) body = body.replace(/\n*$/, '\n\n');   // a blank line before the next section
+    return text.slice(0, start) + body + text.slice(end);
   }
   const r = text.match(/^## Related/m);
   if (r) return text.slice(0, r.index) + `## Timeline\n\n${line}\n\n` + text.slice(r.index);
   return text.replace(/\n*$/, '\n') + `\n## Timeline\n\n${line}\n`;
 }
 const FIELD_KEYS = { warmth: 'warmth', status: 'status', priority: 'priority', email: 'email', phone: 'phone', location: 'location', website: 'website', role: 'role', region: 'region', stage: 'stage', investor_type: 'investor_type', last_contact: 'last_contact', next_followup: 'next_followup' };
+// A person card's identity line (formats/person.md): **Role** at [[Company]], with only the parts that are known; none, no line.
+function identityLine(role, comp) {
+  const r = String(role || '').trim();
+  const line = r ? `**${r}**${comp ? ` at ${comp}` : ''}` : comp ? `At ${comp}` : '';
+  return line ? `${line}\n\n` : '';
+}
 function newCardText(kind, name, today, p) {
   // A company card is built from formats/company.md: its fields and its sections, in its order.
   if (kind === 'company') return `---\ntags: [company]\ntype: ${p.category || p.type || ''}\nlocation: ${p.location || ''}\nwebsite: ${p.website || ''}\nstatus: ${p.status || 'active'}\nprojects:\nlast_updated: ${today.iso}\n---\n# ${name}\n\n## Facts\n\n## Where Things Stand\n\n${p.notes || ''}\n\n## People\n\n## Timeline\n\n## Related\n`;
   const org = p.org || p.company; const comp = org ? `[[${stripLinks(org)}]]` : '';
-  return `---\ntags: [person]\ntype: ${p.category || p.type || ''}\nlabels: []\ncompany: ${comp}\nrole: ${p.role || ''}\nlocation: ${p.location || ''}\nemail: ${p.email || ''}\nphone: ${p.phone || ''}\nwebsite: ${p.website || ''}\nregion: ${p.region || ''}\ninvestor_type: ${p.investor_type || ''}\npriority: ${p.priority || ''}\nwarmth: ${p.warmth || ''}\nstatus: ${p.status || 'active'}\nlast_contact: ${cardDate(p.last_contact)}\nnext_followup: ${cardDate(p.next_followup)}\nstage: ${p.stage || ''}\nprojects:\nlast_updated: ${today.iso}\n---\n# ${name}\n\n**${p.role || ''}**${comp ? ` at ${comp}` : ''}\n\n## Who They Are\n\n## Where Things Stand\n\n${p.notes || ''}\n\n## Timeline\n\n## Related\n`;
+  return `---\ntags: [person]\ntype: ${p.category || p.type || ''}\nlabels: []\ncompany: ${comp}\nrole: ${p.role || ''}\nlocation: ${p.location || ''}\nemail: ${p.email || ''}\nphone: ${p.phone || ''}\nwebsite: ${p.website || ''}\nregion: ${p.region || ''}\ninvestor_type: ${p.investor_type || ''}\npriority: ${p.priority || ''}\nwarmth: ${p.warmth || ''}\nstatus: ${p.status || 'active'}\nlast_contact: ${cardDate(p.last_contact)}\nnext_followup: ${cardDate(p.next_followup)}\nstage: ${p.stage || ''}\nprojects:\nlast_updated: ${today.iso}\n---\n# ${name}\n\n${identityLine(p.role, comp)}## Who They Are\n\n## Where Things Stand\n\n${p.notes || ''}\n\n## Timeline\n\n## Related\n`;
 }
 function logInteraction(root, today, name, p, kind) {
   const c = findCard(root, name, kind); if (c.error) throw new Refusal(c.error);
@@ -1695,8 +1707,11 @@ function cardTask(root, today, name, p) {
   }
   if (!p.title) throw new Refusal('crm_task create needs a title');
   const c = findCard(root, p.contact_name || name); if (c.error) throw new Refusal(c.error);
-  const r = createTaskCard(root, today, { title: p.title, description: p.description, priority: p.priority, due_date: cardDate(p.due_date), project: p.project, contact_name: c.name });
-  return r.existed ? `${r.task.ref} already open: "${r.task.title}", nothing written` : `created ${r.ref} "${p.title}" — ${r.file}`;
+  // The project resolves exactly as `task create --project` does; with none given, the card is written and the note says so.
+  let project = '';
+  if (p.project) { const pr = resolveTaskProject(root, p.project); if (pr.error) throw new Refusal(pr.error); project = pr.name; }
+  const r = createTaskCard(root, today, { title: p.title, description: p.description, priority: p.priority, due_date: cardDate(p.due_date), project, contact_name: c.name });
+  return r.existed ? `${r.task.ref} already open: "${r.task.title}", nothing written` : `created ${r.ref} "${p.title}" — ${r.file}${project ? '' : '\nnote: no project; add "project" to the payload or set one in the card (a task always belongs to a project, "global" when it belongs to none)'}`;
 }
 
 // Names under "Contacts touched" in daily notes: a heading's bullets, or an inline "Contacts touched: A; B (detail)" line.
@@ -1818,10 +1833,10 @@ function changedSince(root, sinceMs, dirs) {
 // Heartbeat rollover, by hand only. A project's heartbeat is now its page's Current Status (its "_Updated" stamp);
 // these files remain only in workspaces that kept them. Status was the latest heartbeat, so the live file needs only recent entries: a file that grows
 // forever is cut from the start by readers with a size limit (the connector's read stops at 100,000 characters) and
-// loses its newest lines. Every project's heartbeats live in one place, `harold/heartbeats/<project-slug>.jsonl`
+// loses its newest lines. Every project's heartbeats live in one place, `L('heartbeats')/<project-slug>.jsonl`
 // (the slug of its name in office/projects.md), whether or not its files live in this repository. The live file keeps the last HB_DAYS days and never fewer than
 // HB_MIN entries; past HB_MAX_BYTES the oldest go too (still never below HB_MIN). Older entries move, unchanged and
-// in order, to `harold/heartbeats/<project-slug>/YYYY-MM.jsonl` by the month of their date. Nothing is deleted; a line that is not
+// in order, to `L('heartbeats')/<project-slug>/YYYY-MM.jsonl` by the month of their date. Nothing is deleted; a line that is not
 // a dated heartbeat stays in the live file. The archive is written first and skips lines it already holds, so an
 // interrupted roll repeats safely. The live file keeps its newest lines at the end, so a heartbeat appended
 // elsewhere at the same time (the connector commits to the repo) merges cleanly on the next pull.
@@ -2086,7 +2101,7 @@ function playbookWiringLines(root) {
 
 // Follow-through: was each playbook run end to end? Looks at everything filed since the last check (not just this session), so notes
 // and cards filed by assistants that never run close (Instinct) are caught by the next close. Warnings only. A marker
-// (harold/.sessions/follow-through.json, never saved) remembers the commit last checked and the items still open, so an item is listed on every close
+// (L('run_state')/.sessions/follow-through.json, never saved) remembers the commit last checked and the items still open, so an item is listed on every close
 // until it is resolved, once per close.
 const FT_MARKER = `${STATE_DIR}/follow-through.json`;
 const FT_LOOKBACK_DAYS = 7;
@@ -2379,7 +2394,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   // (No heartbeat rollover here: a project's heartbeat is its page's Current Status. `harold heartbeats roll` remains
   // for a workspace that still has old heartbeat files.)
 
-  // 5b. link graph: refresh the index, then harold/graph.json (the compact graph, no note text, that a chat
+  // 5b. link graph: refresh the index, then L('graph') (the compact graph, no note text, that a chat
   //     surface without the repository can read from the repo; rewritten only when it changed, so it rides along
   //     in this commit). Never a block.
   {
@@ -2501,7 +2516,7 @@ function closeOnce(root, today, opts, hook, sess = closeSession(root, hook)) {
   const pushFailed = /^((PUSH|SAVE) FAILED|NOT PUSHED)/.test(gitNote);
   const full = warnList ? `${summary}\n${warnList}` : summary;
   if (blocking) {
-    const why = `⛔ HAROLD CLOSE: your work is saved and pushed, but ${closeBlocks.length === 1 ? 'this must' : `these ${closeBlocks.length} must`} be fixed before this turn ends:\n` + closeBlocks.map(b => `  • ${b}`).join('\n') + `\nFix ${closeBlocks.length === 1 ? 'it' : 'them'}, then end your turn again (attempt ${st.closeBlocks} of ${BLOCK_TRIES}).`;
+    const why = `⛔ HAROLD CLOSE: ${savedPhrase(gitNote)}, but ${closeBlocks.length === 1 ? 'this must' : `these ${closeBlocks.length} must`} be fixed before this turn ends:\n` + closeBlocks.map(b => `  • ${b}`).join('\n') + `\nFix ${closeBlocks.length === 1 ? 'it' : 'them'}, then end your turn again (attempt ${st.closeBlocks} of ${BLOCK_TRIES}).`;
     return closeBlockReply(hook, why, full);
   }
   if (isHook) { return closeReply(hook, pushFailed || warnList ? 'notice' : 'ok', pushFailed || warnList ? full : ''); }
@@ -2531,6 +2546,13 @@ function pushFeatureBranch(root, cur, base) {
 // print "nothing to push" over unpushed work. Publish the branch to origin under its own name (-u, so the
 // next close has an upstream), or say plainly that nothing was pushed and why. Returns '' when the
 // branch has an upstream (the normal path handles it).
+// What close's block message says about the save: only "saved and pushed" when the push happened (or there was nothing
+// to push); a workspace with no remote, or whose origin is still the public starter, has committed here only.
+function savedPhrase(gitNote) {
+  if (!gitNote || /^SAVE FAILED/.test(gitNote)) return 'your work is NOT saved';
+  if (/^pushed /.test(gitNote) || gitNote === 'nothing to push') return 'your work is saved and pushed';
+  return 'your work is committed here but NOT pushed';
+}
 function pushNoUpstream(root) {
   if (git(root, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']).code === 0) return '';
   const branch = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']).out;
@@ -2552,7 +2574,7 @@ function cmdFile(root, today, args, opts = {}) {
     const [slug, ...rest] = args.slice(1); const text = rest.join(' ');
     if (!slug || !text) { console.error('usage: harold file daily <slug> "<text>"'); return 2; }
     const p = path.join(root, L('daily'), `${today.iso}-${slug.replace(/[^a-z0-9-]/gi, '-').toLowerCase()}.md`);
-    if (!fs.existsSync(p)) fs.writeFileSync(p, `---\ntags: [daily]\ndate: ${today.iso}\nsession: ${slug}\nproject:\n---\n# ${today.iso} — ${slug}\n\n## What Was Done\n\n## Contacts Touched\n\n## Files Changed\n\n## Next\n`);
+    if (!fs.existsSync(p)) fs.writeFileSync(p, `---\ntags: [daily]\ndate: ${today.iso}\nsession: ${slug}\nproject:\n---\n# ${today.iso} — ${slug}\n\n## What Was Done\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- none\n\n## Next\n\n- none\n`);   // empty sections say none (formats/daily.md)
     const add = text.endsWith('\n') ? text : text + '\n';
     const cur = readFull(p), m = cur.match(/^## What Was Done[ \t]*\n/m);
     if (!m) fs.appendFileSync(p, add);
@@ -2653,7 +2675,9 @@ function cmdWhere(root, args, json) {
 // workflow, .github/workflows/morning-brief.yml, which runs hourly and lets this gate decide) running the brief
 // prompt, or a person at a terminal. A workspace with no scheduled brief runs it on demand.
 // The model writes the brief; this makes everything around it deterministic:
-//   brief start    gate: weekday in HAROLD_TZ, no brief yet today (the scheduler owns the time of day).
+//   brief start    gate: a weekday in HAROLD_TZ, at or after HAROLD_BRIEF_TIME there (within HAROLD_BRIEF_WINDOW_HOURS),
+//                  and no brief yet today; the optional workflow wakes hourly and the gate decides. A harness's own
+//                  scheduler passes --ignore-time: its schedule is the clock (the weekday and one-a-day checks stay).
 //                  Not due → one line, exit 0, nothing written. Due → boot --full into the context file.
 //   brief finish   validate, stamp, commit ONLY the brief paths, push
 //   brief status   where today's draft is (the same text boot prints) and whether the brief is due
@@ -2673,21 +2697,44 @@ function saveJob(root, j) { fs.writeFileSync(path.join(root, BRIEF_JOB), JSON.st
 function fmtLocal(ms) { const t = todayParts(new Date(ms)); const s = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(ms)); return `${t.iso} ${s} ${TZ}`; }
 function ghOutput(kv) { const f = process.env.GITHUB_OUTPUT; if (f) try { fs.appendFileSync(f, Object.entries(kv).map(([k, v]) => `${k}=${v}\n`).join('')); } catch (_) {} }
 
+// The brief's time of day, read in HAROLD_TZ (so daylight saving needs no attention): HAROLD_BRIEF_TIME, HH:MM 24-hour
+// (unset = 06:30), and HAROLD_BRIEF_WINDOW_HOURS, how long after that time a late or retried run may still start it
+// (unset = 6; 0 = no limit). A scheduler wakes often (the optional workflow hourly) and the gate decides.
+const BRIEF_TIME_DEFAULT = '06:30', BRIEF_WINDOW_DEFAULT = 6;
+function briefTimeSetting() {
+  const raw = String(setting('HAROLD_BRIEF_TIME') || '').trim();
+  const m = raw.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (m) return { hm: `${m[1].padStart(2, '0')}:${m[2]}`, min: Number(m[1]) * 60 + Number(m[2]), set: true };
+  return { hm: BRIEF_TIME_DEFAULT, min: 390, set: false, bad: raw || null };
+}
+function briefWindowSetting() {
+  const raw = String(setting('HAROLD_BRIEF_WINDOW_HOURS') || '').trim();
+  const n = Number(raw);
+  return raw !== '' && Number.isFinite(n) && n >= 0 ? n : BRIEF_WINDOW_DEFAULT;
+}
 /**
  * Is the scheduled morning brief due? Pure: no I/O, so it can be tested with any clock and zone.
- * Due when it is a weekday in `tz` and no brief exists yet for today's LOCAL date. The scheduler owns the time of
- * day, so the gate never judges the clock. `force` overrides all of it.
+ * Due when it is a weekday in `tz`, the local time there is at or after the brief time and within the window after
+ * it, and no brief exists yet for today's LOCAL date. `ignoreTime` (a harness's own scheduler, whose schedule is the
+ * clock) skips the time and window checks only. `force` overrides all of it.
  */
-function briefGate({ nowMs, tz = TZ, draftExists = false, force = false }) {
+function briefGate({ nowMs, tz = TZ, draftExists = false, force = false, ignoreTime = false, time = { hm: BRIEF_TIME_DEFAULT, min: 390 }, windowHours = BRIEF_WINDOW_DEFAULT }) {
   const t = todayParts(new Date(nowMs), tz);
-  const g = { date: t.iso, weekday: t.weekday, localTime: t.hm, tz };
+  const g = { date: t.iso, weekday: t.weekday, localTime: t.hm, tz, briefTime: time.hm };
   if (force) return { ...g, due: true, reason: 'forced with --force' };
   if ([0, 6].includes(dateOf(t.iso).getUTCDay())) return { ...g, due: false, reason: `it is ${t.weekday} in ${tz}; the brief runs on weekdays` };
+  const [h, mi] = t.hm.split(':').map(Number), nowMin = h * 60 + mi;
+  if (!ignoreTime && nowMin < time.min) return { ...g, due: false, reason: `it is ${t.hm} in ${tz}; the brief is due at ${time.hm} (HAROLD_BRIEF_TIME)` };
+  if (!ignoreTime && windowHours > 0 && nowMin >= time.min + windowHours * 60) return { ...g, due: false, reason: `it is ${t.hm} in ${tz}, ${windowHours} hour(s) or more after the brief time ${time.hm} (HAROLD_BRIEF_WINDOW_HOURS); run the brief on demand, or brief start --force` };
   if (draftExists) return { ...g, due: false, reason: `today's brief (${L('briefs')}/${t.iso}.md) already exists` };
-  return { ...g, due: true, reason: `${t.weekday} ${t.hm} in ${tz}, and no brief yet for ${t.iso}` };
+  return { ...g, due: true, reason: `${t.weekday} ${t.hm} in ${tz}, ${ignoreTime ? 'the scheduler\'s own time (--ignore-time)' : `at or after the brief time ${time.hm}`}, and no brief yet for ${t.iso}` };
 }
 const draftFound = b => b.where === 'local' || b.where === 'origin';
-function settingsNote() { return `HAROLD_TZ=${TZ} (${TZ_INFO.source === 'HAROLD_TZ' ? 'set' : 'not set: this machine\'s zone'})`; }
+function settingsNote() {
+  const bt = briefTimeSetting(), win = briefWindowSetting();
+  return `HAROLD_TZ=${TZ} (${TZ_INFO.source === 'HAROLD_TZ' ? 'set' : 'not set: this machine\'s zone'}); HAROLD_BRIEF_TIME=${bt.hm} (${bt.set ? 'set' : bt.bad ? `"${bt.bad}" is not HH:MM, so the default` : 'default'}); HAROLD_BRIEF_WINDOW_HOURS=${win}${win === 0 ? ' (no limit)' : ''}`;
+}
+const briefGateOpts = () => ({ time: briefTimeSetting(), windowHours: briefWindowSetting() });
 function warnTz() {
   if (!TZ_INFO.warning) return;
   if (process.env.GITHUB_ACTIONS) console.log(`::warning::${TZ_INFO.warning}`); else console.error(`note: ${TZ_INFO.warning}`);
@@ -2701,7 +2748,7 @@ function cmdBrief(root, today, argv, now) {
 
   if (sub === 'status') {
     const b = briefDraft(root, today);
-    const g = briefGate({ nowMs, draftExists: draftFound(b) });
+    const g = briefGate({ nowMs, draftExists: draftFound(b), ...briefGateOpts() });
     console.log([...briefDraftLines(root, today, { draft: b }), `Scheduled brief: ${g.due ? 'DUE now' : 'not due'} (${g.reason}). ${settingsNote()}`].join('\n'));
     warnTz(); return 0;
   }
@@ -2714,7 +2761,7 @@ function cmdBrief(root, today, argv, now) {
       ghOutput({ due: 'true', date: today.iso });
       console.log(`START (already started ${prev.firedLocal}) — context: ${path.join(root, BRIEF_CONTEXT)}. Write ${path.join(root, rel)}, then run: ${CLI(root)} brief finish`); return 0;
     }
-    const gopts = { nowMs, force };
+    const gopts = { nowMs, force, ignoreTime: !!flag(argv, 'ignore-time'), ...briefGateOpts() };
     let g = briefGate(gopts), b = null;
     if (g.due && !force) { b = briefDraft(root, today); g = briefGate({ ...gopts, draftExists: draftFound(b) }); }
     if (!g.due) {
@@ -2816,7 +2863,7 @@ function closeBriefJob(root, today, opts, hook) {
 }
 
 // ───────────────────────── housekeeping (the full audit, 1st and 15th) ─────────────────────────
-// Optional unattended run of the clean-up audit, switched on by harold/housekeeping.json
+// Optional unattended run of the clean-up audit, switched on by L('housekeeping')
 // {"cloud": true}. One code path for every runner: a scheduled task running the housekeeping prompt (a harness's own
 // scheduler, or the optional .github/workflows/housekeeping.yml, which wakes every three hours and lets this gate
 // decide), or a person at a terminal.
@@ -3267,6 +3314,17 @@ function upstreamNotice(root) {
 function blockingOutput() {
   for (const st of [process.stdout, process.stderr]) { try { if (st && st._handle && typeof st._handle.setBlocking === 'function') st._handle.setBlocking(true); } catch (_) {} }
 }
+// The usage text (`harold help`). `harold <command> --help` (or -h) prints that command's lines and acts on nothing.
+function helpText(root) {
+  return `harold — Harold's tooling (root: ${root})\n\n  boot [--full] [--project <name>]   load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  check --project-pages [--json]   every active project page against its budgets (formats/project.md)\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, grok-desktop, antigravity, qwen,\n                     grok, kimi, hermes, amp, openclaw); close --detach returns at once; boot --compacted marks a compaction (Hermes, OpenClaw)\n  file daily|contact ...   (contact: log an interaction, upsert or follow up a contact card, or a contact's task)\n  brief start|finish|status|notify   the scheduled morning brief, where one is scheduled (HAROLD_TZ; see ${L('brief_prompt')});\n                     start is due on a weekday at or after HAROLD_BRIEF_TIME (--ignore-time: the scheduler's own time; --force)\n  housekeeping start [job]|finish|status   the scheduled clean-up audit (1st and 15th)\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  alerts [--json]    what needs attention, worked out from the cards (never saved)\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (by hand; close no longer does)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print repository root`;
+}
+function commandHelp(root, cmd) {
+  const entries = []; for (const l of helpText(root).split('\n')) {
+    if (/^  \S/.test(l)) entries.push([l]); else if (/^   +\S/.test(l) && entries.length) entries[entries.length - 1].push(l);
+  }
+  const mine = entries.filter(e => e[0].trim().split(/[\s|]/)[0] === cmd);
+  return mine.length ? `usage:\n${mine.map(e => e.join('\n')).join('\n')}` : helpText(root);
+}
 function main() {
   blockingOutput();
   const argv = process.argv.slice(2);
@@ -3299,6 +3357,7 @@ function main() {
     if (cmd === 'boot' && hook) { startReply(hook, msg); process.exit(0); }
     console.error(msg); process.exit(2);
   }
+  if (cmd && cmd !== 'help' && argv.slice(1).some(a => a === '--help' || a === '-h')) { console.log(commandHelp(root, cmd)); process.exit(0); }
   // The Grok Build apps also run another harness's hook file (.claude/settings.json; the Grok Build terminal app also
   // .cursor/hooks.json). Where the harness's own Harold wiring is present, the borrowed hook steps aside and the
   // harness's own hook does the work, once. Without it, the borrowed hook does the work in the harness's format.
@@ -3346,8 +3405,9 @@ function main() {
     case 'update': code = cmdUpdate(root, today, argv.slice(1)); break;
     case 'layout': code = cmdLayout(root, opts); break;
     case 'root': console.log(root); break;
+    case 'help': console.log(helpText(root)); break;
     default:
-      console.log(`harold — Harold's tooling (root: ${root})\n\n  boot [--full]      load + verify + register session; refuses if the contract fails\n  check [--json]     contract test only\n  check --project-pages [--json]   every active project page against its budgets (formats/project.md)\n  close [--final]    pull, verify filing, clear session state, commit + push\n                     as hooks: --via=<harness> picks the answer format (claude, codex, grok-desktop, antigravity, qwen,\n                     grok, kimi, hermes, amp, openclaw); close --detach returns at once; boot --compacted marks a compaction (Hermes, OpenClaw)\n  file daily|contact ...   (contact: log an interaction, upsert or follow up a contact card, or a contact's task)\n  brief start|finish|status|notify   the scheduled morning brief, where one is scheduled (HAROLD_TZ; see ${L('brief_prompt')})\n  housekeeping start [job]|finish|status   the scheduled clean-up audit (1st and 15th)\n                     (${L('housekeeping')} "cloud": true; see ${L('housekeeping_prompt')})\n  update [--dry-run] [--from <git url or path>] [--ref <branch>]   bring Harold's own files (${L('update_manifest')})\n                     up to the starter (${L('upstream')}); your content is never touched, your edits never overwritten\n  task list|create|start|done|cancel|reopen|update|conflicts   Harold's task list: one card per task in ${L('tasks')}/\n  alerts [--json]    what needs attention, worked out from the cards (never saved)\n  cold [--json]      people gone cold: last_contact older than their warmth allows (HAROLD_COLD_DAYS_HOT/_WARM/_LUKEWARM, HAROLD_COLD_DAYS; default 14/30/60/90)\n  where <topic>      resolve to a folder via ${L('projects_map')}\n  search <query>     SQLite FTS5 search over all markdown, each hit with its top linked notes (auto-rebuilds when stale)\n  related <note|topic> [--depth 1|2] [--limit N]   follow the links: neighbours, how they link, staleness, gaps\n  backlinks <note>   every note that links to it\n  pulse [--all] [--json]   active projects (a manager on the project page, or activity within HAROLD_PULSE_DAYS, default 14) with\n                     their last activity and next step; quiet ones on one line (--all: one each, and archived/autonomous)\n  heartbeats roll [--dry-run]   move old heartbeats out of each live ${L('heartbeats')}/<project>.jsonl into monthly files (by hand; close no longer does)\n  layout [--json]    where each home lives (bin/harold-layout.json + HAROLD_PATH_<KEY> overrides); exits 1 if a required one is missing\n  index [--full]     rebuild ${L('search_db')} (full-text index + link graph)\n  root               print repository root`);
+      console.log(helpText(root));
       code = cmd ? 2 : 0;
   }
   process.exit(code);

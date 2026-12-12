@@ -4,7 +4,7 @@ GitHub runs only the files in `.github/workflows/`. These are the fallback for a
 
 | File | What it does |
 |---|---|
-| `morning-brief.yml` | Writes Steps 1-2 of the morning brief to `office/briefs/` before you sit down, on weekdays at your time in your zone. |
+| `morning-brief.yml` | Writes Steps 1-2 of the morning brief to `office/briefs/` before you sit down, on weekdays at your brief time (`HAROLD_BRIEF_TIME`, default 06:30) in your zone (`HAROLD_TZ`). |
 | `brief-notify.yml` | Sends a phone notice when a brief lands on the default branch (off until `NTFY_TOPIC` is set). Copy it too if you want it. |
 | `housekeeping.yml` | Runs the clean-up audit (the 1st and 15th) silently, once `tools/jobs/housekeeping.json` says `"cloud": true`. |
 | `scheduled-job.yml` | Runs any prompt file on a timer: edit its cron and `PROMPT_FILE`, copy it once per job. |

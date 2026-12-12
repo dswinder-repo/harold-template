@@ -180,5 +180,52 @@ test('file daily: a new note gets the daily format\'s skeleton, and each line la
   const t = read(w, rel);
   assert.match(t, /^---\ntags: \[daily\]\ndate: \d{4}-\d{2}-\d{2}\nsession: probe\nproject:\n---\n/);
   assert.deepStrictEqual(t.match(/^## .+$/gm), ['## What Was Done', '## Contacts Touched', '## Files Changed', '## Next']);
-  assert.match(t, /## What Was Done\n\n- first thing\n- second thing\n\n## Contacts Touched/);
+  assert.match(t, /## What Was Done\n\n- first thing\n- second thing\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- none\n\n## Next\n\n- none\n$/);
+});
+
+test('file contact: a new card has no empty role, a Timeline line keeps a blank line before the next section, and a contact task names its project or says it has none', () => {
+  const w = workspace();
+  const up = (contact, payload) => run(w, ['file', 'crm', JSON.stringify({ contact, action: 'upsert_contact', payload })]);
+  const made = r => { const m = r.out.match(/created person card (.+?\.md)/); assert.ok(m, r.out + r.err); return m[1]; };
+  const lee = made(up('Lee Park', {}));
+  assert.doesNotMatch(read(w, lee), /\*\*\*\*/);
+  assert.match(read(w, lee), /^# Lee Park\n\n## Who They Are$/m);
+  assert.match(read(w, made(up('Kim Ode', { org: 'Acme' }))), /^At \[\[Acme\]\]$/m);
+  assert.match(read(w, made(up('Rae Lund', { org: 'Acme', role: 'Partner' }))), /^\*\*Partner\*\* at \[\[Acme\]\]$/m);
+  log(w, 'Lee Park', { subject: 'First call' });
+  assert.match(read(w, lee), /— First call\n\n## Related/);
+  const task = payload => run(w, ['file', 'crm', JSON.stringify({ contact: 'Lee Park', action: 'crm_task', payload })]);
+  const none = task({ title: 'Call Lee back' });
+  assert.match(none.out, /created H-\d+ "Call Lee back"[\s\S]*note: no project/, none.out + none.err);
+  const g = task({ title: 'Send Lee the notes', project: 'global' });
+  assert.doesNotMatch(g.out, /no project/);
+  assert.match(fs.readFileSync(path.join(w.ws, 'tasks', fs.readdirSync(path.join(w.ws, 'tasks')).find(f => /Send Lee/.test(f))), 'utf8'), /^project: global$/m);
+  assert.strictEqual(task({ title: 'Nowhere', project: 'zzz no such project qqq' }).code, 2, 'an unknown project is refused, as task create refuses it');
+});
+
+test('--help (or -h) on any command prints its usage and acts on nothing', () => {
+  const w = workspace();
+  const git = (...a) => spawnSync('git', a, { cwd: w.ws, encoding: 'utf8' }).stdout;
+  const head = git('rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(w.ws, 'scratch-note.md'), 'x\n');
+  for (const c of [['update', '--help'], ['close', '--help'], ['close', '-h'], ['boot', '--help'], ['task', '--help'], ['brief', '--help']]) {
+    const r = run(w, c);
+    assert.strictEqual(r.code, 0, c.join(' '));
+    assert.match(r.out, new RegExp(`^usage:\n  ${c[0]}`), c.join(' '));
+  }
+  assert.strictEqual(git('rev-parse', 'HEAD'), head, 'close --help made no commit');
+  assert.match(git('status', '--porcelain'), /\?\? scratch-note\.md/);
+  assert.match(run(w, ['boot', '--help']).out, /boot \[--full\] \[--project <name>\]/);
+  const help = run(w, ['help']); assert.strictEqual(help.code, 0); assert.match(help.out, /^harold/);
+});
+
+test('close says "saved and pushed" only when it pushed', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'bin', 'harold'), 'utf8');
+  const savedPhrase = eval(`(${src.match(/function savedPhrase\(gitNote\) \{[\s\S]*?\n\}/)[0]})`);
+  assert.strictEqual(savedPhrase('pushed 2 commit(s)'), 'your work is saved and pushed');
+  assert.strictEqual(savedPhrase('nothing to push'), 'your work is saved and pushed');
+  assert.strictEqual(savedPhrase('local only: no git remote "origin", 3 commit(s) not pushed anywhere'), 'your work is committed here but NOT pushed');
+  assert.strictEqual(savedPhrase('local only, NOT PUSHED: origin is the public Harold starter'), 'your work is committed here but NOT pushed');
+  assert.strictEqual(savedPhrase('PUSH FAILED (1 commit(s) unpushed): x'), 'your work is committed here but NOT pushed');
+  assert.strictEqual(savedPhrase('SAVE FAILED: commit failed: x'), 'your work is NOT saved');
 });

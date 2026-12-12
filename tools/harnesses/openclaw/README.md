@@ -5,6 +5,7 @@ OpenClaw does not run hook files in the Claude Code format (its bundle loader de
 | OpenClaw hook | Harold |
 |---|---|
 | `before_prompt_build`, first turn of a session | `bin/harold boot`; its output is added as `prependContext` |
+| `after_compaction` | `bin/harold boot --compacted` marks the compaction and the session is forgotten, so the next `before_prompt_build` boots again and prepends the whole start-up context |
 | `before_agent_finalize` | `bin/harold close`: saves and pushes the work and warns about filing; only a finding set to block in `close_checks` answers `revise` with the reason (at most three extra passes) |
 | `agent_end` | `bin/harold close` again, for runtimes without a finalize step (a no-op right after a clean close) |
 | `session_end` | `bin/harold close --final`, detached (shutdown gives `session_end` two seconds) |

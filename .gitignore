@@ -54,4 +54,3 @@ office/logs/.last-boot
 office/logs/*.tmp-*
 tools/index/search.db*
 
-# Nested repositories with their own remotes (a product's code lives in its own repository)

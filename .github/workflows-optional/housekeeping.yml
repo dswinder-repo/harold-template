@@ -16,8 +16,7 @@ name: Harold housekeeping
 # YOUR TIME ZONE. GitHub schedules run in UTC only, so this workflow wakes every three hours and lets
 # `bin/harold housekeeping start` decide: it runs a job only when it is that job's day in HAROLD_TZ and the
 # job has not been recorded as ran or skipped today. The first wake-up after your local midnight does it,
-# so it is usually done before your morning brief. When two jobs fall on one day (a Friday that is the 1st,
-# or the last business day), they run on two consecutive wake-ups. Repository variables (Settings →
+# so it is usually done before your morning brief. Repository variables (Settings →
 # Secrets and variables → Actions → Variables):
 #   HAROLD_TZ   your IANA time zone, e.g. America/Chicago (unset = UTC here, and every run warns);
 #               or set it once in the committed office/settings, which bin/harold reads too
@@ -113,7 +112,7 @@ jobs:
         if: ${{ steps.gate.outputs.due == 'true' && env.DRY_RUN != 'true' }}
         run: |
           {
-            echo "Note for this run: the workflow runs bin/harold housekeeping finish again after you, outside any sandbox. If housekeeping finish fails only because git or the network is not reachable from where you run, stop there: the recorded trigger, the daily note and your edits are what matter."
+            echo "Note for this run: the workflow runs bin/harold housekeeping finish again after you, outside any sandbox. If housekeeping finish fails only because git or the network is not reachable from where you run, stop there: the daily note and your edits are what matter."
             echo
             cat tools/jobs/housekeeping-prompt.md
           } > "$RUNNER_TEMP/housekeeping-prompt.md"

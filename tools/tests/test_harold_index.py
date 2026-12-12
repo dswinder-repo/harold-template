@@ -512,6 +512,17 @@ class PulseTest(unittest.TestCase):
         self.assertNotIn('Sentinel', hi.pulse_text(data))
         self.assertIn('- Sentinel [autonomous]', hi.pulse_text(hi.pulse_data(include_inactive=True), True))
 
+    def test_a_page_reads_archived_but_never_autonomous(self):
+        # autonomous is set only on the map entry; a page's own status: counts only when it says archived
+        rel = self.PAGES['Delta']
+        path = os.path.join(self.root, rel)
+        text = open(path, encoding='utf-8').read() if os.path.exists(path) else '---\ntags: [project]\n---\n# Delta\n'
+        text = re.sub(r'^status:.*\n', '', text, flags=re.M)
+        for word, want in (('autonomous', 'quiet'), ('archived', 'archived')):
+            self.put(rel, text.replace('---\n', f'---\nstatus: {word}\n', 1))
+            d = {p['name']: p for p in hi.pulse_data(include_inactive=True)['projects']}
+            self.assertEqual(d['Delta']['status'], want, word)
+
     def test_legacy_active_and_paused_are_ignored(self):
         pm = self.fx['files']['office/projects.md']
         self.put('office/projects.md', pm.replace('- status: active\n', '').replace('- status: paused\n', ''))

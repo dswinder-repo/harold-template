@@ -379,6 +379,8 @@ def sizes(argv):
     return 0
 
 def main(argv):
+    if any(a in ('--help', '-h') for a in argv):
+        print(__doc__.strip()); return 0
     if argv[:1] == ['--sizes']: return sizes(argv[1:])
     base = BASE_DEFAULT
     if argv[:1] == ['--base']: base, argv = argv[1], argv[2:]

@@ -4,8 +4,8 @@
  * where each harness looks for project skills (office/harness-wiring.md has the harness, location and documentation
  * for every row below).
  *
- *   bin/harold-playbook-wiring check   list what is out of step (exit 1 if anything); close runs this
- *   bin/harold-playbook-wiring sync    create, update and remove links and stubs so check passes
+ *   bin/harold-playbook-wiring.js check   list what is out of step (exit 1 if anything); close runs this
+ *   bin/harold-playbook-wiring.js sync    create, update and remove links and stubs so check passes
  *
  * link  a harness whose documentation says symlinked skill folders are followed: each folder is a symlink to the playbook.
  * stub  every other harness: a folder with a SKILL.md carrying the playbook's own name and description and a body that

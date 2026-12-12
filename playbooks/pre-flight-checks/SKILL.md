@@ -105,7 +105,7 @@ Act on a correction in the same turn, before any other work. A record fix (a wro
 
 ## What Done Looks Like
 
-Every name, date, figure and filing in the output has been checked against the records or the live source, or is marked unverified; and any correction the operator made has been fixed in the work or record it was about.
+Every name, date, figure and filing in the output has been checked against the records or the live source; a name or date that could not be checked is marked unverified, and an unchecked figure is left out; and any correction the operator made has been fixed in the work or record it was about.
 
 ## Completion Checklist
 
@@ -115,7 +115,7 @@ When you finish a substantial output (a brief, research, a prep, a document), wr
 - [ ] News cross-referenced against the records and handed to the analyst (step 2)
 - [ ] Every date checked against the system date; no unverified relative dates (step 3)
 - [ ] Location and availability claims checked against the calendar and recent daily notes (step 4)
-- [ ] Every figure cited to a card or project page or marked unverified; speculation labeled as speculation (step 5)
+- [ ] Every figure cited to a card or project page, and any figure that could not be checked left out; speculation labeled as speculation (step 5)
 - [ ] Filing location resolved through `office/projects.md` (step 6)
 - [ ] Drafts checked against the original outreach and the operator's style rules (step 7)
 - [ ] Format checked: matches the ask, most important first, open items at the end (step 8)

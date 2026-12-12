@@ -11,7 +11,7 @@ Advice only: this playbook changes no record; the only thing it writes is its ru
 1. **Read the alerts.** Run `bin/harold alerts` (worked out from the cards) and list the open Blocker tasks (`bin/harold task list`, titles starting "Blocker:").
 2. **Check stale relationships** with `bin/harold cold`.
 3. **Check which projects are active** with `bin/harold pulse`.
-   - Active is derived, never hand-set: a project is active when its page names a manager in `manager:` or it has activity within `HAROLD_PULSE_DAYS` (default 14) days, and quiet otherwise. `status:` in `office/projects.md` holds only `archived` (finished) and `autonomous` (never surfaced). Pulse lists each active project's newest activity and next step; boot prints only the counts.
+   - Active is derived, never hand-set: a project is active when its page names a manager in `manager:` or it has activity within `HAROLD_PULSE_DAYS` (default 14) days, and quiet otherwise. `status:` in `office/projects.md` holds only `archived` (finished) and `autonomous` (never surfaced). Boot prints the counts and the active projects' names; pulse adds each one's newest activity and next step.
    - Never nag about quiet projects (no warning, no alert, no next-step demand): list them plainly; they become active again on their own when work happens.
    - An active project with no next step recorded is a gap: say it, so its manager (or the operator) puts the step on the project page, where pulse reads it.
    - Report a live manager session (from the harness's session list; Claude Code cloud example: `list_sessions`) whose project page does not name it, so the Chief of Staff sets the page's `manager:`.

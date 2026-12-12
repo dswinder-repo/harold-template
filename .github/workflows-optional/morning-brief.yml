@@ -10,8 +10,8 @@ name: Harold morning brief
 #
 # YOUR TIME ZONE, YOUR TIME. GitHub schedules run in UTC only, so this workflow wakes every hour and
 # lets `bin/harold brief start` decide. It writes the brief only when it is a weekday in HAROLD_TZ,
-# the local time there is at or after HAROLD_BRIEF_TIME, and today's brief does not exist yet; every
-# other hour it stops in seconds, before the model step. Daylight saving needs no attention: the gate
+# the local time there is at or after HAROLD_BRIEF_TIME (and within HAROLD_BRIEF_WINDOW_HOURS of it),
+# and today's brief does not exist yet; every other hour it stops in seconds, before the model step. Daylight saving needs no attention: the gate
 # reads the clock in your zone. Set these two repository VARIABLES to your own zone and time
 # (Settings → Secrets and variables → Actions → Variables):
 #   HAROLD_TZ           your IANA time zone, e.g. America/Chicago, Europe/London, Asia/Singapore
@@ -64,8 +64,8 @@ name: Harold morning brief
 # UTC, wide enough to cover both daylight-saving offsets, e.g. '35 11-14 * * *' for 06:30 in Chicago.
 #
 # Prefer your harness's own scheduler (cloud or local)? Skip this file (do not copy it) and create a schedule whose prompt is the contents of
-# tools/jobs/brief-prompt.md, scheduled for your brief time. Its own schedule is the clock; the same gate
-# still keeps it to weekdays and one brief a day.
+# tools/jobs/brief-prompt.md, scheduled for your brief time. Its own schedule is the clock (the prompt runs
+# `bin/harold brief start --ignore-time`); the same gate still keeps it to weekdays and one brief a day.
 on:
   schedule:
     - cron: '35 * * * *'
@@ -105,7 +105,7 @@ jobs:
         with: { fetch-depth: 0 }
 
       # Cheap: the runner's preinstalled Node, no install, no model. Not due → one line and done.
-      - name: Is the brief due? (weekday in HAROLD_TZ, at or after HAROLD_BRIEF_TIME, no brief yet)
+      - name: Is the brief due? (weekday in HAROLD_TZ, at or after HAROLD_BRIEF_TIME within the window, no brief yet)
         id: gate
         run: |
           if [ "$FORCE" = "true" ]; then bin/harold brief start --force < /dev/null; else bin/harold brief start < /dev/null; fi
@@ -124,7 +124,7 @@ jobs:
             cat tools/jobs/brief-prompt.md
           } > "$RUNNER_TEMP/brief-prompt.md"
 
-      - name: Write the brief with the agent HAROLD_AGENT names (morning-brief.md Steps 1-2, analyst.md standard)
+      - name: Write the brief with the agent HAROLD_AGENT names (Steps 1-2 of playbooks/morning-brief/SKILL.md, to the analyst playbook's standard)
         id: agent
         if: ${{ steps.gate.outputs.due == 'true' && env.DRY_RUN != 'true' }}
         uses: ./.github/actions/harold-agent
