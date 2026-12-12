@@ -71,6 +71,6 @@ Leads Acme's seed investments in southern Europe, mainly fintech and logistics. 
 Reviewing the deck; promised a reply after Acme's partner meeting on 12 Dec. Next: the operator checks in on 15 Dec.
 
 ## Timeline
-- **2026-11-20** — First call: liked the market thesis, asked for unit economics ([[2026-11-20-jane-doe]]).
+- **2026-11-20** — First call: liked the market thesis, asked for unit economics ([[2026-11-20 Jane Doe First Call]]).
 - **2026-10-30** — Intro from Sam Lee by email.
 -->

@@ -9,7 +9,7 @@ One file per weekday lands here as `YYYY-MM-DD.md` (the date in your time zone):
 | `tools/jobs/brief-prompt.md` | What the model does: Steps 1-2, then `bin/harold brief finish`. The same prompt works in your harness's own scheduler. |
 | `bin/harold brief finish` | Validates the file, stamps when the job fired and finished, commits only the brief paths and pushes. |
 | `bin/harold brief status` | Where today's draft is and whether the brief is due right now. |
-| `bin/harold boot` | Prints "Today's morning brief draft": READY (here), READY on origin (pull first), or NONE. On "good morning", Harold shows the draft instead of re-running Steps 1-2 (`playbooks/morning-brief/SKILL.md`, Step 0). |
+| `bin/harold boot` | Prints "Today's morning brief draft": READY (here), READY on origin (pull first), NONE, or UNKNOWN (origin unreachable: retry once, then run the brief live). On "good morning", Harold shows the draft instead of re-running Steps 1-2 (`playbooks/morning-brief/SKILL.md`, Step 0). |
 | `housekeeping-notes.md` | Created when needed. Unattended jobs (the housekeeping job, or a cloud job that could not finish) leave one-line notes under `## New`; the next brief shows them once and moves them under `## Shown`. |
 
 Nothing here depends on a particular computer being on.

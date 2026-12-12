@@ -58,7 +58,7 @@ description: "Give every new project its whole folder, an office/projects.md ent
 
 ## What Done Looks Like
 
-`bin/harold where` resolves the project to its folder, which holds its page and its three other parts; the map entry, page and cross-links exist; its manager is running and named on the page; every task the operator mentioned is a card; the people and intel have been handed on; and any deliverable the operator asked for is in the folder.
+`bin/harold where` resolves the project to its folder, which holds its page and its three other parts; the map entry, page and cross-links exist; its manager is running and named on the page; every task the operator mentioned is a task (a card, or in the operator's task manager); the people and intel have been handed on; and any deliverable the operator asked for is in the folder.
 
 ## Completion Checklist
 
@@ -73,6 +73,6 @@ When you finish, write this checklist into today's daily note under '## Playbook
 - [ ] Every person/company card this touches links back (step 8)
 - [ ] Project-specific rules written on the page (step 9)
 - [ ] Manager launched and `manager:` set on the page (step 10)
-- [ ] Every task the operator mentioned is a task card (step 11)
+- [ ] Every task the operator mentioned is a task (a card, or in the operator's task manager) (step 11)
 - [ ] People handed to contacts and the project to the analyst; any requested deliverable is in the folder, not only in chat (step 12)
 - [ ] Daily note line written; filing confirmed in one line (step 13)

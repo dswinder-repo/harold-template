@@ -14,7 +14,7 @@ Check the calendar against the meetings' prep and debrief tasks (events ended wi
 
 ### Step 2: Name and Spelling Consistency
 
-The one list of error-prone names and terms is `research/terminology.md` (transcripts and voice input are the usual source of errors), a table of Correct and Common Errors under its Detail; the contacts playbook creates it when first needed. Its shape, with invented examples:
+The one list of error-prone names and terms is `research/Terminology.md` (transcripts and voice input are the usual source of errors), a table of Correct and Common Errors under its Detail; the contacts playbook creates it when first needed. Its shape, with invented examples:
 
 | Correct | Common errors |
 |---------|---------------|
@@ -22,7 +22,7 @@ The one list of error-prone names and terms is `research/terminology.md` (transc
 | Globex | Globex Inc, Glo-bex |
 
 1. Search for each error pattern in that table (`grep -ri "Jayne Dough" .`, `bin/harold search "Jane Doh"`) and fix every hit, the person's card included: a wrong spelling there spreads into every draft.
-2. When a new spelling error is found, here or anywhere, add both forms to `research/terminology.md` and fix every existing instance. If the operator had to point it out, hand it to `playbooks/pre-flight-checks/SKILL.md` step 9.
+2. When a new spelling error is found, here or anywhere, add both forms to `research/Terminology.md` and fix every existing instance. If the operator had to point it out, hand it to `playbooks/pre-flight-checks/SKILL.md` step 9.
 
 ### Step 3: Cross-File Consistency
 
@@ -83,7 +83,7 @@ No source sits loose at the repository root or directly in an organization folde
 
 Boot and `bin/harold check` warn when a start-up file is over its character budget. `AGENTS.md` defaults to 36,000 characters (`HAROLD_AGENTS_BUDGET` in `office/settings` changes it); other files' budgets are set under `"size_budgets"` in `tools/jobs/housekeeping.json`.
 
-- For each file over budget, move clearly stale sections (superseded, finished, or older than 90 days and not referenced by an active project) into `<same folder>/<name>-archive.md`, leaving a one-line pointer. Never move rules, instructions or anything current; if it cannot get under budget without a judgment call, tell the operator in one line. Nothing is deleted.
+- For each file over budget, move clearly stale sections (superseded, finished, or older than 90 days and not referenced by an active project) into `archive/<type>/<Name> YYYY-MM.md`, leaving a one-line pointer. Never move rules, instructions or anything current; if it cannot get under budget without a judgment call, tell the operator in one line. Nothing is deleted.
 - **`AGENTS.md` is all rules: nothing in it is archived.** Move detail (procedures, tables, definitions, reasons, examples) into the playbook, role or reference file that owns it, leaving a one-line pointer; every rule moved must land somewhere, none dropped or reworded away.
 - **Heartbeats.** A heartbeat replaces its project page's Current Status and adds to the day's History line; its full text goes to `archive/<Project> YYYY-MM.md` in the project's own folder.
 
@@ -136,7 +136,7 @@ No stale dates older than 30 days, no known name inconsistencies, cross-file fac
 When you finish, write this checklist into today's daily note under '## Playbook run: clean-up-audit', each item ticked or marked skipped with the reason, and where each result was filed.
 
 - [ ] Steps 1-12 run, including 11a and 12a, or each skipped step noted with a reason
-- [ ] New error patterns added to `research/terminology.md` (Step 2)
+- [ ] New error patterns added to `research/Terminology.md` (Step 2)
 - [ ] Card corrections recorded; ambiguous ones sent to the operator as housekeeping notes (Step 9)
 - [ ] Start-up files within budget; `AGENTS.md` detail moved to its owner, never archived (Step 11)
 - [ ] `bin/harold check --project-pages` run; every page over budget rewritten to the format, its old text archived word for word, or handed to its manager through the Chief of Staff (Step 11a)

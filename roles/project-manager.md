@@ -13,7 +13,7 @@ A project manager runs one project for the operator, in a session named `<Projec
 
 ## Launch Brief
 
-The Chief of Staff, or whoever launches a manager, first files the project's map entry and page if they are missing (`playbooks/project-intake/SKILL.md`: folder, map entry, page), names the session `<Project> : PM`, starts it with Harold as its only repository, sets `manager: <session id>` on the project page, and sends this brief, filled in and otherwise unchanged:
+The Chief of Staff, or whoever launches a manager, first files the project whole if it is missing (`playbooks/project-intake/SKILL.md`: its folder with all four parts, map entry, page and cross-links), names the session `<Project> : PM`, starts it with Harold as its only repository, sets `manager: <session id>` on the project page, and sends this brief, filled in and otherwise unchanged:
 
 ```
 You are the manager of <Project>. Your project page is <path>. Run `bin/harold boot --project <Project>` for your project's view.

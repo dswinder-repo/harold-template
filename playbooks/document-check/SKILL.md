@@ -11,8 +11,8 @@ Every final document is an audit: the records are not infallible, and checking a
 1. **Confirm it applies.** It applies to anything going to investors, partners, public bodies, customers or the public: Word documents, presentations, spreadsheets with external-facing data, PDFs, and email drafts to external parties. It does not apply to drafts under active editing, internal working documents, quick notes, or anything marked "draft" or "WIP".
 2. **Structural check.** Format per its template (margins, fonts, spacing); no placeholder text ("[TBD]", "[INSERT]"); every referenced attachment present; author name and file properties right for the recipient; a date or version number where relevant. If anything fails, fix it (or tell the operator) before going on.
 3. **Internal consistency.** Run `playbooks/pre-flight-checks/SKILL.md` over the document, then check it against the records:
-   - people (names, spellings, titles, companies) against their person cards, the company card (for an investor or partner) and `research/terminology.md`;
-   - metrics and numbers against the company card and the project page; terminology and product names against `research/terminology.md`; dates against the calendar and project milestones;
+   - people (names, spellings, titles, companies) against their person cards, the company card (for an investor or partner) and `research/Terminology.md`;
+   - metrics and numbers against the company card and the project page; terminology and product names against `research/Terminology.md`; dates against the calendar and project milestones;
    - positioning and team information against the project's own documents (`bin/harold where <project>`) and colleagues' cards (`type: team`);
    - historical claims ("we met in...", "they committed to...") against `meetings/`, `daily/` and the project pages (`bin/harold search "<claim>"`).
    Flag every discrepancy, without assuming the document is the one that is wrong: the records may hold a transcription error, an outdated or misheard value, or an unverified assumption. A number or person with no record is marked **unverified internally** and goes to step 4.

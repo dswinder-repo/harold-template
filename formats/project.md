@@ -110,7 +110,7 @@ _Updated 2026-11-24 23:32 UTC by the Acme Launch PM_
 - **Running:** Fixes for the six faults, then the full test round.
 - **Waiting on the operator:** go-ahead for the full review (H-88, asked 24 Nov).
 - **Next step:** merge the fixes and ask for the review.
-- **Detail:** documents/work-log.md in the project's folder
+- **Detail:** documents/Work Log.md in the project's folder
 - **Paused work:** none
 
 ## Details
