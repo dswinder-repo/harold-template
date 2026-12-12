@@ -130,7 +130,7 @@ class ProjectPageBudgets(unittest.TestCase):
         self.assertFalse(any(x.startswith('Current Status is ') for x in hfc.page_size_warnings(project_page(SEVEN.replace('going well.', 'going well. ' + 'x' * 150)))), 'about 700 is fine; the warning is over 900')
         six = SEVEN.replace('- **Paused work:** none.\n', '')
         self.assertIn('Current Status has 6 bullets, the format names exactly 7 (missing: Paused work)', hfc.page_size_warnings(project_page(six)))
-        nine = SEVEN + '- Merged 9 Dec: the trailer.\n- Decided the vendor.\n'
+        nine = SEVEN + '- Merged 9 Dec: the sign-up form.\n- Decided the vendor.\n'
         self.assertTrue(any(x.startswith('Current Status has 9 bullets') for x in hfc.page_size_warnings(project_page(nine))))
 
     def test_appending_to_current_status_is_caught_against_the_page_as_it_was(self):
@@ -138,7 +138,7 @@ class ProjectPageBudgets(unittest.TestCase):
         self.assertEqual(hfc.appended_status(old, old), [], 'unchanged: not judged')
         replaced = project_page(SEVEN.replace('the first draft.', 'the second draft.'), stamp='_Updated 2026-12-12 10:00 UTC by the PM_', last_updated='2026-12-12')
         self.assertEqual(hfc.appended_status(old, replaced), [], 'replaced whole with a fresh stamp')
-        appended = project_page(SEVEN + '- **Merged 9 Dec** — the trailer cut.\n- Decided to drop the vendor.\n', stamp='_Updated 2026-12-12 10:00 UTC by the PM_', last_updated='2026-12-12')
+        appended = project_page(SEVEN + '- **Merged 9 Dec** — the sign-up form.\n- Decided to drop the vendor.\n', stamp='_Updated 2026-12-12 10:00 UTC by the PM_', last_updated='2026-12-12')
         w = hfc.appended_status(old, appended)
         self.assertEqual(len(w), 1, w)
         self.assertIn('9 bullets, not 7', w[0]); self.assertIn('dated progress bullets', w[0]); self.assertIn('move dated progress to the day', w[0])
