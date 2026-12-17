@@ -4,31 +4,34 @@
 import { GithubError, type HaroldRepo, type RepoFile } from "./github.js";
 import { computeAlerts, peopleCards, taskCards, type Files } from "./cards.js";
 import { alertCounts } from "./status.js";
-import { personalize } from "./owner.js";
+import { personalize, zoneOf } from "./owner.js";
+import { parseSettings, type Settings } from "./cards.js";
+import { deploymentMode } from "./appstore.js";
 
 /** Clients truncate long tool results (Claude Code warns above 10,000 tokens, about 40,000 characters); stay well under it. */
 export const START_TARGET_CHARS = 30_000;
 
 const TZ = "America/New_York";
 
-export function todayInNewYork(now: Date): { iso: string; weekday: string; long: string } {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", weekday: "long" })
+/** Today's date in `tz` (New York unless a GitHub App mode Harold names its own zone; see owner.ts zoneOf). */
+export function todayInNewYork(now: Date, tz: string = TZ): { iso: string; weekday: string; long: string } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", weekday: "long" })
     .formatToParts(now).map(p => [p.type, p.value]));
-  const long = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(now);
+  const long = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(now);
   return { iso: `${parts.year}-${parts.month}-${parts.day}`, weekday: String(parts.weekday), long };
 }
 
 /** "Thursday, December 17, 2026, 9:42 AM EST": the local date and time in New York, with the zone's own abbreviation. */
-export function nowInNewYork(now: Date): string {
-  const d = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(now);
-  const t = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true, timeZoneName: "short" }).format(now);
+export function nowInNewYork(now: Date, tz: string = TZ): string {
+  const d = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(now);
+  const t = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true, timeZoneName: "short" }).format(now);
   return `${d}, ${t}`;
 }
 
 /** The instant New York's calendar day began for the day `now` falls in (handles daylight-saving changes). */
-export function startOfDayNewYork(now: Date): Date {
-  const offset = (d: Date) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(d).map(x => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, p.hour === "24" ? 0 : +p.hour, +p.minute, +p.second) - d.getTime(); };
-  const [y, m, d] = todayInNewYork(now).iso.split("-").map(Number);
+export function startOfDayNewYork(now: Date, tz: string = TZ): Date {
+  const offset = (d: Date) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(d).map(x => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, p.hour === "24" ? 0 : +p.hour, +p.minute, +p.second) - d.getTime(); };
+  const [y, m, d] = todayInNewYork(now, tz).iso.split("-").map(Number);
   const wall = Date.UTC(y, m - 1, d);
   let g = wall - offset(new Date(wall));
   g = wall - offset(new Date(g));
@@ -152,24 +155,24 @@ export interface StartPack {
   needsSetup: boolean;
 }
 
-const PREFACE = (now: string) => personalize(`# Harold: start here
+const PREFACE = (now: string, zone: { tz: string; fallback: boolean }, settings: Settings) => personalize(`# Harold: start here
 
 You are connected to **Harold**, Dustyn Winder's second brain and the office his agents work in. This pack holds who he is and how to work with him (About Me), the constitution (AGENTS.md: follow it), the active projects, and the roles and playbooks. Check Harold before answering anything about his work, people, projects or commitments, and file every decision, promise and outcome before you finish.
 
-**Now: ${now} (America/New_York).** This is the current local date and time; use it, never a date inferred from files or memory.
+**Now: ${now} (${zone.tz}).** This is the current local date and time; use it, never a date inferred from files or memory.${zone.fallback ? " The time zone is not set (HAROLD_TZ in office/settings), so this is UTC: ask the person's time zone and set it there." : ""}
 
 **Where things are:** a project's page is \`<folder>/<last folder name>.md\` unless the map gives a \`page:\`. Roles are in \`roles/<name>.md\` and playbooks in \`playbooks/<name>/SKILL.md\`; when a request matches one, file_read it and follow it exactly. Record formats are in \`formats/\`.
-`);
+`, settings);
 
 /** Overdue tasks, follow-ups past due and the waiting-on-Dustyn count, from the task and people cards as they are right now. */
-export async function alertSummary(repo: HaroldRepo, todayIso: string): Promise<{ block: string; counts: ReturnType<typeof alertCounts> }> {
+export async function alertSummary(repo: HaroldRepo, todayIso: string, settings: Settings = {}): Promise<{ block: string; counts: ReturnType<typeof alertCounts> }> {
   const files: Files = new Map();
   await Promise.all(["tasks", "people"].map(async d => { for (const f of (await repo.folderTexts(d)) ?? []) if (f.text !== null) files.set(`${d}/${f.name}`, f.text); }));
   const alerts = computeAlerts(taskCards(files), peopleCards(files), todayIso);
   const c = alertCounts(alerts);
   const overdue = alerts.filter(a => a.kind === "task" && a.state === "overdue").slice(0, 3).map(a => (a.kind === "task" ? `${a.ref} ${clip(a.title, 70)} (${a.days}d)` : ""));
   const lines = [
-    personalize(`Overdue tasks: **${c.overdue_tasks}** · due today: ${c.due_today} · follow-ups past due: **${c.follow_ups_past_due}** · waiting on Dustyn (open desk questions): **${c.waiting_on_dustyn}**${c.old_blockers ? ` · blockers open over 7 days: ${c.old_blockers}` : ""}`),
+    personalize(`Overdue tasks: **${c.overdue_tasks}** · due today: ${c.due_today} · follow-ups past due: **${c.follow_ups_past_due}** · waiting on Dustyn (open desk questions): **${c.waiting_on_dustyn}**${c.old_blockers ? ` · blockers open over 7 days: ${c.old_blockers}` : ""}`, settings),
     ...(overdue.length ? [`Most overdue: ${overdue.join("; ")}`] : []),
     "Worked out from the cards just now. The full list, with the card behind each item, is harold_status (sections: alerts).",
   ];
@@ -209,10 +212,12 @@ This Harold has ${missing} yet. Before anything else, offer to set it up, in one
 }
 
 export async function buildStartPack(repo: HaroldRepo, now: Date = new Date()): Promise<StartPack> {
-  const day = todayInNewYork(now);
+  const settings = parseSettings(deploymentMode() === "github-app" ? await readText(repo, "office/settings").catch(() => null) : null);
+  const zone = zoneOf(settings);
+  const day = todayInNewYork(now, zone.tz);
   const [aboutMe, agents, projectsMd, roles, playbooks, alerts] = await Promise.all([
     readText(repo, "office/about-me.md"), readText(repo, "AGENTS.md"), readText(repo, "office/projects.md"), listRoles(repo), readPlaybooks(repo),
-    alertSummary(repo, day.iso).catch((e: unknown) => ({ block: "", counts: null, error: e instanceof Error ? e.message : String(e) })),
+    alertSummary(repo, day.iso, settings).catch((e: unknown) => ({ block: "", counts: null, error: e instanceof Error ? e.message : String(e) })),
   ]);
   const problems = [...roles.problems, ...playbooks.problems];
   if (agents === null) problems.push("AGENTS.md not found");
@@ -224,7 +229,7 @@ export async function buildStartPack(repo: HaroldRepo, now: Date = new Date()): 
 
   const noAboutMe = aboutMeIsEmpty(aboutMe), noProjects = realProjects(entries).length === 0;
   const setupFirst = noAboutMe || noProjects ? setupBlock(noAboutMe, noProjects) : "";
-  const head = PREFACE(nowInNewYork(now));
+  const head = PREFACE(nowInNewYork(now, zone.tz), zone, settings);
   const aboutBlock = aboutMe && aboutMe.trim() && !noAboutMe ? `## About Me (office/about-me.md): who you work for and how to work with them\n\n${aboutMe.trim()}\n` : "";
   const agentsBlock = `## AGENTS.md (the constitution)\n\n${(agents ?? "(AGENTS.md could not be read)").trim()}\n`;
   const rolesBlock = `## Roles (file_read the one that fits)\n\n${roles.rows.join("\n") || "(none found)"}\n`;

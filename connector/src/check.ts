@@ -13,6 +13,7 @@ import type { DirEntry, HaroldRepo, RepoFile } from "./github.js";
 import { settingsOf } from "./status.js";
 import type { Snapshot } from "./snapshot.js";
 import { startOfDayNewYork, todayInNewYork } from "./orientation.js";
+import { personalize, waitingOnNames, zoneOf } from "./owner.js";
 
 export interface CheckFinding { check: string; severity: "problem" | "warning"; message: string; path?: string }
 const ISO = /(\d{4}-\d{2}-\d{2})/;
@@ -40,7 +41,7 @@ function lookupFrom(files: Files): TaskLookup {
 }
 
 export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scope?: string; since?: string; now: Date }) {
-  const files = snap.files, today = todayInNewYork(o.now).iso, s = settingsOf(files);
+  const files = snap.files, s = settingsOf(files), zone = zoneOf(s), today = todayInNewYork(o.now, zone.tz).iso;
   const rules = parseRules(files.get("tools/jobs/housekeeping.json") ?? null);
   const sev = (check: string): "problem" | "warning" => (rules.closeChecks[check] === "block" ? "problem" : "warning");
   const out: CheckFinding[] = [];
@@ -62,7 +63,7 @@ export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scop
   if (o.scope === "all") { const r = await checkAll(files, today); return finish(r.head, r.findings); }
 
   // ── what changed ──
-  let sinceIso = startOfDayNewYork(o.now).toISOString();
+  let sinceIso = startOfDayNewYork(o.now, zone.tz).toISOString();
   if (o.since) {
     if (/^[0-9a-f]{7,40}$/i.test(o.since)) { const c = await repoAtHead.commitDate(o.since); sinceIso = c; }
     else if (!isNaN(Date.parse(o.since))) sinceIso = new Date(Date.parse(o.since)).toISOString();
@@ -125,7 +126,7 @@ export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scop
   for (const c of changed.filter(c => recordType(c.path) === "project")) {
     const text = files.get(c.path) as string;
     if ((fm(text).status || "").toLowerCase() === "archived") continue;
-    for (const f of await waitingFindings(text, lookup)) add(f.check, sev(f.check) === "problem" || rules.closeChecks[f.check] === undefined ? "problem" : "warning", `${c.path}: ${f.message}`, c.path);
+    for (const f of await waitingFindings(text, lookup, waitingOnNames(s))) add(f.check, sev(f.check) === "problem" || rules.closeChecks[f.check] === undefined ? "problem" : "warning", `${c.path}: ${f.message}`, c.path);
   }
   let formatRuns = 0;
   for (const c of changed.filter(c => recordType(c.path)).slice(0, 40)) {
@@ -190,7 +191,7 @@ export function mapFindings(files: Files, projects: Project[]): CheckFinding[] {
     if (seenFolder.has(f)) out.push({ check: "map_duplicate", severity: "problem", message: `${MAP}: "${p.name}" and "${seenFolder.get(f)}" both point at ${f}: one folder, one entry`, path: MAP });
     seenFolder.set(f, p.name);
     if (!p.type) out.push({ check: "map_entry", severity: "problem", message: `${MAP}: "${p.name}" has no type`, path: MAP });
-    if (p.aliasesTodo) out.push({ check: "map_aliases", severity: "problem", message: `${MAP}: "${p.name}" still carries "ALIASES: TODO": fill in what Dustyn calls it, or drop the tag`, path: MAP });
+    if (p.aliasesTodo) out.push({ check: "map_aliases", severity: "problem", message: personalize(`${MAP}: "${p.name}" still carries "ALIASES: TODO": fill in what Dustyn calls it, or drop the tag`, settingsOf(files)), path: MAP });
     const archived = (p.status || "").trim().toLowerCase().startsWith("archived");
     if (![...files.keys()].some(k => k.startsWith(`${f}/`))) { if (!archived) out.push({ check: "map_entry", severity: "problem", message: `${MAP}: "${p.name}" points at ${f}, which does not exist`, path: MAP }); }
     else if (!projectPagePath(files, p) && !archived) out.push({ check: "map_entry", severity: "problem", message: `${MAP}: "${p.name}" has no page (${p.card || `${f}/${f.split("/").pop()}.md`} is missing)`, path: MAP });

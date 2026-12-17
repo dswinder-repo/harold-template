@@ -10,8 +10,9 @@
 // Left out on purpose: the checks that only make sense across a session (daily note exists, unpushed commits, lost links
 // against an old original, starter leak) and the keyword guess for a "Waiting on Dustyn" item with no task number.
 
-import { normTaskStatus } from "./cards.js";
+import { normTaskStatus, parseSettings } from "./cards.js";
 import { GithubError, type HaroldRepo } from "./github.js";
+import { repoSettings, waitingOnNames } from "./owner.js";
 
 export interface Finding { check: string; message: string }
 export interface FilingResult { blocks: Finding[]; warnings: Finding[] }
@@ -349,16 +350,27 @@ export interface TaskInfo { status: string }
 export type TaskLookup = (refs: string[]) => Promise<Map<string, TaskInfo | "archived">>;
 const TASK_OPEN = ["open", "in progress"];
 
-export function waitingItems(text: string): string[] | null {
-  const m = text.match(/^\s*[-*]\s+\*\*Waiting on Dustyn:?\*\*:?\s*(.+)$/mi);
-  if (!m) return null;
-  const val = m[1].trim();
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The page's "Waiting on <who>" bullet: "Waiting on Dustyn" in the original deployment; in GitHub App mode "Waiting on
+ *  the operator" (the starter's format), "the owner" or the owner's name (owner.ts waitingOnNames). */
+function waitingLine(text: string, names: string[]): { label: string; value: string } | null {
+  const re = new RegExp(`^\\s*[-*]\\s+\\*\\*Waiting on (${names.map(escRe).join("|")}):?\\*\\*:?\\s*(.+)$`, "mi");
+  const m = text.match(re);
+  return m ? { label: `Waiting on ${m[1]}`, value: m[2] } : null;
+}
+
+export function waitingItems(text: string, names: string[] = waitingOnNames()): string[] | null {
+  const line = waitingLine(text, names);
+  if (!line) return null;
+  const val = line.value.trim();
   if (/^(nothing|none|no\b|n\/a|—|-|\.)/i.test(val)) return null;
   return val.split(/;\s+|\s\(\d\)\s/).map(x => x.trim()).filter(x => x.length >= 3);
 }
 
-export async function waitingFindings(text: string, lookup: TaskLookup): Promise<Finding[]> {
-  const items = waitingItems(text);
+export async function waitingFindings(text: string, lookup: TaskLookup, names: string[] = waitingOnNames()): Promise<Finding[]> {
+  const items = waitingItems(text, names);
+  const label = waitingLine(text, names)?.label ?? "Waiting on Dustyn";
   if (!items) return [];
   const refsOf = (item: string) => [...new Set((item.match(/\bH-\d+\b/gi) ?? []).map(r => r.toUpperCase()))];
   const all = [...new Set(items.flatMap(refsOf))];
@@ -372,7 +384,7 @@ export async function waitingFindings(text: string, lookup: TaskLookup): Promise
     if (wrong.length) bad.push(`${short} names ${wrong.map(r => { const t = known.get(r); return !t ? `${r}, which does not exist` : t === "archived" ? `${r}, which is archived` : `${r}, which is ${t.status || "not open"}`; }).join(" and ")}`);
   }
   if (!bad.length) return [];
-  return [{ check: "waiting_task", message: `"Waiting on Dustyn" without an open task: ${bad.slice(0, 3).join("; ")}${bad.length > 3 ? ` (+${bad.length - 3} more)` : ""} (each item must name its open task, e.g. "the vendor choice (H-123, asked 9 Dec)"; create the task card in tasks/ first, then name it)` }];
+  return [{ check: "waiting_task", message: `"${label}" without an open task: ${bad.slice(0, 3).join("; ")}${bad.length > 3 ? ` (+${bad.length - 3} more)` : ""} (each item must name its open task, e.g. "the vendor choice (H-123, asked 9 Dec)"; create the task card in tasks/ first, then name it)` }];
 }
 
 // ───────────── AI attribution in the commit message ─────────────
@@ -505,7 +517,7 @@ export async function runFilingChecks(repo: HaroldRepo, w: WriteInput, now?: { l
         const cut = cutLines(old, w.text);
         if (cut.length) findings.push(...archiveFinding(w.path, lostLines(cut, await archivePool(repo, w.path))));
       }
-      if ((frontmatter(w.text)?.status ?? "").toLowerCase() !== "archived") findings.push(...await waitingFindings(w.text, (now?.lookup ?? taskLookup(repo))));
+      if ((frontmatter(w.text)?.status ?? "").toLowerCase() !== "archived") findings.push(...await waitingFindings(w.text, (now?.lookup ?? taskLookup(repo)), waitingOnNames(await repoSettings(repo, parseSettings))));
     }
   }
   split(findings, rules);

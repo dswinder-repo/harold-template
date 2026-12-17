@@ -4,7 +4,12 @@
 
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { personalize } from "./owner.js";
+import { personalize, repoSettings, zoneOf } from "./owner.js";
+import { parseSettings } from "./cards.js";
+import type { HaroldRepo } from "./github.js";
+
+/** Today's date where the owner is (New York in the original deployment; HAROLD_TZ or UTC in GitHub App mode). */
+const todayFor = async (repo: HaroldRepo) => todayInNewYork(new Date(), zoneOf(await repoSettings(repo, parseSettings)).tz).iso;
 import { TASK_STATUSES } from "./cards.js";
 import { runCheck } from "./check.js";
 import { createTask, logContact, updateTask } from "./mutate.js";
@@ -49,7 +54,7 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
     annotations: READ,
   }, async ({ note_or_topic, depth, limit, ref }, ctx) => guard(async () => {
     const snap = await getSnapshot(repoAt(ctx, ref));
-    const r = related(snap.files, note_or_topic, { depth, limit, today: todayInNewYork(new Date()).iso, staleDays: Number(settingsOf(snap.files).HAROLD_STALE_DAYS) || 30 });
+    const r = related(snap.files, note_or_topic, { depth, limit, today: todayInNewYork(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, staleDays: Number(settingsOf(snap.files).HAROLD_STALE_DAYS) || 30 });
     if (!r) return { found: false, message: `No note matches "${note_or_topic}". Try harold_search.`, as_of: asOf(snap.head) };
     return { found: true, ...r, as_of: asOf(snap.head) };
   }));
@@ -75,7 +80,7 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
     annotations: READ,
   }, async ({ sections, project, ref }, ctx) => guard(async () => {
     const snap = await getSnapshot(repoAt(ctx, ref));
-    const r = status(snap.files, todayInNewYork(new Date()).iso, sections, project) as Record<string, unknown>;
+    const r = status(snap.files, todayInNewYork(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, sections, project) as Record<string, unknown>;
     if (typeof r.error === "string") throw new FileToolError("not_found", r.error);
     return { ...r, as_of: asOf(snap.head) };
   }));
@@ -94,7 +99,7 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
   }, async ({ project, status: st, kind, all, ref }, ctx) => guard(async () => {
     const repo = repoAt(ctx, ref);
     const snap = await getSnapshot(repo);
-    return { ...taskList(snap.files, todayInNewYork(new Date()).iso, { project, status: st, kind, all }), as_of: asOf(snap.head) };
+    return { ...taskList(snap.files, todayInNewYork(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, { project, status: st, kind, all }), as_of: asOf(snap.head) };
   }));
 
   server.registerTool("task_create", {
@@ -113,7 +118,8 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
     }),
     annotations: WRITE,
   }, async ({ title, project, due, urgency, blocked_by, description, contact, source, ref }, ctx) => guard(async () => {
-    const r = await createTask(repoAt(ctx, ref), { title, project, due, urgency, blocked_by, description, contact, source }, todayInNewYork(new Date()).iso);
+    const repo = repoAt(ctx, ref);
+    const r = await createTask(repo, { title, project, due, urgency, blocked_by, description, contact, source }, await todayFor(repo));
     return r.existed ? { ...r, note: `${r.ref} is already open with the same title and project; nothing was created` } : { ...r };
   }));
 
@@ -133,7 +139,7 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
     }),
     annotations: WRITE,
   }, async ({ ref, status: st, title, due, urgency, project, blocked_by, description, branch }, ctx) => guard(async () =>
-    updateTask(repoAt(ctx, branch), ref, { status: st, title, due, urgency, project, blocked_by, description }, todayInNewYork(new Date()).iso)));
+    updateTask(repoAt(ctx, branch), ref, { status: st, title, due, urgency, project, blocked_by, description }, await todayFor(repoAt(ctx, branch)))));
 
   server.registerTool("log_contact", {
     title: "Log contact with a person",
@@ -147,14 +153,14 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
     }),
     annotations: WRITE,
   }, async ({ contact, action, payload, kind, ref }, ctx) => guard(async () =>
-    logContact(repoAt(ctx, ref), { contact, action, payload, kind }, todayInNewYork(new Date()).iso)));
+    logContact(repoAt(ctx, ref), { contact, action, payload, kind }, await todayFor(repoAt(ctx, ref)))));
 
   server.registerTool("harold_check", {
     title: "Check what is unfiled",
     description: personalize("Run Harold's session filing checks on demand and list what is still unfiled, as a numbered list. Over what changed since a time or commit (default: the start of today in New York) it checks that today's daily note exists and was updated, that every contact touched has their card filed, that every action item in a changed meeting note has a task, that every open task names a real project, that new notes name their project, that waiting-on-Dustyn items name open tasks, that changed records follow their format, that project pages are current, and that new meetings and contacts have their playbook run recorded. Call it as the last step of a turn, fix what it lists, then reply. With scope project-pages it measures every active project page against its size budgets instead. With scope all it checks every record in the repository, not only what changed: each person, company, task, meeting, research note, daily note, role, playbook and project page against its format (including the Current Status stamp), the project map's entries, every open task's project, and every meeting's action items; use it for a full audit. Read-only; it advises and blocks nothing."),
     inputSchema: z.object({
       scope: z.enum(["day", "project-pages", "all"]).optional().describe("day (default), project-pages, or all (every record, not only what changed)"),
-      since: z.string().max(40).optional().describe("A commit sha or an ISO date-time; default the start of today in New York"),
+      since: z.string().max(40).optional().describe(personalize("A commit sha or an ISO date-time; default the start of today in New York")),
       ref: refField,
     }),
     annotations: READ,
