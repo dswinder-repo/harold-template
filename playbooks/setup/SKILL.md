@@ -1,122 +1,135 @@
 ---
 name: setup
-description: "Stand up Harold's scaffolding for a new operator: choose where it lives, make their own private copy of the starter, set their name and time zone, say where their tasks and contacts live, wire the harnesses they use, run the first check and start the Chief of Staff session. Use when the operator says 'set up Harold', 'help me get started with Harold', a first run in a fresh copy of the starter, when `bin/harold check` or boot says `origin` is still the public starter or `HAROLD_TZ` is not set, or when the operator points their harness at the starter repository and asks for Harold."
+description: "Fill a new Harold with the operator's own working life through one friendly conversation: who they are and how they like to work, what their other AI apps already know about them, their projects and where each one's work lives, and where their tasks live. Then prove it works in a brand-new chat. Use when the operator says 'set up Harold' or 'help me get started with Harold', and when Harold's start-up (harold_start_here) reports that Harold is empty (no About Me page, no projects) and offers setup."
 ---
 # Playbook: Setup
 
-Harold is a framework: records, roles, playbooks and a constitution, plus a small command-line tool (`bin/harold`, Node, and `bin/harold-index`, Python standard library only) that helps run them. There is no database, no server and no account to create beyond git hosting. Setup stands the scaffolding up; the operator then fills it in with their own details and changes whatever does not fit how they work.
+Harold is already deployed: the operator has a private copy of it in their GitHub account and their own connector, added to the AI app they are talking to now. Setup fills that empty Harold with their working life, so every app they connect from here on arrives already knowing it. You work only through the connector's tools (`file_read`, `file_write`, `file_list`, `task_create`, `harold_search`, `harold_where`, `harold_check` and the rest); there is no shell, no git and nothing to install. The conversation is the same in every app.
 
 ## Steps
 
 ### How to Run This Playbook
 
-- **You do the work; the operator answers questions.** Ask for each detail in conversation, then write it into the files yourself. Never ask the operator to open or edit a file, and never guess a detail they have not given you.
-- **One step at a time, in order.** Say what the step is for in one sentence, ask what you need, do it, confirm it in one line, and move on.
-- **Say this early, in plain words:** Harold saves the operator's work by committing it with git and pushing it to their own private repository at the end of every turn. That repository will hold their working life (people, meetings, decisions), so it must be private, and it must be theirs.
-- **If the operator stops partway,** the next session picks up where this one left off: `bin/harold check` names what is still missing, and this playbook resumes at the first unfinished step.
-- **You need a shell.** Setup needs to run commands, on the operator's computer or in a cloud session. On a computer, git, Node 18 or newer and Python 3.8 or newer must be installed (help the operator install whichever is missing); cloud sessions usually have them. If your harness can only chat, say so and ask the operator to paste the same instruction into a harness that can run commands.
+- **You do the work; the operator answers questions.** Ask for each detail in conversation, then write it into Harold yourself. Never ask the operator to open, edit or copy a file, and never guess a detail they have not given you.
+- **One question at a time.** Ask it in plain words, wait for the answer, confirm in one line what you filed, and ask the next. Never show a list of questions or a form.
+- **Setup is offered, never forced.** Start-up on an empty Harold offers setup before anything else. If the operator says "not now", say it will be offered again next conversation and carry on with what they came for; nothing is filed. Offering again until setup is done is start-up's job, so never press.
+- **Resume where it stopped.** Before asking anything, find out what already exists: `file_read` `office/about-me.md`, `office/projects.md` and `office/settings`, and `task_list`. Skip a step whose result is already there and tell the operator in one line ("Your About Me page is already in; next, your projects."). Setup is finished only when the check in step 6 has passed.
+- **Never file what they have not confirmed.** Read back what you will write (the About Me page, each project's one-paragraph description) and write it on their yes. Anything pasted in from another app is filed only line by line as they confirm it.
+- **Credentials never go in Harold.** If the operator pastes a key, password or token, do not file it; say why and carry on. The connector refuses to save anything that looks like one.
+- **Finished writing.** What they say is raw notes. Write it into the records as clear prose that keeps their meaning, in American English, with section titles in Title Case; the filing rules in `formats/` apply and a badly filed write is refused with a numbered fix list: fix it and write again.
+- **If a write fails:** `conflict` means re-read the file, re-apply the change and try once more; any other code, read its reason, fix what it names and retry. If it still fails, tell the operator in one plain line what is not saved yet.
 
-### 1. Where Harold Lives, and a Private Copy
+### 1. Who They Are
 
-**First, ask where the operator wants to keep Harold.** Explain the two ways in plain words and let them choose. They can change their mind later: either way, everything is in their private repository.
+Say in a sentence what setup is: "I'll ask you a handful of questions, one at a time, and write the answers into Harold. It takes about ten minutes, and you can stop whenever you like."
 
-> **1. In the cloud.** Harold lives only in your private GitHub repository. You start a session in your harness's cloud from that repository, it copies Harold at the start and saves back at the end of every turn. Nothing stays on your computer, and you can pick up from any device. You need a harness that runs cloud sessions from a GitHub repository.
->
-> **2. On your own computer.** Harold is a folder on your computer, which you open in your harness there. It is still saved to your private GitHub repository at the end of every turn. Your computer needs git, Node and Python.
+Ask, one at a time:
 
-Keep the folder out of synced folders (cloud drives) if you can: they can evict files.
+1. What they want Harold to call them, and where they live (a city is enough; work out their time zone from it, as a name such as `America/Chicago` or `Europe/London`, and confirm it in one line).
+2. What they do: their work or business, and anything about their life they want every session to know (family, interests, tools they use). Only what they choose to say.
+3. How they like to work with an assistant: how direct or detailed, what annoys them, what to do without asking and what to check first, how they like to be told things, spelling and tone, anything an assistant has got wrong before.
 
-**What differs.** In the cloud, the operator's private copy is made on GitHub (from the template, below), and the operator then starts a cloud session in their harness from that new repository; steps 2-9 run in that session, not in this one, so tell them so, and tell them to say 'set up Harold' there; setup resumes at step 2. Stop here once the copy exists. On their own computer, the copy is cloned into a folder there, and steps 2-9 run in this session from that folder.
+### 2. What Their Other AI Apps Already Know
 
-**Make the copy.** Harold must never push to the public starter, and `bin/harold close` refuses to: while `origin` still points at it, close commits locally and stops with "NOT PUSHED: origin is the public Harold starter".
+Most people have already told one AI app a great deal about themselves. Say so, and offer to start from it: "If you use other AI apps, they may already know a lot about you. Open any one you use, in a chat, ask it: *Write out everything you know about me and how I like to work, word for word.* Then paste the answer here. Do it for as many apps as you like."
 
-Ask whether the operator has a GitHub account (or another git host); if not, help them create one. Then either:
+- They may say "skip" or "I don't use one": move on.
+- For each paste, read it and sort what is in it into who they are (facts) and how they like to work (preferences). Read back what you would keep, in a short plain list, and ask them to confirm, cut or correct it. File only what they confirm; leave out anything that looks stale, sensitive or that they say is wrong, and anything that is a credential.
+- Where a pasted answer and what they told you in step 1 disagree, ask which is right.
 
-- **From the template (simplest).** With the GitHub CLI signed in (`gh auth login`), create the copy: `gh repo create <name> --private --template dswinder-repo/harold-template --clone`. Or ask the operator to open the starter's GitHub page, choose **Use this template, Create a new repository**, set it to **Private** and give you its URL; then `git clone <URL> <folder>`.
-- **From a clone you already have.** Ask the operator to create an empty **private** repository (no README, no licence) and give you its URL, then:
-  ```bash
-  git remote set-url origin <their private repository URL>
-  git push -u origin HEAD
-  ```
+### 3. Write the About Me Page
 
-Check it with `git remote get-url origin`: it must be the operator's own repository. Work from that folder from now on. When setup starts in a cloud session that was begun from the operator's own copy, `origin` is already their private repository: step 1 is done, so carry on at step 2.
+Write `office/about-me.md` (create it, or replace it with the `sha` from `file_read` if it exists). It is the one page start-up hands to every session in every app, so keep it short, in the operator's voice, in this shape:
 
-### 2. Git Identity
+```
+# About Me
 
-Run `git config user.name` and `git config user.email`. If either is empty, ask which name and email to use and set them for this repository (`git config user.name "<name>"`, `git config user.email "<email>"`). Never invent one.
+_Who <the operator> is and how to work with them. harold_start_here, the step every session in every app runs first, hands this page over in full. This is the only copy: change it here, and nothing else in any app's settings needs to say it. Details live on the records linked below._
 
-### 3. Name and Time Zone
+## Who I Am
 
-Ask for the operator's name (as Harold should address them) and their time zone (a name such as `America/Chicago` or `Europe/London`; work it out from their city if they do not know it). Write both into `office/settings` yourself: uncomment `HAROLD_TZ` and `HAROLD_OPERATOR` and fill them in. Without a zone, Harold uses the time zone of whatever machine runs it, which in the cloud is usually UTC.
+- **<Name>**, <where they live and time zone>; <what they do, in a line>.
+- **Family and people:** <only what they chose to say, each linked to its card when one exists>.
+- **Tools and tastes:** <only what they chose to say>.
 
-Then make the operator's own person card, `people/<Their Name>.md`, in the format of `formats/person.md` (type `team`, no warmth), with their location and anything they say about how drafts should read. Other playbooks read it for the operator's own context and style rules.
+## How to Work With Me
 
-Record the new card in today's daily note under `## Playbook run: contacts`, naming it, with the contacts playbook's completion checklist (`playbooks/contacts/SKILL.md`) ticked or marked skipped with the reason. For the operator's own card the duplicate check, the analyst handoff, the interaction, the commitments and the corrections do not apply: mark each of those items not applicable. Do the same for any person or company card setup makes directly rather than through the contacts playbook. Close checks that every new card was followed through, so the first close then passes clean.
+- <One plain bullet per preference or rule they confirmed, in the first person.>
+```
 
-### 4. Where Tasks and Contacts Live
+Read the page back to them and write it on their yes. Then make their own person card, `people/<Their Name>.md`, in the format of `formats/person.md` (type `team`, no warmth, no company), holding their location and anything they said about how drafts should read, and link it from the About Me page. Other playbooks read it for the operator's own context and style.
 
-Harold keeps tasks and contacts itself, as cards. Someone who already uses a task manager or a CRM should not end up with two lists, so ask once, in plain words:
+Write the name and time zone into `office/settings`: `file_read` it, uncomment `HAROLD_OPERATOR` and `HAROLD_TZ`, fill them in, and write the whole file back with its `sha`; change nothing else in it. Without a zone, Harold uses the zone of the machine that serves it, which is usually UTC.
 
-- whether they already use a task manager (such as Asana or Todoist), or want Harold to manage their tasks;
-- whether they already use a CRM (such as HubSpot), or want Harold to manage their contacts.
+### 4. Their Projects
 
-Write the answers into `office/settings` yourself: uncomment `HAROLD_TASKS` and `HAROLD_CONTACTS` and set each to `"harold"` or to the tool's name (for example `HAROLD_TASKS="Asana"`). Everyone else leaves both on `"harold"`.
+Ask: "What are you working on right now? List your projects, one per line, as you'd say them out loud." Take the list as given; do not ask them to rank or describe them yet. Confirm the list back in one line ("Four projects: ...").
 
-- **A task manager** stays the only task list. Every task goes there, the questions Harold puts to the operator and the blockers included; agents create, update and read them through the connector their harness has for it, Harold makes no task cards, nothing is synced, and meeting notes and records link to the tool's tasks instead (`formats/task.md`, "Where tasks live").
-- **A CRM** keeps contact details and deals. Harold's person and company cards still hold the context (how they met, what was said, what matters) and link to the CRM record.
+Then, one project at a time, ask where that project's work lives today, in their own words: a Drive or cloud folder, an email label or search, a code repository, a notes app, a chat channel, nothing yet. Ask one short follow-up only when the answer is too vague to find the work later (a folder name, a repository name, a label). Ask for a one-line purpose only if the name alone does not make it clear.
 
-**For each tool they name, check it is connected** in the harness they are using now: look for that tool's connector or integration among the tools you have. If it is there, say so in one line. If not, tell them how to add it in their harness (its connectors or integrations settings) and that Harold cannot read or update that tool until it is added; carry on with the rest of setup.
+File each project through `playbooks/project-intake/SKILL.md`, which the connector lists with the other playbooks. In this setup:
 
-**Optional, once:** if they use a CRM and have exported their contacts (a CSV), offer to import it: file each row as a person card, and its company as a company card, through `playbooks/contacts/SKILL.md` (duplicate check first), with the CRM record's link on each. Never import without being asked, and never repeat it later.
+- **Folder and page.** Create the folder whole as `projects/<Project Name>/` (or `projects/<Organization>/<Project Name>/` when it belongs to an organization they named), holding its page `<Project Name>.md` in the format of `formats/project.md`, plus `documents/`, `assets/` and `archive/`, each with an empty `.gitkeep` so the part exists. If the connector refuses an empty file, give that part a one-line placeholder note instead.
+- **The sources.** Put where the work lives in the page's Details, under a "Where the Work Lives" topic, one line per source, in the operator's words with the link, name or label they gave. Setup records where things are; it does not read or copy them (a project manager reads them when it starts work).
+- **Map entry.** Add a `## <Project Name>` entry to `office/projects.md` with the fields its header defines (`folder`, `type`, `aliases` as the operator said the name, `keywords`, `card`). Replace the placeholder `Example Project` entry and its folder with the first real project, and remove them with `file_remove` once the real ones are in. Check each with `harold_where "<name>"`: it must resolve.
+- **Manager.** Leave `manager:` blank. Starting a manager for each active project is the Chief of Staff's job after setup, with the operator's yes.
 
-### 5. Wire the Harnesses They Use
+### 5. Where Their Tasks Live, and the Open Ones
 
-Ask which AI harnesses the operator works in. Harold supports nine: Claude Code, Codex, Antigravity, Grok Build, Qwen Code, Kimi Code, Amp, Hermes Agent and OpenClaw. Most are already wired by files in this repository (`office/harness-wiring.md` lists each harness, its wiring file and any one-time step, such as trusting the hooks or approving them once). Do the one-time step for each harness they named. Harnesses that read user-level config (Kimi Code, Hermes Agent) or need a plugin install (OpenClaw) have their snippets in `tools/harnesses/`. Each harness finds the playbooks in its own skills folder; run `node bin/harold-playbook-wiring.js sync` once so every folder is in step (on a machine that cannot make links, such as Windows without Developer Mode, sync writes stubs in the two link folders instead and says so; they work the same; tell the operator if it did). Where a harness cannot run a hook, `AGENTS.md`'s first instruction has the agent run `bin/harold boot` first and `bin/harold close` last. Harold lives in the operator's GitHub repository, so they can use it from any device their harness runs on.
+Ask once, in plain words: "Do you want Harold to keep your to-do list, or do you already keep it in a task manager you like?"
 
-### 6. Record the Update Baseline, then Check It
+- **Harold's own list (the default).** Write `HAROLD_TASKS="harold"` in `office/settings`. Ask what is open right now, one thing at a time or all at once as they prefer, and create each with `task_create`, under its most specific project (or `global`), with a due date only when they gave one. Never invent a date or a priority.
+- **A task manager they already use.** Name it in `HAROLD_TASKS` in `office/settings` (for example `HAROLD_TASKS="Todoist"`). Then it stays their only list: every task goes there through that tool's connector, Harold makes no task cards, and notes link to its tasks (`formats/task.md`, "Where tasks live"). Look among your tools for that tool's connector. If it is there, say so in one line and file their open tasks there. If it is not, say it is not added to this app yet, that Harold cannot read or update it until it is, and that the connector is added in the app's connectors or integrations settings; carry on, and leave `HAROLD_TASKS` on `"harold"` until it is connected so nothing is lost.
 
-Run `bin/harold update` once. On a fresh copy it brings Harold's machinery up to the starter and records the starter version this copy now matches in `tools/upstream.json`; every later update compares against that record, so a playbook or role the operator deletes is never put back. Skip it when `tools/upstream.json` already has a `commit`.
+Tasks are only things the operator must do. Work an assistant or manager takes on goes on the project's page.
 
-Then run `bin/harold check`. It should end with `RESULT: PASS` and no warning about the time zone or `origin`. Fix anything it lists. Then run `bin/harold boot` and read its output.
+If they keep contacts in a CRM, set `HAROLD_CONTACTS` the same way. Ask about people only when they volunteer them; Harold learns the rest as they work, through `playbooks/contacts/SKILL.md`.
 
-### 7. The First Projects and People
+### 6. The Check: A Brand-New Chat
 
-Ask the operator which one to three projects they are working on now, and who the key people are. File each through `playbooks/project-intake/SKILL.md` and `playbooks/contacts/SKILL.md`, and delete the `Example Project` entry and folder once a real project exists. A project lives at `projects/<Project Name>/`, or at `projects/<Organization>/<Project Name>/` when it belongs to an organization the operator has filed. Skip anything they do not want to give yet; Harold learns the rest as they work.
+Say: "One last step, and it matters: let's make sure a brand-new chat knows you. Open a new chat in this same app, with nothing else in it, and ask it something only Harold knows, such as *What are my projects?* or *How do I like to work?* Tell me what it said."
 
-### 8. Make It Theirs
+- **If it answers from Harold** (their projects, their preferences), setup is proven for this app. Say so and go to step 7.
+- **If it does not,** that app is not calling Harold's start-up by itself. Give them the one line to keep, ready to paste:
 
-The scaffolding now stands. Tell the operator, in a few plain lines, that everything they see is a starting point:
+  > At the start of every conversation, before anything else, call harold_start_here on the Harold connector.
 
-- the roles in `roles/`, the playbooks in `playbooks/` and the formats in `formats/` are examples to keep, change or delete, and new ones can be added when a kind of work recurs;
-- the morning brief's configuration table, the contact types and the check lists inside the playbooks are placeholders for their own choices, which they can give as they go;
-- they only have to say what they want changed; the Chief of Staff makes the change and writes it down, and never changes the roles, playbooks or formats on its own.
+  Tell them where it goes, in plain words: in the app's instructions box (its custom instructions, system prompt or "personal preferences" setting) when it has one; where it has no box, saved to the app's memory by telling it "remember this: ..." in a chat. Then they test again in another brand-new chat. Where the line sits in an instructions box, recommend turning off the app's own automatic memory, so there is one memory (Harold) and nothing loads twice; they decide, and you never change an app's settings yourself.
+- **Each further app** they connect later is checked the same way when first connected; moving to another app means adding the connector there and running this one check.
 
-Optional extras they can ask for later: a scheduled morning brief (`playbooks/morning-brief/SKILL.md`, `.github/workflows-optional/`), and updates to the supporting tooling (`bin/harold update --dry-run`).
+Do not tell them to upload a skill or a playbook anywhere: playbooks reach every app through the connector, and a new or changed playbook reaches every app with no step.
 
-### 9. Start the Chief of Staff
+### 7. This Chat Is the Chief of Staff
 
-Run `bin/harold close` once: it commits and pushes the setup to the operator's private repository. Tell them in one line what was set up and where Harold lives. Then tell them to start a new session named "Harold : Chief of Staff" and to choose its model. Say exactly this about the choice: "We suggest the model you normally use for complex, judgment-heavy work. The Chief of Staff and its managers, which run on the same model, plan the work, choose a model for each worker, check the workers' results and keep the whole picture in view. The managers choose a model for each worker: never more model than the work needs, never less than it deserves."
+Tell them, in a few plain lines:
+
+- The chat where they typed "Set up Harold" is now their Chief of Staff, their one point of contact, in whatever app they want to use that way. `file_read` `roles/chief-of-staff.md` and follow it from here on; any other conversation in any app can still reach Harold, and the Chief of Staff picks up from what is filed.
+- Everything they see in Harold is a starting point: the roles, playbooks and formats are examples to keep, change or delete, and only the Chief of Staff changes them, and only when they say so.
+- What happens next, with their yes: the Chief of Staff starts a manager for each active project, and the morning brief and other playbooks start working from what setup filed.
+
+Then run `harold_check` and fix what it lists.
 
 ## Rules That Apply Throughout
 
-- **If data is missing:** never guess a detail the operator has not given; leave the setting commented out and say what is still open.
-- Setup never changes the roles, playbooks, formats or `AGENTS.md`; only the settings and the operator's own records.
+- **If data is missing:** never guess a detail the operator has not given; leave that field blank or its setting commented out and say in one line what is still open. A thin page that is true beats a full one that is invented.
+- **Setup changes only the operator's own records and settings:** `office/about-me.md`, `office/settings`, `office/projects.md`, their person card, project folders and pages, tasks and today's daily note. It never changes `AGENTS.md`, roles, playbooks or formats.
+- **Never skip the check in step 6.** Setup that has not been proven in a brand-new chat is not done.
+- **Talk like a chief of staff.** Short, plain, friendly; no file paths, tool names, error codes or machinery in what you say to the operator. Say what you filed and what is next.
 
 ## What Done Looks Like
 
-`origin` is the operator's own private repository and a push to it worked; their name, time zone and tool choices are in `office/settings`; their harnesses are wired; `bin/harold check` passes; their first projects and people are filed; they know the scaffolding is theirs to change; and they have been told to start the "Harold : Chief of Staff" session and how to choose its model.
+Harold holds the operator's About Me page, their person card, a project folder and page and map entry for each project they named with where its work lives, their open tasks (in Harold's list or their task manager), and their name and time zone in the settings. A brand-new chat in their app answered from Harold, or they have the one start-first line saved in that app. They know this chat is their Chief of Staff, and a daily note records the setup.
 
 ## Completion Checklist
 
-When you finish, write this checklist into today's daily note under '## Playbook run: setup', each item ticked or marked skipped with the reason, and where each result was filed.
+When you finish, write this checklist into today's daily note (`daily/<date> Harold - Chief of Staff.md`, in the format of `formats/daily.md`) under '## Playbook run: setup', each item ticked or marked skipped with the reason, and where each result was filed.
 
-- [ ] `origin` is the operator's own private repository, and a push to it worked (step 1)
-- [ ] Git name and email set (step 2)
-- [ ] `HAROLD_TZ` and the operator's name written to `office/settings`, and the operator's person card made and recorded under `## Playbook run: contacts` (step 3)
-- [ ] `HAROLD_TASKS` and `HAROLD_CONTACTS` set, and any named tool's connector checked (step 4)
-- [ ] The operator's harnesses wired with their one-time steps done, and the playbook folders synced (step 5)
-- [ ] `bin/harold update` run once, so `tools/upstream.json` records the baseline (step 6)
-- [ ] `bin/harold check` ends in `RESULT: PASS` with no warning about the time zone or `origin` (step 6)
-- [ ] First projects and people filed, example removed (step 7)
-- [ ] The operator told the scaffolding is theirs to change (step 8)
-- [ ] First close pushed; the operator told to start "Harold : Chief of Staff" and how to choose its model (step 9)
+- [ ] What already existed was checked first, and finished steps were skipped (how to run)
+- [ ] Name, location, work and how they like to work were asked one question at a time (step 1)
+- [ ] The paste-from-other-apps offer was made, and only confirmed lines were filed (step 2)
+- [ ] `office/about-me.md` written on their yes, their person card made, and `HAROLD_OPERATOR` and `HAROLD_TZ` set in `office/settings` (step 3)
+- [ ] Each project has its whole folder, page with "Where the Work Lives", and a map entry that `harold_where` resolves; the example project is gone (step 4)
+- [ ] Where tasks live asked and set in `office/settings`; their open tasks created in that place (step 5)
+- [ ] The brand-new-chat check was run; the start-first line was given and placed if the chat did not answer from Harold (step 6)
+- [ ] The operator was told this chat is their Chief of Staff and that everything is theirs to change (step 7)
+- [ ] `harold_check` run and what it listed fixed (step 7)
