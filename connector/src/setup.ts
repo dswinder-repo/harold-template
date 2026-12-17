@@ -20,7 +20,8 @@ import {
 } from "./appstore.js";
 import { AppError, buildManifest, checkAppOwner, convertManifestCode, findInstallation, manifestPostUrl } from "./ghapp.js";
 
-export const DEFAULT_RETURN = "https://harold.works/setup/";
+// TEMP for the end-to-end test: return to the setup preview. Revert after the test.
+export const DEFAULT_RETURN = "https://harold-setup-preview.vercel.app/setup/";
 
 // ───────────── the way back ─────────────
 
@@ -33,7 +34,7 @@ export function allowedReturn(raw: string | null | undefined): string | null {
   if (u.username || u.password || u.hash) return null;
   const extra = (process.env.HAROLD_SETUP_RETURN_HOSTS || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
   const host = u.hostname.toLowerCase();
-  const ok = (u.protocol === "https:" && (host === "harold.works" || host === "www.harold.works" || extra.includes(host)))
+  const ok = (u.protocol === "https:" && (host === "harold.works" || host === "www.harold.works" || host === "harold-setup-preview.vercel.app" || extra.includes(host)))
     || (u.protocol === "http:" && (host === "localhost" || host === "127.0.0.1"));
   return ok ? u.toString() : null;
 }
