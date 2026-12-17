@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --prefix connector",
+  "buildCommand": "cd connector && node scripts/build-output.mjs ../.vercel/output",
+  "ignoreCommand": "bash connector/ignore-build.sh"
+}

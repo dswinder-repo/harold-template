@@ -1,0 +1,96 @@
+// Configuration, read from the environment at call time (never at import time) so tests can
+// set process.env before each case and a missing variable fails loudly where it is needed.
+
+import { redirectHostsFromEnv, type RedirectHosts } from "./redirects.js";
+import { cachedAppConfig, deployedBaseUrl, deployedRepo, deploymentMode, type Mode } from "./appstore.js";
+
+export interface Config {
+  tokenKey: Buffer;
+  githubClientId: string;
+  githubClientSecret: string;
+  allowedGithubLogin: string;
+  allowedGithubId: number;
+  /** Optional narrowing of redirect targets; null (the default) means any https host. See redirects.ts. */
+  allowedRedirectHosts: RedirectHosts;
+  haroldRepo: string;
+  haroldBranch: string;
+  publicBaseUrl: string;
+  /** "oauth-app" (environment variables) or "github-app" (set up by the first-run page; see appstore.ts). */
+  mode: Mode;
+}
+
+function required(name: string): string {
+  const v = (process.env[name] || "").trim();
+  if (!v) throw new Error(`Missing environment variable ${name}`);
+  return v;
+}
+
+export function tokenKey(): Buffer {
+  if (deploymentMode() === "github-app") return Buffer.from(claimedApp().tokenKey, "hex");
+  const hex = required("TOKEN_KEY");
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) throw new Error("TOKEN_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)");
+  return Buffer.from(hex, "hex");
+}
+
+/** GitHub App mode: the stored setup, which the app loads before any request reaches OAuth or the tools. */
+function claimedApp() {
+  const a = cachedAppConfig();
+  if (!a) throw new Error("This Harold connector is not set up yet: open its address in a browser to set it up");
+  return a;
+}
+
+export function config(): Config {
+  if (deploymentMode() === "github-app") {
+    const a = claimedApp();
+    return {
+      tokenKey: Buffer.from(a.tokenKey, "hex"),
+      githubClientId: a.clientId,
+      githubClientSecret: a.clientSecret,
+      allowedGithubLogin: a.owner.login,
+      allowedGithubId: a.owner.id,
+      allowedRedirectHosts: redirectHostsFromEnv(),
+      haroldRepo: a.repo,
+      haroldBranch: (process.env.HAROLD_BRANCH || "main").trim(),
+      publicBaseUrl: deployedBaseUrl(),
+      mode: "github-app",
+    };
+  }
+  const id = Number(required("ALLOWED_GITHUB_ID"));
+  if (!Number.isInteger(id) || id <= 0) throw new Error("ALLOWED_GITHUB_ID must be a numeric GitHub user id");
+  return {
+    tokenKey: tokenKey(),
+    githubClientId: required("GITHUB_CLIENT_ID"),
+    githubClientSecret: required("GITHUB_CLIENT_SECRET"),
+    allowedGithubLogin: required("ALLOWED_GITHUB_LOGIN"),
+    allowedGithubId: id,
+    allowedRedirectHosts: redirectHostsFromEnv(),
+    haroldRepo: (process.env.HAROLD_REPO || "dswinder-repo/harold").trim(),
+    haroldBranch: (process.env.HAROLD_BRANCH || "main").trim(),
+    publicBaseUrl: required("PUBLIC_BASE_URL").replace(/\/+$/, ""),
+    mode: "oauth-app",
+  };
+}
+
+/** Only what the file tools need; lets them run without the OAuth variables. */
+export function repoConfig(): { repo: string; branch: string } {
+  if (deploymentMode() === "github-app") return { repo: cachedAppConfig()?.repo || deployedRepo(), branch: (process.env.HAROLD_BRANCH || "main").trim() };
+  return {
+    repo: (process.env.HAROLD_REPO || "dswinder-repo/harold").trim(),
+    branch: (process.env.HAROLD_BRANCH || "main").trim(),
+  };
+}
+
+/** The branch the file tools use when a call names no ref: `cards` by default; the deployment sets HAROLD_CARDS_BRANCH=main. */
+export function cardsBranch(): string {
+  // A Harold made by the Deploy button has one branch, main.
+  return (process.env.HAROLD_CARDS_BRANCH || (deploymentMode() === "github-app" ? "main" : "cards")).trim();
+}
+
+export const COMMIT_AUTHOR = { name: "Harold (connector)", email: "dswinder@gmail.com" };
+
+/** Who commits: the original deployment's fixed author, or in GitHub App mode the owner's GitHub no-reply address. */
+export function commitAuthor(): { name: string; email: string } {
+  if (deploymentMode() !== "github-app") return COMMIT_AUTHOR;
+  const a = cachedAppConfig();
+  return a ? { name: "Harold (connector)", email: `${a.owner.id}+${a.owner.login}@users.noreply.github.com` } : { name: "Harold (connector)", email: "harold@users.noreply.github.com" };
+}

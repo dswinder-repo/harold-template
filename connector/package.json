@@ -1,0 +1,34 @@
+{
+  "name": "harold-connector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Harold connector: a hosted remote MCP server (Streamable HTTP + stateless OAuth via GitHub) with five file tools that connect the Harold desk to Harold's files in GitHub.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx local.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test/unit",
+    "token": "tsx scripts/mint-token.ts",
+    "build:output": "node scripts/build-output.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.2.0",
+    "@types/node": "^26.6.3",
+    "@vercel/blob": "2.9.0",
+    "hono": "^4.13.12",
+    "mcp-handler": "^2.2.0",
+    "typescript": "^7.0.2",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.2.0",
+    "@modelcontextprotocol/sdk": "~1.31.0",
+    "esbuild": "0.28.2",
+    "tsx": "^4.23.15",
+    "vitest": "^4.1.11"
+  }
+}
