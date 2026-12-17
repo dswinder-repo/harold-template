@@ -132,7 +132,7 @@ export function deployedBaseUrl(requestUrl?: string): string {
   if (explicit) return explicit.replace(/\/+$/, "");
   const prod = (process.env.VERCEL_PROJECT_PRODUCTION_URL || "").trim();
   if (prod) return `https://${prod.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
-  if (requestUrl) return new URL(requestUrl).origin;
   const v = (process.env.VERCEL_URL || "").trim();
-  return v ? `https://${v}` : "";
+  if (v) return `https://${v}`;
+  return requestUrl ? new URL(requestUrl).origin : "";
 }

@@ -11,7 +11,7 @@ import { liveInstructions, STATIC_INSTRUCTIONS } from "./instructions.js";
 import { refOf } from "./toolkit.js";
 import * as oauth from "./oauth.js";
 import { registerTools, defaultDeps, type ToolDeps } from "./tools.js";
-import { deploymentMode, loadAppConfig } from "./appstore.js";
+import { deployedBaseUrl, deploymentMode, loadAppConfig } from "./appstore.js";
 import * as setup from "./setup.js";
 
 export interface AppOptions {
@@ -104,7 +104,7 @@ export function createApp(opts: AppOptions = {}) {
       try { ready = !!(await loadAppConfig())?.config.installationId; }
       catch (e) { console.error(`[setup] the Blob store could not be read: ${(e as Error).message}`); }
       if (!ready) {
-        return c.json({ error: "not_set_up", error_description: `This Harold connector is not set up yet. Open ${new URL(c.req.url).origin}/ in a browser to set it up.` }, 503, { "Cache-Control": "no-store", ...oauth.CORS });
+        return c.json({ error: "not_set_up", error_description: `This Harold connector is not set up yet. Open ${deployedBaseUrl(c.req.url)}/ in a browser to set it up.` }, 503, { "Cache-Control": "no-store", ...oauth.CORS });
       }
       return next();
     });
