@@ -11,6 +11,7 @@ import {
 import { DEFAULT_BUDGETS, pageMeasure, pageSizeFindings, parseRules, recordType, runFilingChecks, stampFindings, statusLabels, waitingFindings, type Finding, type RecordType, type TaskLookup } from "./filing.js";
 import type { DirEntry, HaroldRepo, RepoFile } from "./github.js";
 import { settingsOf } from "./status.js";
+import { isMemoPath, memoFindings, memosIn, staleMemoMessages } from "./memos.js";
 import type { Snapshot } from "./snapshot.js";
 import { startOfDayInZone, todayInZone } from "./orientation.js";
 import { personalize, waitingOnNames, zoneOf } from "./owner.js";
@@ -147,6 +148,9 @@ export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scop
   // 9. follow-through on new meeting notes and new contact cards
   for (const m of followThrough(files, changed, today)) add("follow_through", "warning", m);
 
+  // 10. memos waiting in an inbox for more than two days
+  for (const m of staleMemoMessages(memosIn(files), o.now)) add("memo_age", "warning", m.message, m.path);
+
   return finish({ scope: o.scope ?? "day", today, since: sinceIso, commits_in_window: commits.length, changed_files: changed.length, format_checked: formatRuns, daily_notes_today: todays }, out);
 }
 
@@ -218,6 +222,7 @@ export async function checkAll(files: Files, today: string) {
     if (type === "project") for (const f of stampFindings(text)) add(f.check, "problem", `${path}: ${f.message}`, path);
   }
   out.push(...mapFindings(files, projects));
+  for (const [path, text] of files) if (isMemoPath(path)) for (const f of memoFindings(path, text)) add(f.check, f.check.startsWith("format_") ? "problem" : "warning", `${path}: ${f.message}`, path);
 
   const live = taskCards(files), open = openTasks(live);
   const names = new Set(projects.flatMap(p => [p.name, ...p.aliasList]).map(x => x.toLowerCase()));

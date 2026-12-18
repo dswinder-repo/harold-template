@@ -76,11 +76,14 @@ export function registerTools(server: McpServer, deps: ToolDeps = defaultDeps) {
 
   server.registerTool("harold_start_here", {
     title: "Harold: start here",
-    description: personalize("Call this at the start of every conversation, before anything else. It loads who the owner is, their projects and how they work, including how to work with them (their About Me page, in full): the constitution (AGENTS.md), the project map, the roles (each with what it is for) and the names of the playbooks, and the current date and time in their time zone (HAROLD_TZ in office/settings) with a short alert summary (overdue tasks, follow-ups past due, what is waiting on them). Read-only; takes no arguments. Do not answer anything about their work, people, projects or commitments until you have it."),
-    inputSchema: z.object({ ref: refField }),
+    description: personalize("Call this at the start of every conversation, before anything else. It loads who the owner is, their projects and how they work, including how to work with them (their About Me page, in full): the constitution (AGENTS.md), the project map, the roles (each with what it is for) and the names of the playbooks, and the current date and time in their time zone (HAROLD_TZ in office/settings) with a short alert summary (overdue tasks, follow-ups past due, what is waiting on them) and the unhandled memos in every inbox, oldest first (recipient, sent time, title, thinking flag, path). Read-only. inbox (optional: chief-of-staff, or a project's name or alias) lists only that inbox's memos; a project manager passes its project. Do not answer anything about their work, people, projects or commitments until you have it."),
+    inputSchema: z.object({
+      inbox: z.string().max(200).optional().describe("Only this inbox's memos: chief-of-staff, or a project's name or alias from the map"),
+      ref: refField,
+    }),
     annotations: READ,
-  }, async ({ ref }, ctx) => guard(async () => {
-    const pack = await buildStartPack(repoAt(ctx, ref));
+  }, async ({ inbox, ref }, ctx) => guard(async () => {
+    const pack = await buildStartPack(repoAt(ctx, ref), new Date(), { inbox });
     return { __text: pack.text };
   }));
 

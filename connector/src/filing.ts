@@ -11,6 +11,7 @@
 // against an old original, starter leak) and the keyword guess for a "Waiting on the owner" item with no task number.
 
 import { NOTHING_WORDS } from "./text.js";
+import { isMemoPath, memoFindings } from "./memos.js";
 import { normTaskStatus, parseSettings } from "./cards.js";
 import { GithubError, type HaroldRepo } from "./github.js";
 import { repoSettings, waitingOnNames } from "./owner.js";
@@ -479,6 +480,7 @@ export async function runFilingChecks(repo: HaroldRepo, w: WriteInput, now?: { l
     const budget = Number((settings ?? "").match(/^HAROLD_AGENTS_BUDGET="?(\d+)"?/m)?.[1]) || 13000;
     if (cp(w.text) > budget) warnings.push({ check: "agents_budget", message: `AGENTS.md is ${cp(w.text).toLocaleString("en-US")} characters, over its budget of ${budget.toLocaleString("en-US")}: move detail into the playbook or role that owns it` });
   }
+  if (isMemoPath(w.path)) findings.push(...memoFindings(w.path, w.text));
   if (!type) { split(findings); return { blocks, warnings }; }
 
   findings.push(...commonFindings(w.text, type));

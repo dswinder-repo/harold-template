@@ -1,6 +1,7 @@
 // The orientation pack behind harold_start_here: who Harold is for, how it works, which projects, roles and playbooks
 // exist, and today's date. Everything is read live from the repository, so Harold stays the single source.
 
+import { listMemos, memosBlock, MEMOS_DIR, resolveInbox } from "./memos.js";
 import { GithubError, type HaroldRepo, type RepoFile } from "./github.js";
 import { computeAlerts, peopleCards, taskCards, type Files } from "./cards.js";
 import { alertCounts } from "./status.js";
@@ -212,23 +213,28 @@ This Harold has ${missing} yet. Before anything else, offer to set it up, in one
 `;
 }
 
-export async function buildStartPack(repo: HaroldRepo, now: Date = new Date()): Promise<StartPack> {
+export async function buildStartPack(repo: HaroldRepo, now: Date = new Date(), opts: { inbox?: string } = {}): Promise<StartPack> {
   const [settingsText, aboutMe] = await Promise.all([readText(repo, "office/settings").catch(() => null), readText(repo, "office/about-me.md")]);
   const settings = rememberSettings(withAboutMe(parseSettings(settingsText), aboutMe));
   const zone = zoneOf(settings);
   const day = todayInZone(now, zone.tz);
-  const [agents, projectsMd, roles, playbooks, alerts] = await Promise.all([
+  const [agents, projectsMd, roles, playbooks, alerts, memos] = await Promise.all([
     readText(repo, "AGENTS.md"), readText(repo, "office/projects.md"), listRoles(repo), readPlaybooks(repo),
     alertSummary(repo, day.iso, settings).catch((e: unknown) => ({ block: "", counts: null, error: e instanceof Error ? e.message : String(e) })),
+    listMemos(repo).catch((e: unknown) => (e instanceof Error ? e.message : String(e))),
   ]);
   const problems = [...roles.problems, ...playbooks.problems];
   if (agents === null) problems.push("AGENTS.md not found");
   if (projectsMd === null) problems.push("office/projects.md not found");
   if ("error" in alerts) problems.push(`alert summary could not be read (${alerts.error}); call harold_status`);
+  if (typeof memos === "string") problems.push(`memos could not be read (${memos}); file_list ${MEMOS_DIR}/<inbox>`);
   // Archived projects stay in office/projects.md for search and routing, but are left out of the pack: start-up carries live work only.
   const isArchived = (e: MapEntry) => /archived/i.test(e.fields.status || "") || /(^|\/)archive\//.test(e.fields.folder || "");
   const entries = projectsMd ? parseProjectMap(projectsMd).filter(e => !isArchived(e)) : [];
 
+  const asked = opts.inbox?.trim();
+  const inbox = asked ? { asked, resolved: resolveInbox(asked, projectsMd ? parseProjectMap(projectsMd) : []) } : undefined;
+  const memosText = typeof memos === "string" ? "" : memosBlock(inbox ? memos.filter(m => m.inbox === inbox.resolved) : memos, inbox);
   const noAboutMe = aboutMeIsEmpty(aboutMe), noProjects = realProjects(entries).length === 0;
   const setupFirst = noAboutMe || noProjects ? setupBlock(noAboutMe, noProjects) : "";
   const head = PREFACE(nowInZone(now, zone.tz), zone, settings);
@@ -241,13 +247,13 @@ export async function buildStartPack(repo: HaroldRepo, now: Date = new Date()): 
   const mapBlock = (tier: 0 | 1 | 2) => `## Project map (office/projects.md, trimmed: ${entries.length} active projects; read the file for archived ones, routes, keywords and people)\n\n${projectMapSection(entries, tier) || "(none found)"}\n`;
 
   let tier: 0 | 1 | 2 = 0;
-  const assemble = () => [setupFirst, head, aboutBlock, alerts.block, agentsBlock, mapBlock(tier), rolesBlock, playbooksBlock, problems.length ? `## Not found\n\n${problems.map(p => `- ${p}`).join("\n")}\n` : ""].filter(Boolean).join("\n");
+  const assemble = () => [setupFirst, head, aboutBlock, alerts.block, memosText, agentsBlock, mapBlock(tier), rolesBlock, playbooksBlock, problems.length ? `## Not found\n\n${problems.map(p => `- ${p}`).join("\n")}\n` : ""].filter(Boolean).join("\n");
   let text = assemble();
   while (text.length > START_TARGET_CHARS && tier < 2) { tier = (tier + 1) as 1 | 2; text = assemble(); }
 
   return {
     text, characters: text.length, date: day.iso, problems, mapTier: tier, needsSetup: !!setupFirst,
-    sections: { setup: setupFirst.length, preface: head.length, aboutMe: aboutBlock.length, alerts: alerts.block.length, agents: agentsBlock.length, projects: mapBlock(tier).length, roles: rolesBlock.length, playbooks: playbooksBlock.length },
+    sections: { setup: setupFirst.length, preface: head.length, aboutMe: aboutBlock.length, alerts: alerts.block.length, memos: memosText.length, agents: agentsBlock.length, projects: mapBlock(tier).length, roles: rolesBlock.length, playbooks: playbooksBlock.length },
   };
 }
 
