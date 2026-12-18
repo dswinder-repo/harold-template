@@ -45,7 +45,7 @@ The person and company cards are the contact records. This playbook is the one h
 
 - **If data is missing:** file what is known and leave unknown fields blank; never guess a type, warmth or priority.
 - Contacts cover the operator's whole working life, not one employer's.
-- **If the operator keeps contacts in their own CRM** (`HAROLD_CONTACTS` in `office/settings` names it), the CRM holds contact details and deals, and the person and company cards hold the context (how they met, what was said, what matters) and link to the CRM record; reach the CRM through the app's connector for it.
+- **If the operator keeps contacts in their own CRM** (`HAROLD_CONTACTS` in `office/settings` names it), the CRM holds contact details and deals, and the person and company cards hold the context (how they met, what was said, what matters) and link to the CRM record; reach the CRM through the tool's connector for it.
 - **Gone cold:** `harold_status` (section `cold`) lists people with a warmth whose `last_contact` is older than their warmth allows. A card with no warmth, or no `last_contact`, is never counted.
 
 ## What Done Looks Like

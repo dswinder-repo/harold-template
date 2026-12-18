@@ -1,10 +1,10 @@
 ---
 name: setup
-description: "Fill a new Harold with the operator's own working life through one friendly conversation: who they are and how they like to work, what their other AI apps already know about them, their projects and where each one's work lives, and where their tasks live. Then prove it works in a brand-new chat. Use when the operator says 'set up Harold' or 'help me get started with Harold', and when Harold's start-up (harold_start_here) reports that Harold is empty (no About Me page, no projects) and offers setup."
+description: "Fill a new Harold with the operator's own working life through one friendly conversation: who they are and how they like to work, what their other AI tools already know about them, their projects and where each one's work lives, and where their tasks live. Then prove it works in a brand-new chat. Use when the operator says 'set up Harold' or 'help me get started with Harold', and when Harold's start-up (harold_start_here) reports that Harold is empty (no About Me page, no projects) and offers setup."
 ---
 # Playbook: Setup
 
-Harold is already deployed: the operator has a private copy of it in their GitHub account and their own connector, added to the AI app they are talking to now. Setup fills that empty Harold with their working life, so every app they connect from here on arrives already knowing it. You work only through the connector's tools (`file_read`, `file_write`, `file_list`, `task_create`, `harold_search`, `harold_where`, `harold_check` and the rest); there is no shell, no git and nothing to install. The conversation is the same in every app.
+Harold is already deployed: the operator has a private copy of it in their GitHub account and their own connector, added to the AI tool they are talking to now. Setup fills that empty Harold with their working life, so every AI tool they connect from here on arrives already knowing it. You work only through the connector's tools (`file_read`, `file_write`, `file_list`, `task_create`, `harold_search`, `harold_where`, `harold_check` and the rest); there is no shell, no git and nothing to install. The conversation is the same in every AI tool.
 
 ## Steps
 
@@ -14,7 +14,7 @@ Harold is already deployed: the operator has a private copy of it in their GitHu
 - **One question at a time.** Ask it in plain words, wait for the answer, confirm in one line what you filed, and ask the next. Never show a list of questions or a form.
 - **Setup is offered, never forced.** Start-up on an empty Harold offers setup before anything else. If the operator says "not now", say it will be offered again next conversation and carry on with what they came for; nothing is filed. Offering again until setup is done is start-up's job, so never press.
 - **Resume where it stopped.** Before asking anything, find out what already exists: `file_read` `office/about-me.md`, `office/projects.md` and `office/settings`, and `task_list`. Skip a step whose result is already there and tell the operator in one line ("Your About Me page is already in; next, your projects."). Setup is finished only when the check in step 6 has passed.
-- **Never file what they have not confirmed.** Read back what you will write (the About Me page, each project's one-paragraph description) and write it on their yes. Anything pasted in from another app is filed only line by line as they confirm it.
+- **Never file what they have not confirmed.** Read back what you will write (the About Me page, each project's one-paragraph description) and write it on their yes. Anything pasted in from another AI tool is filed only line by line as they confirm it.
 - **Credentials never go in Harold.** If the operator pastes a key, password or token, do not file it; say why and carry on. The connector refuses to save anything that looks like one.
 - **Finished writing.** What they say is raw notes. Write it into the records as clear prose that keeps their meaning, in American English, with section titles in Title Case; the filing rules in `formats/` apply and a badly filed write is refused with a numbered fix list: fix it and write again.
 - **If a write fails:** `conflict` means re-read the file, re-apply the change and try once more; any other code, read its reason, fix what it names and retry. If it still fails, tell the operator in one plain line what is not saved yet.
@@ -29,9 +29,9 @@ Ask, one at a time:
 2. What they do: their work or business, and anything about their life they want every session to know (family, interests, tools they use). Only what they choose to say.
 3. How they like to work with an assistant: how direct or detailed, what annoys them, what to do without asking and what to check first, how they like to be told things, spelling and tone, anything an assistant has got wrong before.
 
-### 2. What Their Other AI Apps Already Know
+### 2. What Their Other AI Tools Already Know
 
-Most people have already told one AI app a great deal about themselves. Say so, and offer to start from it: "If you use other AI apps, they may already know a lot about you. Open any one you use, in a chat, ask it: *Write out everything you know about me and how I like to work, word for word.* Then paste the answer here. Do it for as many apps as you like."
+Most people have already told one AI tool a great deal about themselves. Say so, and offer to start from it: "If you use other AI tools, they may already know a lot about you. Open any one you use, in a chat, ask it: *Write out everything you know about me and how I like to work, word for word.* Then paste the answer here. Do it for as many apps as you like."
 
 - They may say "skip" or "I don't use one": move on.
 - For each paste, read it and sort what is in it into who they are (facts) and how they like to work (preferences). Read back what you would keep, in a short plain list, and ask them to confirm, cut or correct it. File only what they confirm; leave out anything that looks stale, sensitive or that they say is wrong, and anything that is a credential.
@@ -39,12 +39,12 @@ Most people have already told one AI app a great deal about themselves. Say so, 
 
 ### 3. Write the About Me Page
 
-Write `office/about-me.md` (create it, or replace it with the `sha` from `file_read` if it exists). It is the one page start-up hands to every session in every app, so keep it short, in the operator's voice, in this shape:
+Write `office/about-me.md` (create it, or replace it with the `sha` from `file_read` if it exists). It is the one page start-up hands to every session in every AI tool, so keep it short, in the operator's voice, in this shape:
 
 ```
 # About Me
 
-_Who <the operator> is and how to work with them. harold_start_here, the step every session in every app runs first, hands this page over in full. This is the only copy: change it here, and nothing else in any app's settings needs to say it. Details live on the records linked below._
+_Who <the operator> is and how to work with them. harold_start_here, the step every session in every AI tool runs first, hands this page over in full. This is the only copy: change it here, and nothing else in any AI tool's settings needs to say it. Details live on the records linked below._
 
 ## Who I Am
 
@@ -79,7 +79,7 @@ File each project through `playbooks/project-intake/SKILL.md`, which the connect
 Ask once, in plain words: "Do you want Harold to keep your to-do list, or do you already keep it in a task manager you like?"
 
 - **Harold's own list (the default).** Write `HAROLD_TASKS="harold"` in `office/settings`. Ask what is open right now, one thing at a time or all at once as they prefer, and create each with `task_create`, under its most specific project (or `global`), with a due date only when they gave one. Never invent a date or a priority.
-- **A task manager they already use.** Name it in `HAROLD_TASKS` in `office/settings` (for example `HAROLD_TASKS="Todoist"`). Then it stays their only list: every task goes there through that tool's connector, Harold makes no task cards, and notes link to its tasks (`formats/task.md`, "Where tasks live"). Look among your tools for that tool's connector. If it is there, say so in one line and file their open tasks there. If it is not, say it is not added to this app yet, that Harold cannot read or update it until it is, and that the connector is added in the app's connectors or integrations settings; carry on, and leave `HAROLD_TASKS` on `"harold"` until it is connected so nothing is lost.
+- **A task manager they already use.** Name it in `HAROLD_TASKS` in `office/settings` (for example `HAROLD_TASKS="Todoist"`). Then it stays their only list: every task goes there through that tool's connector, Harold makes no task cards, and notes link to its tasks (`formats/task.md`, "Where tasks live"). Look among your tools for that tool's connector. If it is there, say so in one line and file their open tasks there. If it is not, say it is not added to this tool yet, that Harold cannot read or update it until it is, and that the connector is added in the tool's connectors or integrations settings; carry on, and leave `HAROLD_TASKS` on `"harold"` until it is connected so nothing is lost.
 
 Tasks are only things the operator must do. Work an assistant or manager takes on goes on the project's page.
 
@@ -87,23 +87,23 @@ If they keep contacts in a CRM, set `HAROLD_CONTACTS` the same way. Ask about pe
 
 ### 6. The Check: A Brand-New Chat
 
-Say: "One last step, and it matters: let's make sure a brand-new chat knows you. Open a new chat in this same app, with nothing else in it, and ask it something only Harold knows, such as *What are my projects?* or *How do I like to work?* Tell me what it said."
+Say: "One last step, and it matters: let's make sure a brand-new chat knows you. Open a new chat in this same AI tool, with nothing else in it, and ask it something only Harold knows, such as *What are my projects?* or *How do I like to work?* Tell me what it said."
 
-- **If it answers from Harold** (their projects, their preferences), setup is proven for this app. Say so and go to step 7.
-- **If it does not,** that app is not calling Harold's start-up by itself. Give them the one line to keep, ready to paste:
+- **If it answers from Harold** (their projects, their preferences), setup is proven for this tool. Say so and go to step 7.
+- **If it does not,** that tool is not calling Harold's start-up by itself. Give them the one line to keep, ready to paste:
 
   > At the start of every conversation, before anything else, call harold_start_here on the Harold connector.
 
-  Tell them where it goes, in plain words: in the app's instructions box (its custom instructions, system prompt or "personal preferences" setting) when it has one; where it has no box, saved to the app's memory by telling it "remember this: ..." in a chat. Then they test again in another brand-new chat. Where the line sits in an instructions box, recommend turning off the app's own automatic memory, so there is one memory (Harold) and nothing loads twice; they decide, and you never change an app's settings yourself.
-- **Each further app** they connect later is checked the same way when first connected; moving to another app means adding the connector there and running this one check.
+  Tell them where it goes, in plain words: in the tool's instructions box (its custom instructions, system prompt or "personal preferences" setting) when it has one; where it has no box, saved to the tool's memory by telling it "remember this: ..." in a chat. Then they test again in another brand-new chat. Where the line sits in an instructions box, recommend turning off the tool's own automatic memory, so there is one memory (Harold) and nothing loads twice; they decide, and you never change an AI tool's settings yourself.
+- **Each further AI tool** they connect later is checked the same way when first connected; moving to another AI tool means adding the connector there and running this one check.
 
-Do not tell them to upload a skill or a playbook anywhere: playbooks reach every app through the connector, and a new or changed playbook reaches every app with no step.
+Do not tell them to upload a skill or a playbook anywhere: playbooks reach every AI tool through the connector, and a new or changed playbook reaches every AI tool with no step.
 
 ### 7. This Chat Is the Chief of Staff
 
 Tell them, in a few plain lines:
 
-- The chat where they typed "Set up Harold" is now their Chief of Staff, their one point of contact, in whatever app they want to use that way. `file_read` `roles/chief-of-staff.md` and follow it from here on; any other conversation in any app can still reach Harold, and the Chief of Staff picks up from what is filed.
+- The chat where they typed "Set up Harold" is now their Chief of Staff, their one point of contact, in whatever AI tool they want to use that way. `file_read` `roles/chief-of-staff.md` and follow it from here on; any other conversation in any AI tool can still reach Harold, and the Chief of Staff picks up from what is filed.
 - Everything they see in Harold is a starting point: the roles, playbooks and formats are examples to keep, change or delete, and only the Chief of Staff changes them, and only when they say so.
 - What happens next, with their yes: the Chief of Staff starts a manager for each active project, and the morning brief and other playbooks start working from what setup filed.
 
@@ -118,7 +118,7 @@ Then run `harold_check` and fix what it lists.
 
 ## What Done Looks Like
 
-Harold holds the operator's About Me page, their person card, a project folder and page and map entry for each project they named with where its work lives, their open tasks (in Harold's list or their task manager), and their name and time zone in the settings. A brand-new chat in their app answered from Harold, or they have the one start-first line saved in that app. They know this chat is their Chief of Staff, and a daily note records the setup.
+Harold holds the operator's About Me page, their person card, a project folder and page and map entry for each project they named with where its work lives, their open tasks (in Harold's list or their task manager), and their name and time zone in the settings. A brand-new chat in their AI tool answered from Harold, or they have the one start-first line saved in that tool. They know this chat is their Chief of Staff, and a daily note records the setup.
 
 ## Completion Checklist
 
@@ -126,7 +126,7 @@ When you finish, write this checklist into today's daily note (`daily/<date> Har
 
 - [ ] What already existed was checked first, and finished steps were skipped (how to run)
 - [ ] Name, location, work and how they like to work were asked one question at a time (step 1)
-- [ ] The paste-from-other-apps offer was made, and only confirmed lines were filed (step 2)
+- [ ] The offer to paste from other AI tools was made, and only confirmed lines were filed (step 2)
 - [ ] `office/about-me.md` written on their yes, their person card made, and `HAROLD_OPERATOR` and `HAROLD_TZ` set in `office/settings` (step 3)
 - [ ] Each project has its whole folder, page with "Where the Work Lives", and a map entry that `harold_where` resolves; the example project is gone (step 4)
 - [ ] Where tasks live asked and set in `office/settings`; their open tasks created in that place (step 5)

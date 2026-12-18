@@ -11,7 +11,7 @@ Follow it exactly; do not improvise or merge the steps. It pauses twice on purpo
 | Setting | Value |
 |---------|-------|
 | Weather location | The operator's city |
-| Calendars | Every calendar they use: work, personal, family, shared (through a calendar connector, if the app has one) |
+| Calendars | Every calendar they use: work, personal, family, shared (through a calendar connector, if the AI tool has one) |
 | Markets | The indices and assets the operator follows, or none |
 | News beats | The beats the operator follows (for example global news, business and finance, a region or an industry) |
 | Other sections | Anything else they want (for example sports), or none |
@@ -47,7 +47,7 @@ Open with one short line for the day (a holiday, a big meeting, a deadline, the 
 ### Step 2: The Brief and the Day's Priorities
 
 1. **Process overnight updates.** Combine the mail read in Step 1 with what the operator added (an inbox Harold cannot read, colleagues' updates, texts, calls). They add to the system state and supersede it only where they contradict it. Hand them on every time, after the brief is presented unless they change a priority: people → `playbooks/contacts/SKILL.md`; an unmapped project → `playbooks/project-intake/SKILL.md`; the overnight intel and the Step 1 callouts → `playbooks/analyst/SKILL.md`; retained mail → `playbooks/email-triage/SKILL.md`.
-2. **Read the alerts and add the judgement items** (every brief). The alerts (`harold_status` with section `alerts`) are shown as they stand, each with its source: tasks overdue or due within 2 days, open desk questions (`[desk-question]` tasks), follow-ups past due, Blocker tasks open over 7 days. When tasks live in an outside tool (`HAROLD_TASKS`), read what is due, open questions and old blockers there, through the app's connector for it. The judgement items are written fresh, each naming its source: calendar clashes and travel; risks to an active project (`harold_status` with section `pulse`; quiet projects get no nagging, and an active project with no next step is the gap, said once); stale relationships (`harold_status` with section `cold`: name, days since the last touch, its cadence); what the callouts bear on; a meeting under 10 days out whose meeting note has no complete prep (handed to `playbooks/meeting-prep/SKILL.md`); a meeting that ended with no debrief in its meeting note (handed to `playbooks/meeting-debrief/SKILL.md` once priorities are set). Name any source that could not be reached.
+2. **Read the alerts and add the judgement items** (every brief). The alerts (`harold_status` with section `alerts`) are shown as they stand, each with its source: tasks overdue or due within 2 days, open desk questions (`[desk-question]` tasks), follow-ups past due, Blocker tasks open over 7 days. When tasks live in an outside tool (`HAROLD_TASKS`), read what is due, open questions and old blockers there, through the tool's connector for it. The judgement items are written fresh, each naming its source: calendar clashes and travel; risks to an active project (`harold_status` with section `pulse`; quiet projects get no nagging, and an active project with no next step is the gap, said once); stale relationships (`harold_status` with section `cold`: name, days since the last touch, its cadence); what the callouts bear on; a meeting under 10 days out whose meeting note has no complete prep (handed to `playbooks/meeting-prep/SKILL.md`); a meeting that ended with no debrief in its meeting note (handed to `playbooks/meeting-debrief/SKILL.md` once priorities are set). Name any source that could not be reached.
 3. **Present the brief:**
    1. **Tasks:** overdue, due today, high urgency this week, and anything overnight changed.
    2. **Pipeline:** from the people cards with a `stage` and the `cold` section of `harold_status`, as a table (Contact · Purpose · Stage · Last Touch · Days Silent · Flag · Next Action). Staleness follows warmth, as that section does (Hot 14 days, Warm 30, Lukewarm 60, Cold 90 since `last_contact`).
@@ -60,8 +60,8 @@ Open with one short line for the day (a holiday, a big meeting, a deadline, the 
 
 ### Step 3: Delegate the Confirmed Priorities
 
-1. **For each confirmed priority, find its owner.** Resolve its project (`harold_where`) and read the page's `manager:`; check the session is live (the app's session list, `roles/chief-of-staff.md` → How Each Verb Is Done).
-2. **Send it to that project manager** (the app's message command): the priority as the operator confirmed it, what done looks like today, and links to the records it touches (tasks by H-n ref).
+1. **For each confirmed priority, find its owner.** Resolve its project (`harold_where`) and read the page's `manager:`; check the session is live (the tool's session list, `roles/chief-of-staff.md` → How Each Verb Is Done).
+2. **Send it to that project manager** (the tool's message command): the priority as the operator confirmed it, what done looks like today, and links to the records it touches (tasks by H-n ref).
 3. **Where no manager owns it,** launch a worker on the model the manager chooses, with its reason, per `AGENTS.md` → "The right model for every job", with a self-contained brief as `roles/chief-of-staff.md` → Brief and Message PMs describes.
 4. **Tell the operator in one line per priority** who has it. The work is theirs from here; the operator hears back through the managers' reports and the check-in.
 

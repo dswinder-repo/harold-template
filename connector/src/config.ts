@@ -64,7 +64,7 @@ export function config(): Config {
     allowedGithubLogin: required("ALLOWED_GITHUB_LOGIN"),
     allowedGithubId: id,
     allowedRedirectHosts: redirectHostsFromEnv(),
-    haroldRepo: (process.env.HAROLD_REPO || "dswinder-repo/harold").trim(),
+    haroldRepo: required("HAROLD_REPO"),
     haroldBranch: (process.env.HAROLD_BRANCH || "main").trim(),
     publicBaseUrl: required("PUBLIC_BASE_URL").replace(/\/+$/, ""),
     mode: "oauth-app",
@@ -75,7 +75,7 @@ export function config(): Config {
 export function repoConfig(): { repo: string; branch: string } {
   if (deploymentMode() === "github-app") return { repo: cachedAppConfig()?.repo || deployedRepo(), branch: (process.env.HAROLD_BRANCH || "main").trim() };
   return {
-    repo: (process.env.HAROLD_REPO || "dswinder-repo/harold").trim(),
+    repo: required("HAROLD_REPO"),
     branch: (process.env.HAROLD_BRANCH || "main").trim(),
   };
 }

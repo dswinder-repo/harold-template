@@ -1,6 +1,6 @@
 {
   "cloud": false,
-  "decided": "Off by default. Set \"cloud\": true when a scheduled task in the operator's app runs the clean-up audit (1st and 15th) unattended, as a session with only Harold's connector and tools/jobs/housekeeping-prompt.md; the operator only hears about it in the morning brief, and only when something is worth their attention.",
+  "decided": "Off by default. Set \"cloud\": true when a scheduled task in the operator's AI tool runs the clean-up audit (1st and 15th) unattended, as a session with only Harold's connector and tools/jobs/housekeeping-prompt.md; the operator only hears about it in the morning brief, and only when something is worth their attention.",
   "notes_file": "office/briefs/housekeeping-notes.md",
   "prompt": "tools/jobs/housekeeping-prompt.md",
   "size_budgets": {

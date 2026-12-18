@@ -30,7 +30,7 @@ When you finish, write this checklist into today's daily note under '## Playbook
 
 A playbook is a kind of work any agent uses, whatever its role. It lives in its own folder,
 `playbooks/<name>/SKILL.md`. Its
-`description` is its only listing: every app sees its "Use …" sentence (the trigger, cut to about 190 characters) in
+`description` is its only listing: every AI tool sees its "Use …" sentence (the trigger, cut to about 190 characters) in
 the Harold connector's standing note, on every turn, and `harold_start_here` lists the playbook's name.
 
 - Frontmatter: the standard SKILL.md format. `name` is the folder's name, in lowercase with hyphens. `description` is

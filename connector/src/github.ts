@@ -1,4 +1,4 @@
-// The Harold repository (dswinder-repo/harold), through the GitHub REST API, as the signed-in user.
+// The Harold repository (HAROLD_REPO), through the GitHub REST API, as the signed-in user.
 
 import { commitAuthor } from "./config.js";
 import { GITHUB_API, UA, type FetchLike } from "./identity.js";

@@ -16,8 +16,8 @@ body:
   - type: input
     id: app
     attributes:
-      label: App and model
-      description: The app you used Harold in (for example Claude, ChatGPT, Codex, Gemini, Antigravity, Grok, Grok Build), and the model if you know it.
+      label: AI tool and model
+      description: The AI tool you used Harold in (for example Claude or Claude Code, ChatGPT or Codex, Gemini or Antigravity, Grok or Grok Build), and the model if you know it.
   - type: input
     id: version
     attributes:
