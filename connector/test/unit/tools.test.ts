@@ -55,9 +55,9 @@ beforeEach(async () => {
 const card = (body: string) => `---\ntags: [task]\n---\n${body}`;
 
 describe("tool list", () => {
-  it("exposes the start tool, the five file tools and the nine working tools", async () => {
+  it("exposes the start tool, the five file tools, the nine working tools and the two mail tools", async () => {
     expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual([...TOOL_NAMES].sort());
-    expect(TOOL_NAMES).toHaveLength(15);
+    expect(TOOL_NAMES).toHaveLength(17);
     expect(TOOL_NAMES[0]).toBe("harold_start_here");
   });
 });

@@ -12,6 +12,7 @@
 
 import { NOTHING_WORDS } from "./text.js";
 import { isMemoPath, memoFindings } from "./memos.js";
+import { deskAnswerFindings } from "./desk.js";
 import { normTaskStatus, parseSettings } from "./cards.js";
 import { GithubError, type HaroldRepo } from "./github.js";
 import { repoSettings, waitingOnNames } from "./owner.js";
@@ -485,6 +486,7 @@ export async function runFilingChecks(repo: HaroldRepo, w: WriteInput, now?: { l
 
   findings.push(...commonFindings(w.text, type));
   if (type === "task" && now?.uniqueTaskId) findings.push(...await taskIdFindings(repo, w.path, w.text));
+  if (type === "task") findings.push(...deskAnswerFindings(w.text));
   let rules: Rules | undefined;
   const tpl = TEMPLATE[type];
   if (tpl) {

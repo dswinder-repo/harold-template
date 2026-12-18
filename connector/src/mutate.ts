@@ -12,6 +12,8 @@ import {
 import { runFilingChecks } from "./filing.js";
 import { GithubError, type HaroldRepo } from "./github.js";
 import { secretScan } from "./text.js";
+import { isDeskQuestionCard } from "./desk.js";
+import { parseSent } from "./memos.js";
 
 export class Refused extends Error {
   constructor(public code: "invalid" | "not_found" | "secret" | "filing" | "conflict", message: string, public details?: Record<string, unknown>) { super(message); }
@@ -92,18 +94,19 @@ export async function createTask(repo: HaroldRepo, t: NewTask, today: string) {
 }
 export interface TaskResult { ref: string; existed: boolean; file: string; title: string; project: string; due?: string; urgency?: string; commit?: string; warnings?: string[] }
 
-export interface TaskPatch { status?: string; title?: string; due?: string | null; urgency?: string; project?: string | null; blocked_by?: string | null; description?: string }
+export interface TaskPatch { status?: string; title?: string; due?: string | null; urgency?: string; project?: string | null; blocked_by?: string | null; description?: string; answered_at?: string }
 const STATUSES: readonly string[] = TASK_STATUSES;
 
 export async function updateTask(repo: HaroldRepo, refIn: string, patch: TaskPatch, today: string) {
   const ref = normRef(refIn);
   if (!ref) throw new Refused("invalid", `"${refIn}" is not a task ref (H-<n>)`);
-  if (!Object.values(patch).some(v => v !== undefined)) throw new Refused("invalid", "Nothing to update: give at least one of status, title, due, urgency, project, blocked_by, description");
+  if (!Object.values(patch).some(v => v !== undefined)) throw new Refused("invalid", "Nothing to update: give at least one of status, title, due, urgency, project, blocked_by, description, answered_at");
   const status = patch.status === undefined ? undefined : normTaskStatus(patch.status);
   if (status !== undefined && !STATUSES.includes(status)) throw new Refused("invalid", `status must be one of ${STATUSES.join(", ")}`);
   if (patch.title !== undefined && !patch.title.trim()) throw new Refused("invalid", "title cannot be empty");
   if (patch.urgency !== undefined && !PRIORITIES.includes(patch.urgency.toLowerCase())) throw new Refused("invalid", `urgency must be one of ${PRIORITIES.join(", ")}`);
   if (patch.due && !validDue(patch.due)) throw new Refused("invalid", "due must be YYYY-MM-DD, or empty to clear it");
+  if (patch.answered_at !== undefined && !parseSent(patch.answered_at)) throw new Refused("invalid", `answered_at is "${patch.answered_at}": it must be an ISO UTC time such as 2026-12-18T09:30Z`);
   if (secretScan(patch.title ?? "") || secretScan(patch.description ?? "")) throw new Refused("secret", "Refused: the title or description looks like it contains a key or secret.");
   return atHead(repo, "task_update", async (head, at) => {
     const files = await readDirs(at, ["tasks"]);
@@ -112,6 +115,10 @@ export async function updateTask(repo: HaroldRepo, refIn: string, patch: TaskPat
     let text = t.text;
     if (status !== undefined) { text = fmSet(text, "status", status); text = fmSet(text, "completed", status === "done" || status === "canceled" ? today : ""); }
     if (patch.title !== undefined) { const nt = patch.title.trim(); text = fmSet(text, "title", nt); text = text.replace(/^# .*$/m, () => `# ${nt}`); }
+    if (patch.answered_at !== undefined) {
+      if (!isDeskQuestionCard(text)) throw new Refused("invalid", `${ref} is not a desk question: answered_at goes on desk-question cards only`);
+      text = fmSet(text, "answered_at", patch.answered_at.trim());
+    }
     if (patch.due !== undefined) text = fmSet(text, "due", patch.due || "");
     if (patch.urgency !== undefined) text = fmSet(text, "urgency", patch.urgency.toLowerCase());
     if (patch.project !== undefined) {

@@ -125,7 +125,7 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
 
   server.registerTool("task_update", {
     title: "Update a task",
-    description: personalize("Change one task card, as one commit: its status (open, in progress, done, canceled), title, due date, urgency, project, blocked_by or notes. Closing a task stamps its completed date. Give only the fields that change; send due or blocked_by as an empty string to clear it. Refuses an unknown project or a blocked_by that is not an open task. When it closes a task that other open tasks name in blocked_by, it lists them so their blocked_by can be cleared. Writes to the repository."),
+    description: personalize("Change one task card, as one commit: its status (open, in progress, done, canceled), title, due date, urgency, project, blocked_by or notes, and on a desk question its answered_at (the desk sets it on every answer, change or take-back). Closing a task stamps its completed date. Give only the fields that change; send due or blocked_by as an empty string to clear it. Refuses an unknown project or a blocked_by that is not an open task. When it closes a task that other open tasks name in blocked_by, it lists them so their blocked_by can be cleared. Writes to the repository."),
     inputSchema: z.object({
       ref: z.string().min(1).max(20).describe("The task's H-number, e.g. H-86"),
       status: z.enum(TASK_STATUSES).optional(),
@@ -135,11 +135,12 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
       project: z.string().max(300).optional().describe('A project name or alias, or "global"; empty to clear'),
       blocked_by: z.string().max(20).optional().describe("The H-n of an open task holding this one up; empty to clear"),
       description: z.string().max(5000).optional().describe("Replaces the notes under the title"),
+      answered_at: z.string().max(25).optional().describe("Desk questions only: when the owner answered, changed or took back the answer, as an ISO UTC time (2026-12-18T09:30Z)"),
       branch: refField,
     }),
     annotations: WRITE,
-  }, async ({ ref, status: st, title, due, urgency, project, blocked_by, description, branch }, ctx) => guard(async () =>
-    updateTask(repoAt(ctx, branch), ref, { status: st, title, due, urgency, project, blocked_by, description }, await todayFor(repoAt(ctx, branch)))));
+  }, async ({ ref, status: st, title, due, urgency, project, blocked_by, description, answered_at, branch }, ctx) => guard(async () =>
+    updateTask(repoAt(ctx, branch), ref, { status: st, title, due, urgency, project, blocked_by, description, answered_at }, await todayFor(repoAt(ctx, branch)))));
 
   server.registerTool("log_contact", {
     title: "Log contact with a person",

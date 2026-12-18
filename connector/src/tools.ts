@@ -15,6 +15,7 @@ import { secretScan } from "./text.js";
 import { runFilingChecks, refusalMessage } from "./filing.js";
 import { buildStartPack } from "./orientation.js";
 import { MORE_TOOL_NAMES, registerMoreTools } from "./tools-more.js";
+import { MAIL_TOOL_NAMES, registerMailTools } from "./tools-mail.js";
 
 export interface ToolDeps {
   repoFor: (ctx: ServerContext) => HaroldRepo;
@@ -45,7 +46,7 @@ export const defaultDeps: ToolDeps = {
 };
 
 export const FILE_TOOL_NAMES = ["harold_start_here", "file_list", "file_read", "file_read_many", "file_write", "file_remove"] as const;
-export const TOOL_NAMES = [...FILE_TOOL_NAMES, ...MORE_TOOL_NAMES] as const;
+export const TOOL_NAMES = [...FILE_TOOL_NAMES, ...MORE_TOOL_NAMES, ...MAIL_TOOL_NAMES] as const;
 
 /** Top-level folders the connector may write to or remove from. Roles, playbooks, formats, AGENTS.md and archive/ are
  *  writable too, through the same file tools and the same filing checks (one way in). bin/, tools/, .github/ and
@@ -199,4 +200,5 @@ export function registerTools(server: McpServer, deps: ToolDeps = defaultDeps) {
   }));
 
   registerMoreTools(server, deps);
+  registerMailTools(server, deps);
 }
