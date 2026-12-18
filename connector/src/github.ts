@@ -15,6 +15,9 @@ export type RepoFile =
 
 export interface DirEntry { name: string; path: string; type: string; size: number }
 
+/** One path in a commitEntries commit: new text, new bytes, an existing blob, or null (sha: null) to delete. */
+export type CommitEntry = { path: string; text: string } | { path: string; bytes: Uint8Array } | { path: string; sha: string | null };
+
 const encPath = (p: string) => p.split("/").map(encodeURIComponent).join("/");
 
 /** Normalise a repo-relative path and refuse anything that tries to climb out or is absolute. */
@@ -132,6 +135,13 @@ export class HaroldRepo {
   /** One commit that adds or replaces files, accepted only if the branch is still at `expectedHead`: the branch update is a
    *  fast-forward or it is refused (GithubError 409/422), so two writers can never both build on the same parent. */
   async commitAtHead(expectedHead: string, files: { path: string; text: string | null }[], message: string): Promise<{ commit: string }> {
+    const r = await this.commitEntries(expectedHead, files.map(f => (f.text === null ? { path: f.path, sha: null } : { path: f.path, text: f.text })), message);
+    return { commit: r.commit };
+  }
+
+  /** commitAtHead for any mix of entries: text, raw bytes, an existing blob by sha (no re-upload), or null to delete.
+   *  Returns the commit and the blob sha each written path now has. */
+  async commitEntries(expectedHead: string, entries: CommitEntry[], message: string): Promise<{ commit: string; blobs: Record<string, string> }> {
     const post = async (url: string, body: unknown, what: string) => {
       const r = await this.api("POST", url, body);
       if (!r.ok) await this.fail(r, what);
@@ -139,16 +149,54 @@ export class HaroldRepo {
     };
     const head = (await (await this.apiOk("GET", `/repos/${this.repo}/git/commits/${expectedHead}`, "read head commit")).json()) as { tree: { sha: string } };
     const tree: { path: string; mode: string; type: string; sha: string | null }[] = [];
-    for (const f of files) {
-      if (f.text === null) { tree.push({ path: cleanPath(f.path), mode: "100644", type: "blob", sha: null }); continue; }
-      const blob = await post(`/repos/${this.repo}/git/blobs`, { content: f.text, encoding: "utf-8" }, `store ${f.path}`);
-      tree.push({ path: cleanPath(f.path), mode: "100644", type: "blob", sha: String(blob.sha) });
+    const blobs: Record<string, string> = {};
+    for (const f of entries) {
+      const p = cleanPath(f.path);
+      let sha: string | null;
+      if ("sha" in f) sha = f.sha;
+      else if ("bytes" in f) sha = String((await post(`/repos/${this.repo}/git/blobs`, { content: Buffer.from(f.bytes).toString("base64"), encoding: "base64" }, `store ${p}`)).sha);
+      else sha = String((await post(`/repos/${this.repo}/git/blobs`, { content: f.text, encoding: "utf-8" }, `store ${p}`)).sha);
+      if (sha !== null) blobs[p] = sha;
+      tree.push({ path: p, mode: "100644", type: "blob", sha });
     }
     const t = await post(`/repos/${this.repo}/git/trees`, { base_tree: head.tree.sha, tree }, "build tree");
     const c = await post(`/repos/${this.repo}/git/commits`, { message, tree: t.sha, parents: [expectedHead], author: commitAuthor(), committer: commitAuthor() }, "create commit");
     const upd = await this.api("PATCH", `/repos/${this.repo}/git/refs/heads/${encPath(this.branch)}`, { sha: c.sha, force: false });
     if (!upd.ok) await this.fail(upd, `move ${this.branch}`);
-    return { commit: String(c.sha) };
+    return { commit: String(c.sha), blobs };
+  }
+
+  /** One path's blob sha and size without its bytes: {kind: "file"}, {kind: "dir", entries}, or null when it does not exist. */
+  async stat(path: string): Promise<{ kind: "file"; path: string; sha: string; size: number } | { kind: "dir"; path: string; entries: (DirEntry & { sha: string })[] } | null> {
+    const p = cleanPath(path);
+    const r = await this.api("GET", `/repos/${this.repo}/contents/${encPath(p)}?ref=${encodeURIComponent(this.branch)}`);
+    if (r.status === 404) return null;
+    if (!r.ok) await this.fail(r, `read ${p}`);
+    const j = (await r.json()) as unknown;
+    if (Array.isArray(j)) return { kind: "dir", path: p, entries: j.map((e: Record<string, unknown>) => ({ name: String(e.name), path: String(e.path), type: String(e.type), size: Number(e.size) || 0, sha: String(e.sha ?? "") })) };
+    const f = j as { type: string; sha: string; size: number };
+    if (f.type !== "file") return null;
+    return { kind: "file", path: p, sha: f.sha, size: Number(f.size) || 0 };
+  }
+
+  /** A blob's raw bytes by sha (the git data API serves blobs up to 100 MB, where the contents API stops at 1 MB). */
+  async blob(sha: string): Promise<Buffer> {
+    if (!/^[0-9a-f]{40}$/.test(sha)) throw new GithubError(400, `not a blob sha: ${sha}`);
+    const r = await this.api("GET", `/repos/${this.repo}/git/blobs/${sha}`, undefined, "application/vnd.github.raw+json");
+    if (!r.ok) await this.fail(r, `read blob ${sha.slice(0, 7)}`);
+    return Buffer.from(await r.arrayBuffer());
+  }
+
+  /** Create one file from raw bytes as one commit (contents API). Without sha it only creates: an existing file is a 422. */
+  async putBytes(path: string, bytes: Uint8Array, message: string, sha?: string): Promise<{ commit: string; sha: string }> {
+    const p = cleanPath(path);
+    const r = await this.api("PUT", `/repos/${this.repo}/contents/${encPath(p)}`, {
+      message, content: Buffer.from(bytes).toString("base64"), branch: this.branch,
+      author: commitAuthor(), committer: commitAuthor(), ...(sha ? { sha } : {}),
+    });
+    if (!r.ok) await this.fail(r, `write ${p}`);
+    const j = (await r.json()) as { commit: { sha: string }; content: { sha: string } };
+    return { commit: j.commit.sha, sha: j.content.sha };
   }
 
   private async apiOk(method: string, url: string, what: string): Promise<Response> {

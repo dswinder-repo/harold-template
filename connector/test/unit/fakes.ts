@@ -33,6 +33,19 @@ export function tarballOf(files: Map<string, string>, top = "owner-login-harold-
 
 export class FakeGithub {
   files = new Map<string, string>();          // path -> content
+  bins = new Map<string, Buffer>();           // path -> bytes, for files that are not UTF-8 text (uploads, PDFs, images)
+  /** Store bytes where they belong: UTF-8 text with no NUL in files, anything else in bins. */
+  store(path: string, b: Buffer) {
+    let text: string | null = null;
+    if (!b.includes(0)) { try { text = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { text = null; } }
+    if (text !== null) { this.files.set(path, text); this.bins.delete(path); } else { this.bins.set(path, b); this.files.delete(path); }
+  }
+  private bytesOf(path: string): Buffer | undefined { const t = this.files.get(path); return t !== undefined ? Buffer.from(t, "utf8") : this.bins.get(path); }
+  private blobBySha(sha: string): Buffer | undefined {
+    const b = this.blobs.get(sha); if (b !== undefined) return b;
+    for (const p of [...this.files.keys(), ...this.bins.keys()]) { const x = this.bytesOf(p)!; if (this.sha(x) === sha) return x; }
+    return undefined;
+  }
   puts: { path: string; message: string; author: Json; branch: string }[] = [];
   deletes: { path: string; message: string; branch: string }[] = [];
   users = new Map<string, { login: string; id: number }>();  // token -> user
@@ -49,14 +62,14 @@ export class FakeGithub {
   head = createHash("sha1").update(`init${Math.random()}`).digest("hex");
   headCalls = 0; tarballs = 0;
   private counter = 0;
-  private blobs = new Map<string, string>();
+  private blobs = new Map<string, Buffer>();
   private pendingTrees = new Map<string, { path: string; sha: string | null }[]>();
   private pendingCommits = new Map<string, { parent: string; tree: string; message: string }>();
   commits: { sha: string; message: string; paths: string[] }[] = [];
   beforeRefUpdate?: () => void;              // runs once just before the next ref update: simulates a concurrent writer
   bump() { this.head = this.sha(`head${++this.counter}`); }
 
-  sha(s: string) { return createHash("sha1").update(s).digest("hex"); }
+  sha(s: string | Buffer) { return createHash("sha1").update(s).digest("hex"); }
 
   fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -80,19 +93,20 @@ export class FakeGithub {
     if (m) {
       const path = decodeURIComponent(m[1]);
       if (method === "GET") {
-        if (this.files.has(path)) { const t = this.files.get(path)!; return res(200, { type: "file", path, sha: this.sha(t), size: Buffer.byteLength(t), encoding: "base64", content: Buffer.from(t).toString("base64") }); }
+        const got = this.bytesOf(path);
+        if (got !== undefined) return res(200, { type: "file", path, sha: this.sha(got), size: got.length, ...(got.length > 1_000_000 ? { encoding: "none", content: "" } : { encoding: "base64", content: got.toString("base64") }) });
         const prefix = path ? path + "/" : "";
         const kids = new Map<string, { type: string; size: number; sha: string }>();
-        for (const [p, t] of this.files) if (p.startsWith(prefix)) { const rest = p.slice(prefix.length); const [head, ...more] = rest.split("/"); kids.set(head, more.length ? { type: "dir", size: 0, sha: "" } : { type: "file", size: t.length, sha: this.sha(t) }); }
+        for (const p of [...this.files.keys(), ...this.bins.keys()]) if (p.startsWith(prefix)) { const t = this.bytesOf(p)!; const rest = p.slice(prefix.length); const [head, ...more] = rest.split("/"); kids.set(head, more.length ? { type: "dir", size: 0, sha: "" } : { type: "file", size: t.length, sha: this.sha(t) }); }
         if (!kids.size) return res(404, { message: "Not Found" });
         return res(200, [...kids].map(([name, v]) => ({ name, path: prefix + name, type: v.type, size: v.size, sha: v.sha })));
       }
       if (method === "DELETE") {
         const body = JSON.parse(String(init?.body));
-        const cur = this.files.get(path);
+        const cur = this.bytesOf(path);
         if (cur === undefined) return res(404, { message: "Not Found" });
         if (body.sha !== this.sha(cur)) return res(409, { message: "sha mismatch" });
-        this.files.delete(path); this.bump();
+        this.files.delete(path); this.bins.delete(path); this.bump();
         this.deletes.push({ path, message: body.message, branch: body.branch });
         return res(200, { content: null, commit: { sha: this.sha("del" + path + this.deletes.length) } });
       }
@@ -103,21 +117,26 @@ export class FakeGithub {
           if (this.concurrentWrite) { const w = this.concurrentWrite(path, this.files.get(path)); if (w !== undefined) this.files.set(path, w); }
           return res(409, { message: "is at X but expected Y" });
         }
-        const cur = this.files.get(path);
+        const cur = this.bytesOf(path);
         if (cur !== undefined && body.sha !== this.sha(cur)) return res(409, { message: "sha mismatch" });
         if (cur === undefined && body.sha) return this.shaOnMissingIs404 ? res(404, { message: "Not Found" }) : res(422, { message: "sha given for new file" });
         if (cur !== undefined && !body.sha) return res(422, { message: "\"sha\" wasn't supplied." });
-        const text = Buffer.from(body.content, "base64").toString("utf8");
-        this.files.set(path, text); this.bump();
+        const bytes = Buffer.from(body.content, "base64");
+        this.store(path, bytes); this.bump();
         this.puts.push({ path, message: body.message, author: body.author, branch: body.branch });
-        return res(200, { content: { sha: this.sha(text) }, commit: { sha: this.sha(body.message + text + this.puts.length) } });
+        return res(200, { content: { sha: this.sha(bytes) }, commit: { sha: this.sha(body.message + bytes.toString("latin1") + this.puts.length) } });
       }
     }
     const repoRoot = url.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)$/)?.[1] ?? "";
     if (method === "GET" && /^\/commits\/[^/]+$/.test(repoRoot) && new Headers(init?.headers).get("accept") === "application/vnd.github.sha" && !/^\/commits\/[0-9a-f]{40}$/.test(repoRoot)) { this.headCalls++; return new Response(this.head, { status: 200 }); }
     if (method === "GET" && repoRoot.startsWith("/tarball/")) { this.tarballs++; return new Response(tarballOf(this.files) as unknown as BodyInit, { status: 200, headers: { "Content-Type": "application/x-gzip" } }); }
     if (method === "GET" && /^\/git\/commits\/[0-9a-f]+$/.test(repoRoot)) return res(200, { sha: repoRoot.slice(13), tree: { sha: `tree-${repoRoot.slice(13)}` } });
-    if (method === "POST" && repoRoot === "/git/blobs") { const b = JSON.parse(String(init?.body)); const sha = this.sha(`blob${b.content}`); this.blobs.set(sha, b.content); return res(201, { sha }); }
+    if (method === "POST" && repoRoot === "/git/blobs") { const b = JSON.parse(String(init?.body)); const bytes = b.encoding === "base64" ? Buffer.from(b.content, "base64") : Buffer.from(b.content, "utf8"); const sha = this.sha(bytes); this.blobs.set(sha, bytes); return res(201, { sha }); }
+    if (method === "GET" && /^\/git\/blobs\/[0-9a-f]{40}$/.test(repoRoot)) {
+      const b = this.blobBySha(repoRoot.slice(11));
+      if (!b) return res(404, { message: "Not Found" });
+      return /raw/.test(new Headers(init?.headers).get("accept") || "") ? new Response(new Uint8Array(b), { status: 200 }) : res(200, { sha: repoRoot.slice(11), size: b.length, encoding: "base64", content: b.toString("base64") });
+    }
     if (method === "POST" && repoRoot === "/git/trees") { const b = JSON.parse(String(init?.body)); const sha = this.sha(`tree${JSON.stringify(b.tree)}${++this.counter}`); this.pendingTrees.set(sha, b.tree); return res(201, { sha }); }
     if (method === "POST" && repoRoot === "/git/commits") { const b = JSON.parse(String(init?.body)); const sha = this.sha(`commit${b.message}${++this.counter}`); this.pendingCommits.set(sha, { parent: b.parents[0], tree: b.tree, message: b.message }); return res(201, { sha }); }
     if (method === "PATCH" && /^\/git\/refs\/heads\/.+$/.test(repoRoot)) {
@@ -126,7 +145,7 @@ export class FakeGithub {
       if (!c) return res(422, { message: "Object does not exist" });
       if (c.parent !== this.head) return res(422, { message: "Update is not a fast forward" });
       const paths: string[] = [];
-      for (const e of this.pendingTrees.get(c.tree) ?? []) { paths.push(e.path); if (e.sha === null) this.files.delete(e.path); else this.files.set(e.path, this.blobs.get(e.sha) ?? ""); }
+      for (const e of this.pendingTrees.get(c.tree) ?? []) { paths.push(e.path); if (e.sha === null) { this.files.delete(e.path); this.bins.delete(e.path); } else this.store(e.path, this.blobBySha(e.sha) ?? Buffer.alloc(0)); }
       this.head = b.sha; this.commits.push({ sha: b.sha, message: c.message, paths });
       return res(200, { ref: repoRoot, object: { sha: b.sha } });
     }

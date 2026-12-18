@@ -10,12 +10,13 @@ import { cachedAppConfig, deploymentMode } from "./appstore.js";
 import { installationToken } from "./ghapp.js";
 import type { FetchLike } from "./identity.js";
 import { GithubError, HaroldRepo } from "./github.js";
-import { FileToolError, READ, REMOVE, WRITE, asConflict, guard, refField, refOf, safePath } from "./toolkit.js";
+import { FileToolError, MAX_WRITE_BYTES, READ, REMOVE, WRITABLE_DIRS, WRITE, asConflict, guard, refField, refOf, safePath, writablePath } from "./toolkit.js";
 import { secretScan } from "./text.js";
 import { runFilingChecks, refusalMessage } from "./filing.js";
 import { buildStartPack } from "./orientation.js";
 import { MORE_TOOL_NAMES, registerMoreTools } from "./tools-more.js";
 import { MAIL_TOOL_NAMES, registerMailTools } from "./tools-mail.js";
+import { RECORD_TOOL_NAMES, registerRecordTools } from "./tools-files.js";
 
 export interface ToolDeps {
   repoFor: (ctx: ServerContext) => HaroldRepo;
@@ -46,29 +47,10 @@ export const defaultDeps: ToolDeps = {
 };
 
 export const FILE_TOOL_NAMES = ["harold_start_here", "file_list", "file_read", "file_read_many", "file_write", "file_remove"] as const;
-export const TOOL_NAMES = [...FILE_TOOL_NAMES, ...MORE_TOOL_NAMES, ...MAIL_TOOL_NAMES] as const;
+export const TOOL_NAMES = [...FILE_TOOL_NAMES, ...MORE_TOOL_NAMES, ...MAIL_TOOL_NAMES, ...RECORD_TOOL_NAMES] as const;
 
-/** Top-level folders the connector may write to or remove from. Roles, playbooks, formats, AGENTS.md and archive/ are
- *  writable too, through the same file tools and the same filing checks (one way in). bin/, tools/, .github/ and
- *  CLAUDE.md are machinery and change only in a code session. */
-export const WRITABLE_DIRS = ["tasks", "people", "companies", "projects", "meetings", "office", "research", "daily", "roles", "playbooks", "formats", "archive"] as const;
-/** The one root file that may be written. */
-export const WRITABLE_ROOT_FILES = ["AGENTS.md"] as const;
-const MACHINERY = /^(bin|tools|\.github|\.git)(\/|$)|(^|\/)CLAUDE\.md$/i;
-export const MAX_WRITE_BYTES = 1_000_000;
+export { WRITABLE_DIRS, WRITABLE_ROOT_FILES, MAX_WRITE_BYTES } from "./toolkit.js";
 export const MAX_READ_MANY = 200;
-
-function writablePath(p: string): string {
-  const s = safePath(p);
-  if (!s || s.endsWith("/")) throw new FileToolError("invalid", "A file path is required");
-  if (MACHINERY.test(s)) throw new FileToolError("forbidden", `${s} is part of Harold's machinery (bin/, tools/, .github/, CLAUDE.md) and is only changed in a code session.`);
-  if ((WRITABLE_ROOT_FILES as readonly string[]).includes(s)) return s;
-  const top = s.split("/")[0];
-  if (/(^|\/)AGENTS\.md$/i.test(s) || !s.includes("/") || !(WRITABLE_DIRS as readonly string[]).includes(top)) {
-    throw new FileToolError("forbidden", `Writes are limited to these folders: ${WRITABLE_DIRS.join(", ")}. ${s} is outside them.`);
-  }
-  return s;
-}
 
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 
@@ -201,4 +183,5 @@ export function registerTools(server: McpServer, deps: ToolDeps = defaultDeps) {
 
   registerMoreTools(server, deps);
   registerMailTools(server, deps);
+  registerRecordTools(server, deps);
 }

@@ -42,6 +42,21 @@ export function inboxSlugs(projects: Project[]): Map<string, Project | null> {
   return out;
 }
 
+/** The recipient as an inbox slug, or refused: a path-like value is "forbidden", anything that is not chief-of-staff or a
+ *  live project's slug in the map is "invalid" (with the closest slug when there is one). memo_send and file_upload share it. */
+export async function checkInbox(repo: HaroldRepo, raw: string, field = "to"): Promise<string> {
+  const to = raw.trim();
+  if (!to || /[/\\]|\.\./.test(to)) throw new FileToolError("forbidden", `"${raw}" is not an inbox: ${field} is chief-of-staff or a project's slug from the map, never a path`);
+  const mapText = await repo.getText("office/projects.md");
+  const files: Files = new Map(mapText ? [["office/projects.md", mapText.text]] : []);
+  const inboxes = inboxSlugs(loadProjects(files));
+  if (!inboxes.has(to)) {
+    const close = [...inboxes.keys()].find(s => s === slugOf(to));
+    throw new FileToolError("invalid", `"${to}" is not an inbox. ${field} is chief-of-staff or a project's slug from the map${close ? ` (did you mean "${close}"?)` : ""}: ${[...inboxes.keys()].join(", ")}`);
+  }
+  return to;
+}
+
 const yamlStr = (s: string) => (/^[\w .,'()&-]*$/.test(s) && s.trim() === s && s !== "" ? s : JSON.stringify(s));
 
 export interface MemoInput { to: string; title: string; body: string; thinking?: boolean; about?: string }
@@ -49,15 +64,7 @@ export interface MemoInput { to: string; title: string; body: string; thinking?:
 /** Create one memo. Refuses an unknown recipient, anything that would leave office/memos/<to>/, an empty or unusable
  *  title, a bad about, and content that looks like a secret. Never overwrites: a taken name gets " 2", " 3", ... */
 export async function sendMemo(repo: HaroldRepo, input: MemoInput, now: Date = new Date()): Promise<{ path: string; sha: string }> {
-  const to = input.to.trim();
-  if (!to || /[/\\]|\.\./.test(to)) throw new FileToolError("forbidden", `"${input.to}" is not an inbox: to is chief-of-staff or a project's slug from the map, never a path`);
-  const [mapText, settings] = await Promise.all([repo.getText("office/projects.md"), repoSettings(repo, parseSettings)]);
-  const files: Files = new Map(mapText ? [["office/projects.md", mapText.text]] : []);
-  const inboxes = inboxSlugs(loadProjects(files));
-  if (!inboxes.has(to)) {
-    const close = [...inboxes.keys()].find(s => s === slugOf(to));
-    throw new FileToolError("invalid", `"${to}" is not an inbox. to is chief-of-staff or a project's slug from the map${close ? ` (did you mean "${close}"?)` : ""}: ${[...inboxes.keys()].join(", ")}`);
-  }
+  const [to, settings] = await Promise.all([checkInbox(repo, input.to), repoSettings(repo, parseSettings)]);
   const title = memoTitle(input.title);
   if (!title) throw new FileToolError("invalid", "the title is empty once characters that cannot go in a file name are removed");
   const body = input.body.trim();

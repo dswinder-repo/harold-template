@@ -13,6 +13,7 @@ import type { DirEntry, HaroldRepo, RepoFile } from "./github.js";
 import { settingsOf } from "./status.js";
 import { mapStatusFindings } from "./consistency.js";
 import { isMemoPath, memoFindings, memosIn, staleMemoMessages } from "./memos.js";
+import { staleParts } from "./files.js";
 import type { Snapshot } from "./snapshot.js";
 import { startOfDayInZone, todayInZone } from "./orientation.js";
 import { personalize, waitingOnNames, zoneOf } from "./owner.js";
@@ -154,6 +155,9 @@ export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scop
 
   // 11. memos waiting in an inbox for more than two days
   for (const m of staleMemoMessages(memosIn(files), o.now)) add("memo_age", "warning", m.message, m.path);
+
+  // 12. uploads that never finished: .part files in office/uploads/ older than a day
+  for (const m of await staleParts(repoAtHead, o.now)) add("upload_parts", "warning", m.message, m.path);
 
   return finish({ scope: o.scope ?? "day", today, since: sinceIso, commits_in_window: commits.length, changed_files: changed.length, format_checked: formatRuns, daily_notes_today: todays }, out);
 }
