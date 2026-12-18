@@ -29,6 +29,7 @@ const SETS = {
     personPath: "people/José Núñez.md",
     person: personCard("José Núñez", "Dirige las compras de Acme en Madrid. Prefiere los correos breves.", "Esperando el presupuesto revisado; respondemos antes del 20 de diciembre.", "Llamada: pidió el desglose de costes."),
     search: ["presupuesto", "Núñez", "José"],
+    unaccented: { nunez: "people/José Núñez.md", "jose nunez": "people/José Núñez.md", diseno: "tasks/Revisar el presupuesto de diseño.md" },
   },
   fr: {
     page: projectPage({ stamp: "_Updated 2026-12-17 13:00 UTC by the PM_", bullets: LABELS.map(l => `**${l}:** ${l.startsWith("Waiting on") ? "rien" : "la maquette est presque prête ; il reste l'élévation du budget"}`), details: "### Financing\n\nLoans reach 75% of cost once a plant earns.\n\nThe seed is two million dollars.\n\n### Financement\n\nLes prêts couvrent 75 % du coût dès qu'une usine génère des revenus.\n", history: ["**17 déc.** — Page réécrite en français.", "**16 Dec** — Filed the page."] }),
@@ -37,6 +38,7 @@ const SETS = {
     personPath: "people/Élodie Durand.md",
     person: personCard("Élodie Durand", "Dirige les achats d'Acme à Lyon. Préfère les courriels courts.", "Attend le devis révisé ; réponse avant le 21 décembre.", "Appel : a demandé le détail des coûts."),
     search: ["devis", "Élodie", "révisé"],
+    unaccented: { elodie: "people/Élodie Durand.md", "elodie durand": "people/Élodie Durand.md", revise: "people/Élodie Durand.md" },
   },
 } as const;
 
@@ -50,12 +52,18 @@ describe.each(Object.entries(SETS))("records written in %s", (_lang, s) => {
     }
   });
 
-  it("are found by search (accented words included), related notes and task listing", async () => {
+  it("are found by search with or without accents, by name with or without accents, related notes and task listing", async () => {
     gh.files.set(s.taskPath, s.task); gh.files.set(s.personPath, s.person);
     for (const q of s.search) {
       const r = (await call("harold_search", { query: q })).structuredContent as any;
       expect(r.results?.length ?? r.hits?.length ?? 0, q).toBeGreaterThan(0);
     }
+    for (const [q, path] of Object.entries(s.unaccented)) {
+      const r = (await call("harold_search", { query: q })).structuredContent as any;
+      expect(r.hits.map((h: any) => h.path), q).toContain(path);
+    }
+    const plain = s.personPath.slice("people/".length, -3).normalize("NFD").replace(/\p{M}+/gu, "");
+    expect(((await call("harold_related", { note_or_topic: plain })).structuredContent as any).note, plain).toMatchObject({ path: s.personPath, found_by: "name" });
     const name = s.personPath.slice("people/".length, -3);
     const rel = (await call("harold_related", { note_or_topic: name })).structuredContent as any;
     expect(JSON.stringify(rel)).toContain("Atlas");

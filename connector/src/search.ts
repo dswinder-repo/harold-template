@@ -1,5 +1,5 @@
 // Full-text search and the link graph, over a snapshot held in memory (see snapshot.ts). There is no separate
-// index: search, related notes and backlinks are worked out from the snapshot. Search is word-based, ranked (BM25 with extra weight
+// index: search, related notes and backlinks are worked out from the snapshot. Search is word-based and ignores case and accents ("nunez" finds "Núñez"), ranked (BM25 with extra weight
 // for title and path hits), and every hit carries a snippet and its top linked notes. Built lazily, once per snapshot.
 
 import { addDays, fm, type Files } from "./cards.js";
@@ -24,11 +24,16 @@ export function docType(path: string): DocType {
   return "other";
 }
 
-interface Doc { path: string; type: DocType; title: string; lower: string; len: number; date: string }
+interface Doc { path: string; type: DocType; title: string; lower: string; ftitle: string; fpath: string; len: number; date: string }
 interface Graph { out: Map<string, Set<string>>; inn: Map<string, Set<string>>; broken: Map<string, string[]>; docs: Map<string, Doc> }
 interface Prepared { docs: Doc[]; graph: Graph; avgLen: number }
 
 const prepared = new WeakMap<Files, Prepared>();
+/** Lower case with accents removed, so "nunez" finds "Núñez" and "Núñez" still does. Plain ASCII is unchanged. */
+export const fold = (s: string) => {
+  const l = s.toLowerCase();
+  return /[^\x00-\x7f]/.test(l) ? l.normalize("NFD").replace(/\p{M}+/gu, "") : l;
+};
 const titleOf = (path: string, text: string) => (text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").match(/^# (.+)$/m) || [])[1]?.trim() || path.replace(/^.*\//, "").replace(/\.md$/, "");
 const DATE = /(\d{4}-\d{2}-\d{2})/;
 function dateOfDoc(path: string, type: DocType, f: Record<string, string>): string {
@@ -45,7 +50,8 @@ export function prepare(files: Files): Prepared {
   for (const [path, text] of files) {
     if (!path.endsWith(".md")) continue;
     const type = docType(path);
-    docs.push({ path, type, title: titleOf(path, text), lower: text.toLowerCase(), len: text.length, date: dateOfDoc(path, type, fm(text)) });
+    const title = titleOf(path, text);
+    docs.push({ path, type, title, lower: fold(text), ftitle: fold(title), fpath: fold(path), len: text.length, date: dateOfDoc(path, type, fm(text)) });
   }
   const graph = buildGraph(files, docs);
   const p = { docs, graph, avgLen: docs.reduce((a, d) => a + d.len, 0) / Math.max(1, docs.length) };
@@ -99,12 +105,12 @@ export function parseQuery(q: string): { terms: Term[]; any: boolean } {
   let any = false;
   const re = /"([^"]+)"|(\S+)/g;
   for (let m; (m = re.exec(q));) {
-    if (m[1]) { terms.push({ text: m[1].toLowerCase().replace(/\s+/g, " ").trim(), phrase: true, prefix: false }); continue; }
+    if (m[1]) { terms.push({ text: fold(m[1]).replace(/\s+/g, " ").trim(), phrase: true, prefix: false }); continue; }
     const w = m[2];
     if (w === "OR") { any = true; continue; }
     if (w === "AND" || w === "NOT") continue;
     const prefix = w.endsWith("*");
-    for (const piece of w.toLowerCase().replace(/\*$/, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean)) terms.push({ text: piece, phrase: false, prefix });
+    for (const piece of fold(w).replace(/\*$/, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean)) terms.push({ text: piece, phrase: false, prefix });
   }
   return { terms: terms.filter(t => t.text), any };
 }
@@ -144,8 +150,8 @@ export function search(files: Files, query: string, opts: { types?: string[]; li
       const tf = s.per[i].n; if (!tf) return;
       const norm = tf / (tf + 1.2 * (0.25 + 0.75 * (s.d.len / P.avgLen)));
       score += idf[i] * norm * 2.2;
-      if (s.d.title.toLowerCase().includes(t.text)) score += 4 * idf[i] / 2;
-      if (s.d.path.toLowerCase().includes(t.text)) score += 1.5;
+      if (s.d.ftitle.includes(t.text)) score += 4 * idf[i] / 2;
+      if (s.d.fpath.includes(t.text)) score += 1.5;
     });
     return { s, score };
   }).sort((a, b) => b.score - a.score || a.s.d.path.localeCompare(b.s.d.path));
@@ -175,6 +181,9 @@ export function findNote(files: Files, q: string): { path: string; how: string }
   if (byTitle.length) return { path: pick(byTitle).path, how: "title" };
   const alias = P.docs.filter(d => ((fm(files.get(d.path) ?? "").aliases || "").match(/[^,[\]"']+/g) ?? []).some(a => a.trim().toLowerCase() === k));
   if (alias.length) return { path: pick(alias).path, how: "alias" };
+  const fk = fold(k), base = (d: Doc) => fold(d.path.replace(/^.*\//, "").replace(/\.md$/, ""));
+  const near = P.docs.filter(d => base(d) === fk || d.ftitle === fk);
+  if (near.length) return { path: pick(near).path, how: "name" };
   const s = search(files, q, { limit: 1 });
   return s.hits[0] ? { path: s.hits[0].path, how: "search" } : null;
 }
