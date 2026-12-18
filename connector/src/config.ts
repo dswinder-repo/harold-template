@@ -25,8 +25,11 @@ function required(name: string): string {
   return v;
 }
 
+/** The key that seals every sign-in artefact and personal access token. Changing it signs everyone out and voids every
+ *  token. OAuth App mode reads TOKEN_KEY. GitHub App mode uses the key setup stored, unless TOKEN_KEY is set in the
+ *  project's environment: that is how its owner rotates the key (see ARCHITECTURE.md, Revoking Access). */
 export function tokenKey(): Buffer {
-  if (deploymentMode() === "github-app") return Buffer.from(claimedApp().tokenKey, "hex");
+  if (deploymentMode() === "github-app" && !(process.env.TOKEN_KEY || "").trim()) return Buffer.from(claimedApp().tokenKey, "hex");
   const hex = required("TOKEN_KEY");
   if (!/^[0-9a-fA-F]{64}$/.test(hex)) throw new Error("TOKEN_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)");
   return Buffer.from(hex, "hex");
@@ -80,10 +83,9 @@ export function repoConfig(): { repo: string; branch: string } {
   };
 }
 
-/** The branch the file tools use when a call names no ref: `cards` by default; the deployment sets HAROLD_CARDS_BRANCH=main. */
+/** The branch the file tools use when a call names no ref: HAROLD_CARDS_BRANCH, else main. */
 export function cardsBranch(): string {
-  // A Harold made by the Deploy button has one branch, main.
-  return (process.env.HAROLD_CARDS_BRANCH || (deploymentMode() === "github-app" ? "main" : "cards")).trim();
+  return (process.env.HAROLD_CARDS_BRANCH || "main").trim();
 }
 
 /** The neutral commit address used when no owner address is known; never a person's. */

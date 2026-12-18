@@ -21,7 +21,7 @@ const encPath = (p: string) => p.split("/").map(encodeURIComponent).join("/");
 export function cleanPath(p: string): string {
   const s = String(p || "").trim().replace(/\\/g, "/").replace(/^\.?\/+/, "").replace(/\/+$/, "");
   if (s.split("/").some(seg => seg === ".." || seg === ".")) throw new GithubError(400, "Path may not contain . or .. segments");
-  if (/^[A-Za-z]:/.test(s) || s.startsWith("~")) throw new GithubError(400, "Use a path relative to the Harold repo root, e.g. vault/people/Jane Doe.md");
+  if (/^[A-Za-z]:/.test(s) || s.startsWith("~")) throw new GithubError(400, "Use a path relative to the Harold repo root, e.g. people/Jane Doe.md");
   return s;
 }
 

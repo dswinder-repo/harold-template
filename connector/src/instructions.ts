@@ -9,7 +9,8 @@
 
 import type { HaroldRepo } from "./github.js";
 import { readPlaybooks, type Playbook } from "./orientation.js";
-import { personalize } from "./owner.js";
+import { personalize, repoSettings } from "./owner.js";
+import { parseSettings, type Settings } from "./cards.js";
 
 export const START_TOOL = "harold_start_here";
 
@@ -19,17 +20,18 @@ export const INSTRUCTIONS_MAX_CHARS = 4_000;
 /** What a playbook's line may run to, before the whole-text ceiling squeezes it further. */
 export const PLAYBOOK_LINE_MAX = 190;
 
-const BASE = personalize(`This is Harold: Dustyn Winder's second brain and chief of staff, a private repository of his people, companies, tasks, projects, research and notes, with the roles and playbooks that say how his work is done. At the start of every conversation, before anything else, call harold_start_here: it loads who he is, his projects and how he works. Check Harold before answering anything about his work, and save every decision, promise and outcome before you finish.
+/** Written about "the owner"; buildInstructions puts the owner's name in when office/settings or the About Me page gives it. */
+const BASE = `This is Harold: the owner's second brain and chief of staff, a private repository of their people, companies, tasks, projects, research and notes, with the roles and playbooks that say how their work is done. At the start of every conversation, before anything else, call harold_start_here: it loads who the owner is, their projects and how they work. Check Harold before answering anything about their work, and save every decision, promise and outcome before you finish.
 
 How to work with it:
-- Call harold_start_here before anything else in every conversation, even for a quick or personal request: it holds who he is (family included), the project map and how he works. Call it again after a long gap or a compaction, and never answer from memory.
-- On every request, check the Playbooks below. When one fits, even if Dustyn did not name it, file_read playbooks/<name>/SKILL.md and follow it exactly. Roles are in roles/<name>.md. A project's page is named in the map; read it before working on the project.
-- Tell Dustyn in one plain line what you saved, as a chief of staff texts the person they work for: short, plain, no file paths or machinery.
+- Call harold_start_here before anything else in every conversation, even for a quick or personal request: it holds who the owner is (family included), the project map and how they work. Call it again after a long gap or a compaction, and never answer from memory.
+- On every request, check the Playbooks below. When one fits, even if the owner did not name it, file_read playbooks/<name>/SKILL.md and follow it exactly. Roles are in roles/<name>.md. A project's page is named in the map; read it before working on the project.
+- Tell the owner in one plain line what you saved, as a chief of staff texts the person they work for: short, plain, no file paths or machinery.
 - Last step of a turn: harold_check, then fix what it lists.
 
 Tools (each description has the detail): file_list, file_read, file_read_many, file_write, file_remove; harold_search, harold_related, harold_where, harold_status, task_list, task_create, task_update, log_contact, harold_check. Every one takes an optional ref (branch).
 
-Writing: pass the sha from file_read to file_write; omit it to create. A write is checked against Harold's filing rules (formats/) and refused with code "filing" and a numbered fix list; nothing is saved, so fix and write again. On "conflict", re-read, re-apply and retry once. Writes are limited to the folders tasks, people, companies, projects, meetings, office, research, daily, blockers, roles, playbooks, formats and archive, and the file AGENTS.md. Error codes: conflict, not_found, forbidden, invalid, secret, too_large, binary, filing.`);
+Writing: pass the sha from file_read to file_write; omit it to create. A write is checked against Harold's filing rules (formats/) and refused with code "filing" and a numbered fix list; nothing is saved, so fix and write again. On "conflict", re-read, re-apply and retry once. Writes are limited to the folders tasks, people, companies, projects, meetings, office, research, daily, roles, playbooks, formats and archive, and the file AGENTS.md. Error codes: conflict, not_found, forbidden, invalid, secret, too_large, binary, filing.`;
 
 /** The base text with no playbook list: what goes out when the repository can't be read. */
 export const STATIC_INSTRUCTIONS = BASE;
@@ -52,7 +54,7 @@ function clauses(s: string): string[] {
   return out.map(x => x.trim()).filter(Boolean);
 }
 
-/** Fit `s` into `max` characters by dropping whole clauses: first those without anything Dustyn says (a quoted phrase),
+/** Fit `s` into `max` characters by dropping whole clauses: first those without anything the owner says (a quoted phrase),
  *  from the end, then quoted ones from the end; the first clause always stays. A dropped clause leaves "…". */
 function fitClauses(s: string, max: number): string {
   if (s.length <= max) return s;
@@ -98,9 +100,10 @@ export function playbookNote(playbooks: Playbook[], base = BASE): string {
   return `${PLAYBOOKS_HEAD}${lines}`;
 }
 
-export function buildInstructions(playbooks: Playbook[]): string {
-  const text = BASE + playbookNote(playbooks);
-  return text.length <= INSTRUCTIONS_MAX_CHARS ? text : BASE;
+export function buildInstructions(playbooks: Playbook[], settings: Settings = {}): string {
+  const base = personalize(BASE, settings);
+  const text = base + playbookNote(playbooks, base);
+  return text.length <= INSTRUCTIONS_MAX_CHARS ? text : base;
 }
 
 // ───────────── live, per initialize ─────────────
@@ -122,8 +125,8 @@ export async function liveInstructions(repo: HaroldRepo, now: () => number = Dat
   const key = `${repo.repo}@${repo.branch}`;
   if (cache && cache.key === key && now() - cache.at < INSTRUCTIONS_TTL_MS) return cache.text;
   if (!inflight || inflight.key !== key) {
-    const p = readPlaybooks(repo)
-      .then(r => (r.playbooks.length ? buildInstructions(r.playbooks) : null))
+    const p = Promise.all([readPlaybooks(repo), repoSettings(repo, parseSettings)])
+      .then(([r, settings]) => (r.playbooks.length ? buildInstructions(r.playbooks, settings) : null))
       .catch(() => null)
       .then(text => { if (text) cache = { key, at: now(), text }; return text; })
       .finally(() => { if (inflight?.p === p) inflight = null; });

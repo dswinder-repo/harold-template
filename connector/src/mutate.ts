@@ -1,4 +1,4 @@
-// The three tools that write cards the way bin/harold did: task create and update, and contact logging (`file crm`).
+// The three tools that write cards: task create and update, and contact logging.
 // Each write is ONE commit made with a compare-and-swap on the branch (see HaroldRepo.commitAtHead): the commit is built on
 // the exact head that was read, and GitHub refuses the branch update if anything else landed meanwhile, so the work is
 // redone from the new head. That is what makes the next H-number safe under concurrent calls: two sessions can never both
@@ -145,7 +145,7 @@ export async function updateTask(repo: HaroldRepo, refIn: string, patch: TaskPat
   });
 }
 
-// ───────────── contacts (bin/harold file crm) ─────────────
+// ───────────── contacts ─────────────
 
 const INTERACTION_TYPES = ["call", "email", "meeting", "note", "linkedin", "other"];
 const WARMTH = ["", "Cold", "Lukewarm", "Warm", "Hot"], CONTACT_STATUSES = ["active", "pending", "cold", "archived"], COMPANY_STATUSES = ["active", "watching", "dormant", "archived"];

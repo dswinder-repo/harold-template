@@ -1,7 +1,7 @@
 // harold_check: the session-level filing checks, on demand. A write-time check
 // sees one file; these need the whole day or the whole repository: does today's daily note exist, were the contacts
 // touched filed, did every action item become a task, does every task and new note name a project, and so on.
-// Read-only. It looks at what changed since a time or commit (default: the start of today in New York) and at the repository
+// Read-only. It looks at what changed since a time or commit (default: the start of today in the owner's time zone) and at the repository
 // as it stands.
 
 import {
@@ -12,12 +12,12 @@ import { DEFAULT_BUDGETS, pageMeasure, pageSizeFindings, parseRules, recordType,
 import type { DirEntry, HaroldRepo, RepoFile } from "./github.js";
 import { settingsOf } from "./status.js";
 import type { Snapshot } from "./snapshot.js";
-import { startOfDayNewYork, todayInNewYork } from "./orientation.js";
+import { startOfDayInZone, todayInZone } from "./orientation.js";
 import { personalize, waitingOnNames, zoneOf } from "./owner.js";
 
 export interface CheckFinding { check: string; severity: "problem" | "warning"; message: string; path?: string }
 const ISO = /(\d{4}-\d{2}-\d{2})/;
-const KNOWLEDGE = /^(people|companies|tasks|projects|meetings|research|office|roles|playbooks|formats|archive|blockers)\//;
+const KNOWLEDGE = /^(people|companies|tasks|projects|meetings|research|office|roles|playbooks|formats|archive)\//;
 const shared = (s: Record<string, string>) => new Set((s.HAROLD_SHARED_HOMES || "research,meetings,archive,people,companies,daily,tasks").split(",").map(x => x.trim()).filter(Boolean));
 
 function playbookRuns(text: string): { name: string; lines: string[] }[] {
@@ -41,7 +41,7 @@ function lookupFrom(files: Files): TaskLookup {
 }
 
 export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scope?: string; since?: string; now: Date }) {
-  const files = snap.files, s = settingsOf(files), zone = zoneOf(s), today = todayInNewYork(o.now, zone.tz).iso;
+  const files = snap.files, s = settingsOf(files), zone = zoneOf(s), today = todayInZone(o.now, zone.tz).iso;
   const rules = parseRules(files.get("tools/jobs/housekeeping.json") ?? null);
   const sev = (check: string): "problem" | "warning" => (rules.closeChecks[check] === "block" ? "problem" : "warning");
   const out: CheckFinding[] = [];
@@ -63,7 +63,7 @@ export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scop
   if (o.scope === "all") { const r = await checkAll(files, today); return finish(r.head, r.findings); }
 
   // ── what changed ──
-  let sinceIso = startOfDayNewYork(o.now, zone.tz).toISOString();
+  let sinceIso = startOfDayInZone(o.now, zone.tz).toISOString();
   if (o.since) {
     if (/^[0-9a-f]{7,40}$/i.test(o.since)) { const c = await repoAtHead.commitDate(o.since); sinceIso = c; }
     else if (!isNaN(Date.parse(o.since))) sinceIso = new Date(Date.parse(o.since)).toISOString();
@@ -118,10 +118,10 @@ export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scop
   if (orphans.length) add("note_project", "problem", `new note(s) not tied to a project: ${orphans.map(c => c.path).join(", ")}. Add \`project: <name or folder from office/projects.md>\` (or \`project: global\`) to the frontmatter. If the project is not in the map, run project-intake first.`);
   const homes = shared(s);
   const tops = [...new Set(changed.filter(c => c.st === "added").map(c => c.path.split("/")[0]).filter(t => changed.some(c => c.path.startsWith(`${t}/`) && c.st === "added")))]
-    .filter(t => !homes.has(t) && !["office", "roles", "playbooks", "formats", "blockers", "daily", "projects", "tools", "bin"].includes(t) && !projects.some(p => (p.folder || "").split("/")[0] === t));
+    .filter(t => !homes.has(t) && !["office", "roles", "playbooks", "formats", "daily", "projects", "tools", "bin"].includes(t) && !projects.some(p => (p.folder || "").split("/")[0] === t));
   if (tops.length) add("new_folder", "problem", `new top-level folder(s) with no project in the project map: ${tops.join(", ")}. Run project-intake or move the files under an existing project's folder.`);
 
-  // 6. waiting-on-Dustyn items name open tasks; records follow their formats
+  // 6. waiting-on-the-owner items name open tasks; records follow their formats
   const lookup = lookupFrom(files);
   for (const c of changed.filter(c => recordType(c.path) === "project")) {
     const text = files.get(c.path) as string;
@@ -191,7 +191,7 @@ export function mapFindings(files: Files, projects: Project[]): CheckFinding[] {
     if (seenFolder.has(f)) out.push({ check: "map_duplicate", severity: "problem", message: `${MAP}: "${p.name}" and "${seenFolder.get(f)}" both point at ${f}: one folder, one entry`, path: MAP });
     seenFolder.set(f, p.name);
     if (!p.type) out.push({ check: "map_entry", severity: "problem", message: `${MAP}: "${p.name}" has no type`, path: MAP });
-    if (p.aliasesTodo) out.push({ check: "map_aliases", severity: "problem", message: personalize(`${MAP}: "${p.name}" still carries "ALIASES: TODO": fill in what Dustyn calls it, or drop the tag`, settingsOf(files)), path: MAP });
+    if (p.aliasesTodo) out.push({ check: "map_aliases", severity: "problem", message: personalize(`${MAP}: "${p.name}" still carries "ALIASES: TODO": fill in what the owner calls it, or drop the tag`, settingsOf(files)), path: MAP });
     const archived = (p.status || "").trim().toLowerCase().startsWith("archived");
     if (![...files.keys()].some(k => k.startsWith(`${f}/`))) { if (!archived) out.push({ check: "map_entry", severity: "problem", message: `${MAP}: "${p.name}" points at ${f}, which does not exist`, path: MAP }); }
     else if (!projectPagePath(files, p) && !archived) out.push({ check: "map_entry", severity: "problem", message: `${MAP}: "${p.name}" has no page (${p.card || `${f}/${f.split("/").pop()}.md`} is missing)`, path: MAP });

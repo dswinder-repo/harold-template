@@ -1,5 +1,5 @@
 // The working tools beyond the file tools: search, related notes, where a topic lives, status, tasks, contacts and the
-// day-level filing check. Nine tools replace what bin/harold did from a local copy. The six that only read are marked
+// day-level filing check. Nine tools in all. The six that only read are marked
 // read-only; the three that write (task_create, task_update, log_contact) each make one commit and say what they wrote.
 
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
@@ -8,12 +8,12 @@ import { personalize, repoSettings, zoneOf } from "./owner.js";
 import { parseSettings } from "./cards.js";
 import type { HaroldRepo } from "./github.js";
 
-/** Today's date where the owner is (New York in the original deployment; HAROLD_TZ or UTC in GitHub App mode). */
-const todayFor = async (repo: HaroldRepo) => todayInNewYork(new Date(), zoneOf(await repoSettings(repo, parseSettings)).tz).iso;
+/** Today's date where the owner is (HAROLD_TZ in office/settings, else UTC). */
+const todayFor = async (repo: HaroldRepo) => todayInZone(new Date(), zoneOf(await repoSettings(repo, parseSettings)).tz).iso;
 import { TASK_STATUSES } from "./cards.js";
 import { runCheck } from "./check.js";
 import { createTask, logContact, updateTask } from "./mutate.js";
-import { todayInNewYork } from "./orientation.js";
+import { todayInZone } from "./orientation.js";
 import { DOC_TYPES, related, search } from "./search.js";
 import { getSnapshot } from "./snapshot.js";
 import { STATUS_SECTIONS, settingsOf, status, taskList, where } from "./status.js";
@@ -54,14 +54,14 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
     annotations: READ,
   }, async ({ note_or_topic, depth, limit, ref }, ctx) => guard(async () => {
     const snap = await getSnapshot(repoAt(ctx, ref));
-    const r = related(snap.files, note_or_topic, { depth, limit, today: todayInNewYork(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, staleDays: Number(settingsOf(snap.files).HAROLD_STALE_DAYS) || 30 });
+    const r = related(snap.files, note_or_topic, { depth, limit, today: todayInZone(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, staleDays: Number(settingsOf(snap.files).HAROLD_STALE_DAYS) || 30 });
     if (!r) return { found: false, message: `No note matches "${note_or_topic}". Try harold_search.`, as_of: asOf(snap.head) };
     return { found: true, ...r, as_of: asOf(snap.head) };
   }));
 
   server.registerTool("harold_where", {
     title: "Which project is this",
-    description: personalize("Work out which project a name or topic belongs to, using the project map. Returns the project's folder, page path, manager, organization, aliases, routes and the meetings and research notes that name it, and says whether the match is confident. When it is not, it lists the closest candidates: ask Dustyn one closed question, then add his answer as an alias in office/projects.md. Use it before filing anything about a project. Read-only."),
+    description: personalize("Work out which project a name or topic belongs to, using the project map. Returns the project's folder, page path, manager, organization, aliases, routes and the meetings and research notes that name it, and says whether the match is confident. When it is not, it lists the closest candidates: ask the owner one closed question, then add their answer as an alias in office/projects.md. Use it before filing anything about a project. Read-only."),
     inputSchema: z.object({ topic: z.string().min(1).max(300).describe("A project name, alias, keyword or topic"), ref: refField }),
     annotations: READ,
   }, async ({ topic, ref }, ctx) => guard(async () => {
@@ -80,18 +80,18 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
     annotations: READ,
   }, async ({ sections, project, ref }, ctx) => guard(async () => {
     const snap = await getSnapshot(repoAt(ctx, ref));
-    const r = status(snap.files, todayInNewYork(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, sections, project) as Record<string, unknown>;
+    const r = status(snap.files, todayInZone(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, sections, project) as Record<string, unknown>;
     if (typeof r.error === "string") throw new FileToolError("not_found", r.error);
     return { ...r, as_of: asOf(snap.head) };
   }));
 
   server.registerTool("task_list", {
     title: "List tasks",
-    description: personalize("List Harold's task cards (the things Dustyn must do). Open tasks come grouped as overdue, due today, due this week, in progress, and later or undated, each with ref (H-n), title, project, due date, urgency and status. Filter by project (name or alias), by status, or by kind (work, desk-question, blocker); all adds the 200 most recently closed tasks. Use it before creating a task, to see whether one exists, and to answer what is on his plate. Read-only."),
+    description: personalize("List Harold's task cards (the things the owner must do). Open tasks come grouped as overdue, due today, due this week, in progress, and later or undated, each with ref (H-n), title, project, due date, urgency and status. Filter by project (name or alias), by status, or by kind (work, desk-question, blocker); all adds the 200 most recently closed tasks. Use it before creating a task, to see whether one exists, and to answer what is on their plate. Read-only."),
     inputSchema: z.object({
       project: z.string().max(300).optional().describe("Only this project (name or alias)"),
       status: z.enum(TASK_STATUSES).optional().describe("open = every open task, including in progress (the default); in progress, done or canceled = only that status"),
-      kind: z.enum(["work", "desk-question", "blocker"]).optional().describe(personalize("work = no desk questions or blockers; desk-question = open questions for Dustyn; blocker = tasks titled Blocker:")),
+      kind: z.enum(["work", "desk-question", "blocker"]).optional().describe(personalize("work = no desk questions or blockers; desk-question = open questions for the owner; blocker = tasks titled Blocker:")),
       all: z.boolean().optional().describe("Also list recently closed tasks"),
       ref: refField,
     }),
@@ -99,14 +99,14 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
   }, async ({ project, status: st, kind, all, ref }, ctx) => guard(async () => {
     const repo = repoAt(ctx, ref);
     const snap = await getSnapshot(repo);
-    return { ...taskList(snap.files, todayInNewYork(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, { project, status: st, kind, all }), as_of: asOf(snap.head) };
+    return { ...taskList(snap.files, todayInZone(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, { project, status: st, kind, all }), as_of: asOf(snap.head) };
   }));
 
   server.registerTool("task_create", {
     title: "Create a task",
-    description: personalize("Create one task card for something Dustyn must do, as one commit. The server assigns the next free H-number, so it is safe when several sessions create tasks at once; it refuses a project that is not in the project map (use \"global\" for none), a blocked_by that is not an open task, and a contact with no card. If an open task with the same title and project already exists it returns that one and creates nothing. Returns the new ref. Work a manager takes on belongs on its project page, not here. Writes to the repository."),
+    description: personalize("Create one task card for something the owner must do, as one commit. The server assigns the next free H-number, so it is safe when several sessions create tasks at once; it refuses a project that is not in the project map (use \"global\" for none), a blocked_by that is not an open task, and a contact with no card. If an open task with the same title and project already exists it returns that one and creates nothing. Returns the new ref. Work a manager takes on belongs on its project page, not here. Writes to the repository."),
     inputSchema: z.object({
-      title: z.string().min(1).max(300).describe(personalize("One plain sentence: what he must do")),
+      title: z.string().min(1).max(300).describe(personalize("One plain sentence: what the owner must do")),
       project: z.string().min(1).max(300).describe('A project name or alias from the map, or "global"'),
       due: z.string().max(10).optional().describe("YYYY-MM-DD"),
       urgency: z.enum(["high", "medium", "low"]).optional().describe("Default medium"),
@@ -143,7 +143,7 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
 
   server.registerTool("log_contact", {
     title: "Log contact with a person",
-    description: personalize("File contact with a person or company on their card, as one commit. action log_interaction (the default) adds a dated Timeline line and moves last_contact forward on a person's card; payload needs subject, and may carry type (call, email, meeting, note, linkedin, other) and occurred_at (YYYY-MM-DD, default today in New York). action upsert_contact creates the card, or changes only the fields given (warmth, status, priority, email, phone, location, website, role, region, stage, investor_type, last_contact, next_followup, org, type, labels). The contact must match a card's name or alias exactly; part of a name never matches. For a task about a contact, use task_create. Writes to the repository."),
+    description: personalize("File contact with a person or company on their card, as one commit. action log_interaction (the default) adds a dated Timeline line and moves last_contact forward on a person's card; payload needs subject, and may carry type (call, email, meeting, note, linkedin, other) and occurred_at (YYYY-MM-DD, default today in the owner's time zone). action upsert_contact creates the card, or changes only the fields given (warmth, status, priority, email, phone, location, website, role, region, stage, investor_type, last_contact, next_followup, org, type, labels). The contact must match a card's name or alias exactly; part of a name never matches. For a task about a contact, use task_create. Writes to the repository."),
     inputSchema: z.object({
       contact: z.string().min(1).max(200).describe("The card's name, or one of its aliases"),
       action: z.enum(["log_interaction", "upsert_contact"]).optional().describe("Default log_interaction"),
@@ -157,10 +157,10 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
 
   server.registerTool("harold_check", {
     title: "Check what is unfiled",
-    description: personalize("Run Harold's session filing checks on demand and list what is still unfiled, as a numbered list. Over what changed since a time or commit (default: the start of today in New York) it checks that today's daily note exists and was updated, that every contact touched has their card filed, that every action item in a changed meeting note has a task, that every open task names a real project, that new notes name their project, that waiting-on-Dustyn items name open tasks, that changed records follow their format, that project pages are current, and that new meetings and contacts have their playbook run recorded. Call it as the last step of a turn, fix what it lists, then reply. With scope project-pages it measures every active project page against its size budgets instead. With scope all it checks every record in the repository, not only what changed: each person, company, task, meeting, research note, daily note, role, playbook and project page against its format (including the Current Status stamp), the project map's entries, every open task's project, and every meeting's action items; use it for a full audit. Read-only; it advises and blocks nothing."),
+    description: personalize("Run Harold's session filing checks on demand and list what is still unfiled, as a numbered list. Over what changed since a time or commit (default: the start of today in the owner's time zone) it checks that today's daily note exists and was updated, that every contact touched has their card filed, that every action item in a changed meeting note has a task, that every open task names a real project, that new notes name their project, that waiting-on-the-owner items name open tasks, that changed records follow their format, that project pages are current, and that new meetings and contacts have their playbook run recorded. Call it as the last step of a turn, fix what it lists, then reply. With scope project-pages it measures every active project page against its size budgets instead. With scope all it checks every record in the repository, not only what changed: each person, company, task, meeting, research note, daily note, role, playbook and project page against its format (including the Current Status stamp), the project map's entries, every open task's project, and every meeting's action items; use it for a full audit. Read-only; it advises and blocks nothing."),
     inputSchema: z.object({
       scope: z.enum(["day", "project-pages", "all"]).optional().describe("day (default), project-pages, or all (every record, not only what changed)"),
-      since: z.string().max(40).optional().describe(personalize("A commit sha or an ISO date-time; default the start of today in New York")),
+      since: z.string().max(40).optional().describe(personalize("A commit sha or an ISO date-time; default the start of today in the owner's time zone")),
       ref: refField,
     }),
     annotations: READ,

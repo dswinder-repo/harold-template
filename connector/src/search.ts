@@ -1,5 +1,5 @@
-// Full-text search and the link graph, over a snapshot held in memory (see snapshot.ts). Replaces bin/harold-index's
-// SQLite FTS5 index and its search / related / backlinks commands. Search is word-based, ranked (BM25 with extra weight
+// Full-text search and the link graph, over a snapshot held in memory (see snapshot.ts). There is no separate
+// index: search, related notes and backlinks are worked out from the snapshot. Search is word-based, ranked (BM25 with extra weight
 // for title and path hits), and every hit carries a snippet and its top linked notes. Built lazily, once per snapshot.
 
 import { addDays, fm, type Files } from "./cards.js";

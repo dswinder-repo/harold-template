@@ -1,8 +1,7 @@
-// The derived views bin/harold printed at start-up: project pulse, alerts, who has gone cold, a project's own view, the
+// The derived views: project pulse, alerts, who has gone cold, a project's own view, the
 // task list, and where-a-topic-lives. All are worked out from the cards each time and never saved.
 //
-// Pulse differs from bin/harold-index in one respect: git commit history is not counted as project activity (the connector
-// reads one snapshot, not a clone with history). A project's page "_Updated" stamp, its notes, its meetings and its tasks
+// Git commit history is not counted as project activity (the connector reads one snapshot, not a clone with history). A project's page "_Updated" stamp, its notes, its meetings and its tasks
 // due within the window still count, and a manager on the page still makes a project active.
 
 import {
@@ -11,12 +10,17 @@ import {
   linkList, normName, normTaskStatus, TASK_OPEN, type Alert, type Files, type Project, type Settings, type TaskCard,
 } from "./cards.js";
 import { prepare } from "./search.js";
-import { personalize } from "./owner.js";
+import { personalize, withAboutMe } from "./owner.js";
+import { deploymentMode } from "./appstore.js";
 
-export const settingsOf = (files: Files): Settings => parseSettings(files.get("office/settings"));
+/** The original deployment's field names for the owner's open desk questions (see status()). */
+export const LEGACY = { count: "waiting_on_dustyn", group: "decisions_waiting_on_dustyn" } as const;
+
+/** office/settings, with the About Me name (owner.ts ownerName) when the snapshot holds office/about-me.md. */
+export const settingsOf = (files: Files): Settings => withAboutMe(parseSettings(files.get("office/settings")), files.get("office/about-me.md"));
 const TERMINAL = ["archived", "autonomous"];
 const firstWord = (s?: string) => ((s || "").trim().toLowerCase().match(/^[a-z]+/) || [""])[0];
-// "organisation" is the type's spelling before the move to American English; both are read as an organization.
+// "organisation" is the spelling in older records; both are read as an organization.
 const ORG_TYPES = ["organization", "organisation"];
 const isOrg = (p: Project) => ORG_TYPES.includes((p.type || "").trim().toLowerCase()) && !TERMINAL.includes(firstWord(p.status));
 const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
@@ -142,7 +146,7 @@ export function alertCounts(alerts: Alert[]) {
     overdue_tasks: alerts.filter(a => a.kind === "task" && a.state === "overdue").length,
     due_today: alerts.filter(a => a.kind === "task" && a.state === "due today").length,
     follow_ups_past_due: alerts.filter(a => a.kind === "follow-up").length,
-    waiting_on_dustyn: alerts.filter(a => a.kind === "decision").length,
+    waiting_on_owner: alerts.filter(a => a.kind === "decision").length,
     old_blockers: alerts.filter(a => a.kind === "blocker").length,
   };
 }
@@ -165,7 +169,12 @@ export function status(files: Files, today: string, sections?: string[], project
   if (want.has("pulse")) out.pulse = pulse(files, today, s);
   if (want.has("alerts")) {
     const alerts = computeAlerts(live, people, today);
-    out.alerts = { counts: alertCounts(alerts), total: alerts.length, groups: { decisions_waiting_on_dustyn: alerts.filter(a => a.kind === "decision"), tasks_overdue_or_due_within_2_days: alerts.filter(a => a.kind === "task"), follow_ups_past_their_date: alerts.filter(a => a.kind === "follow-up"), blocker_tasks_open_over_7_days: alerts.filter(a => a.kind === "blocker") } };
+    const counts: Record<string, number> = alertCounts(alerts), decisions = alerts.filter(a => a.kind === "decision");
+    const groups: Record<string, Alert[]> = { decisions_waiting_on_owner: decisions, tasks_overdue_or_due_within_2_days: alerts.filter(a => a.kind === "task"), follow_ups_past_their_date: alerts.filter(a => a.kind === "follow-up"), blocker_tasks_open_over_7_days: alerts.filter(a => a.kind === "blocker") };
+    // The original deployment (OAuth App mode) named these fields after its owner, and readers built on it may still
+    // look for them, so that mode sends them under the old names too. The new names are the ones to read.
+    if (deploymentMode() !== "github-app") { counts[LEGACY.count] = counts.waiting_on_owner; groups[LEGACY.group] = decisions; }
+    out.alerts = { counts, total: alerts.length, groups };
   }
   if (want.has("cold")) { const c = goneCold(files, today, s); out.cold = { count: c.cold.length, undated: c.undated, thresholds_days: c.thresholds, people: c.cold }; }
   return out;
@@ -221,7 +230,7 @@ export function where(files: Files, topic: string) {
   const projects = loadProjects(files), ranked = rankProjects(projects, q);
   if (!ranked.length) return { query: q, confident: false, project: null, candidates: [] as string[], advice: "No project matches. If this is a new project, run the project-intake playbook: file it whole (its folder, the map entry, the project page, cross-links), launch its manager and create the tasks already mentioned." };
   const clear = whereClear(ranked, q), cands = ranked.slice(0, 3).map(x => x.p.name);
-  if (!clear) return { query: q, confident: false, project: null, candidates: cands, advice: personalize("No clear match: ask Dustyn one closed question, then add his answer as an alias in office/projects.md.") };
+  if (!clear) return { query: q, confident: false, project: null, candidates: cands, advice: personalize("No clear match: ask the owner one closed question, then add their answer as an alias in office/projects.md.") };
   const top = clear.p, page = projectPagePath(files, top), pf = page ? fm(files.get(page) ?? "") : {};
   const org = projects.find(o => o !== top && isOrg(o) && o.folder && top.folder && top.folder.startsWith(`${o.folder.replace(/\/+$/, "")}/`)) ?? projects.find(o => o !== top && normName(o.name) === normName((top.parent || "").replace(/\s*\(.*$/, "")));
   const recs = projectRecords(files, top);

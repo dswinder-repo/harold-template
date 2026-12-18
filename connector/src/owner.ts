@@ -1,49 +1,54 @@
 // Whose Harold this is, and where they are: the connector's own wording (tool descriptions, server instructions, the
 // start pack, filing messages), the "Waiting on ..." convention on project pages, and the time zone of every date.
 //
-// The original deployment (OAuth App mode) is Dustyn's: its texts name him, its pages say "Waiting on Dustyn", and its
-// dates are New York's. All of that is left exactly as it was. A deployment made by the Deploy button (GitHub App mode)
-// belongs to someone else, so for it:
+// The texts are written about "the owner" with they/their, and work the same in both sign-in modes:
 //   - the name is HAROLD_OPERATOR from office/settings (setup writes it), else the HAROLD_OWNER_NAME environment
-//     variable, else "the owner"; his/him/he become their/them/they;
+//     variable, else the name in the About Me page's opening line ("_Who <name> is and how to work with them"), else
+//     none, and the texts keep "the owner";
 //   - a page's waiting list may be headed "Waiting on the operator" (the starter's format), "Waiting on the owner", or
 //     "Waiting on <their name>" (full or first name);
-//   - the time zone is HAROLD_TZ from office/settings (setup writes it), else UTC, and the start pack says so.
+//   - the time zone is HAROLD_TZ from office/settings, else UTC, and the start pack says so.
 
-import { deploymentMode } from "./appstore.js";
 import type { Settings } from "./cards.js";
 import type { HaroldRepo } from "./github.js";
 
-export const DUSTYN_TZ = "America/New_York";
+/** Not a settings line: where the loaders keep the name found in office/about-me.md. */
+export const ABOUT_ME_NAME = "__about_me_name";
 
-const appMode = () => deploymentMode() === "github-app";
 const clean = (s: string | undefined) => (s || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
 
-/** The owner's name for this Harold's wording, or "" when unknown (GitHub App mode only; OAuth App mode never asks). */
-export function ownerName(settings?: Settings): string {
-  return clean(settings?.HAROLD_OPERATOR) || clean(process.env.HAROLD_OWNER_NAME);
+/** The name in the About Me page's opening line, or "" (a template's "<the operator>" is not a name). */
+export function aboutMeName(text: string | null | undefined): string {
+  const m = (text || "").match(/^_?Who ([^\n<>_]{1,60}?) is and how to work with\b/m);
+  return m ? clean(m[1]) : "";
 }
 
-export function personalize(text: string, settings?: Settings): string {
-  if (!appMode()) return text;
+/** The settings with the About Me name added, for ownerName. */
+export function withAboutMe(settings: Settings, aboutMe: string | null | undefined): Settings {
+  const n = aboutMeName(aboutMe);
+  return n ? { ...settings, [ABOUT_ME_NAME]: n } : settings;
+}
+
+// The settings last read in this instance, for texts made with no settings to hand (tool descriptions).
+let known: Settings | undefined;
+export function rememberSettings(s: Settings): Settings { known = s; return s; }
+export function _forgetSettings() { known = undefined; }
+
+/** The owner's name for this Harold's wording, or "" when unknown. */
+export function ownerName(settings: Settings | undefined = known): string {
+  return clean(settings?.HAROLD_OPERATOR) || clean(process.env.HAROLD_OWNER_NAME) || clean(settings?.[ABOUT_ME_NAME]);
+}
+
+/** Text written about "the owner", with the owner's first name in place of it when the name is known. */
+export function personalize(text: string, settings: Settings | undefined = known): string {
   const full = ownerName(settings);
-  const name = full || "the owner", first = full ? full.split(/\s+/)[0] : "the owner";
-  return text
-    .replace(/\(New York\)|\(America\/New_York\)/g, "(the owner's time zone, HAROLD_TZ in office/settings)")
-    .replace(/\bin New York\b/g, "in the owner's time zone (HAROLD_TZ in office/settings, else UTC)")
-    .replace(/Dustyn Winder/g, name)
-    .replace(/Dustyn/g, first)
-    .replace(/\bwho he is\b/g, "who they are")
-    .replace(/\bhow he works\b/g, "how they work")
-    .replace(/\bhe must\b/g, "they must")
-    .replace(/\bHis\b/g, "Their").replace(/\bhis\b/g, "their")
-    .replace(/\bhim\b/g, "them")
-    .replace(/\bHe\b/g, "They").replace(/\bhe\b/g, "they");
+  if (!full) return text;
+  const first = full.split(/\s+/)[0];
+  return text.replace(/\b[Tt]he owner\b/g, first);
 }
 
 /** Who a project page's waiting list may be headed for: "Waiting on <one of these>". */
-export function waitingOnNames(settings?: Settings): string[] {
-  if (!appMode()) return ["Dustyn"];
+export function waitingOnNames(settings: Settings | undefined = known): string[] {
   const full = ownerName(settings);
   return [...new Set(["the operator", "the owner", ...(full ? [full, full.split(/\s+/)[0]] : [])])];
 }
@@ -55,27 +60,25 @@ export function validZone(tz: string | undefined): boolean {
   try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; }
 }
 
-/** The zone every date is worked out in, and whether it is the UTC fallback (GitHub App mode with no valid HAROLD_TZ). */
-export function zoneOf(settings?: Settings): { tz: string; fallback: boolean } {
-  if (!appMode()) return { tz: DUSTYN_TZ, fallback: false };
+/** The zone every date is worked out in, and whether it is the UTC fallback (no valid HAROLD_TZ in office/settings). */
+export function zoneOf(settings: Settings | undefined = known): { tz: string; fallback: boolean } {
   const tz = clean(settings?.HAROLD_TZ);
   return validZone(tz) ? { tz, fallback: false } : { tz: "UTC", fallback: true };
 }
 
-// The settings, for calls that have no snapshot to hand (task_create, task_update, log_contact). OAuth App mode never
-// reads them; GitHub App mode reads office/settings at most once a minute per repository and branch.
+// The settings, for calls that have no snapshot to hand (task_create, task_update, log_contact, the server
+// instructions): office/settings and the About Me name, read at most once a minute per repository and branch.
 const settingsCache = new Map<string, { at: number; settings: Settings }>();
 
 export async function repoSettings(repo: HaroldRepo, parse: (t: string | null) => Settings, now = Date.now()): Promise<Settings> {
-  if (!appMode()) return {};
   const key = `${repo.repo}@${repo.branch}`;
   const hit = settingsCache.get(key);
   if (hit && now - hit.at < 60_000) return hit.settings;
-  let text: string | null = null;
-  try { const f = await repo.get("office/settings"); text = f && f.kind === "file" ? f.text : null; } catch { text = null; }
-  const settings = parse(text);
+  const text = async (path: string) => { try { const f = await repo.get(path); return f && f.kind === "file" ? f.text : null; } catch { return null; } };
+  const [settingsText, aboutMe] = await Promise.all([text("office/settings"), text("office/about-me.md")]);
+  const settings = rememberSettings(withAboutMe(parse(settingsText), aboutMe));
   settingsCache.set(key, { at: now, settings });
   return settings;
 }
 
-export function _resetSettingsCache() { settingsCache.clear(); }
+export function _resetSettingsCache() { settingsCache.clear(); known = undefined; }

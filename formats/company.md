@@ -36,8 +36,8 @@ These types are an example set; the operator replaces them with their own.
 
 Sections, in this order:
 - Opening paragraph (max about 80 words): what they do, why they matter. Rewritten when that changes.
-- Facts: one line each, with source and date: size and location, and for an investment firm its funds, check size,
-  stage, thesis and the portfolio companies that matter. A changed fact is rewritten in place with its new source and date; at most about 15 lines.
+- Facts: one line each, with source and date: size and location, and what matters for this kind of company (for a
+  supplier its terms and lead times; for a client its budget cycle; for an investor its funds and check size). A changed fact is rewritten in place with its new source and date; at most about 15 lines.
 - Where Things Stand (max about 60 words): REPLACED WHOLE when the relationship moves. Outreach status, who
   owns the relationship, next step.
 - People: one line per person, linked to their card.
@@ -51,13 +51,13 @@ Example:
 
 # Globex
 
-London venture firm investing in early-stage fintech, with a venture-debt arm. Matters to the Acme raise because it
-led a debt round for a company with a model close to Acme's.
+Chicago print and packaging supplier with a small design studio. Matters to the Acme Website launch because it prints
+the launch mailers and holds the brand's color proofs.
 
 ## Facts
-- **Assets:** $350M across funds, 40 companies (company site, Dec 2025)
-- **Cheques:** $1M-$8M venture (company site, Feb 2026)
+- **Size:** 60 staff, two plants (company site, Dec 2025)
+- **Lead time:** 10 business days for mailers, 3 for reprints (quote, Feb 2026)
 
 ## Where Things Stand
-A colleague manages the relationship directly since Sam Lee replied on 26 Feb 2026; the email cadence is suspended.
+Proofs approved on 26 Feb 2026; Sam Lee owns the order and confirms the print date by 5 Mar.
 -->

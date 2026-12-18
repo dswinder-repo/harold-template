@@ -1,7 +1,7 @@
 // Harold's cards as data: frontmatter, task cards, people cards, the project map, settings, and the derived views
-// (alerts, gone cold, project resolution) that bin/harold computed from the working tree. Everything here is pure: it
+// (alerts, gone cold, project resolution). Everything here is pure: it
 // takes a Files map (repo path -> text) and a "today" ISO date, so the same code serves a full snapshot and the small
-// partial reads the start pack makes. Ported from bin/harold; the behaviour is the program's, not new.
+// partial reads the start pack makes.
 
 export type Files = Map<string, string>;
 
@@ -377,7 +377,7 @@ export function contactsTouched(notes: string[]): string[] {
   const take = (raw: string) => {
     const links = raw.match(/\[\[[^\]]+\]\]/g);
     const names = links ? links.map(stripLinks) : raw.replace(/\([^)]*\)/g, "").split(/;|,|\band\b/).map(x => x.replace(/\s+[—–-]\s+.*$/, "").replace(/[*_`.]/g, "").trim());
-    for (const n of names) if (n && n.length <= 60 && !/^(none|n\/a|nobody|no one)\.?$/i.test(n) && !/^(crm|vault)\b/i.test(n)) out.add(n);
+    for (const n of names) if (n && n.length <= 60 && !/^(none|n\/a|nobody|no one)\.?$/i.test(n) && !/^crm\b/i.test(n)) out.add(n);
   };
   for (const text of notes) {
     let inSec = false;

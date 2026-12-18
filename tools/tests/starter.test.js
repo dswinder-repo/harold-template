@@ -111,3 +111,25 @@ test("the Deploy-button build is wired to the connector and skips records-only c
   assert.match(v.ignoreCommand, /connector\/ignore-build\.sh/);
   assert.ok(exists("connector/ignore-build.sh") && exists("connector/package.json") && exists("connector/src/app.ts"));
 });
+
+// The setup page's preview deployment is named only by one temporary commit on the setup-flow branch (two exact lines in
+// connector/src/setup.ts, for the end-to-end test of setup). Anywhere else, or on main, the release is not ready.
+test("the setup preview is named only by the temporary end-to-end test lines, and never on main", () => {
+  const PREVIEW = "harold-setup-preview";
+  const TEMP = [
+    'export const DEFAULT_RETURN = "https://harold-setup-preview.vercel.app/setup/";',
+    'const ok = (u.protocol === "https:" && (host === "harold.works" || host === "www.harold.works" || host === "harold-setup-preview.vercel.app" || extra.includes(host)))',
+  ];
+  const skip = p => p.startsWith(".git/") || p.includes("node_modules/") || p === "tools/tests/starter.test.js" || p === "connector/test/unit/release.test.ts";
+  const files = fs.readdirSync(ROOT, { recursive: true, withFileTypes: true }).filter(e => e.isFile())
+    .map(e => path.posix.join(path.relative(ROOT, e.parentPath ?? e.path).split(path.sep).join("/"), e.name)).filter(p => !skip(p));
+  const hits = [];
+  for (const p of files) {
+    let text; try { text = read(p); } catch { continue; }
+    text.split("\n").forEach((line, i) => { if (line.includes(PREVIEW)) hits.push({ at: `${p}:${i + 1}`, temp: p === "connector/src/setup.ts" && TEMP.includes(line.trim()) }); });
+  }
+  assert.deepStrictEqual(hits.filter(h => !h.temp).map(h => h.at), [], "the setup preview is named outside the temporary lines");
+  let branch = process.env.GITHUB_REF_NAME || process.env.VERCEL_GIT_COMMIT_REF || "";
+  if (!branch) { try { branch = require("node:child_process").execSync("git rev-parse --abbrev-ref HEAD", { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { branch = ""; } }
+  if (branch === "main") assert.deepStrictEqual(hits.map(h => h.at), [], "revert the temporary end-to-end test commit before main");
+});

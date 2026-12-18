@@ -1,7 +1,8 @@
 // Which mode this deployment runs in, and (in GitHub App mode) where its settings live.
 //
-//   "oauth-app"   The original deployment: an OAuth App and environment variables (GITHUB_CLIENT_ID, TOKEN_KEY, ...).
-//                 Chosen whenever GITHUB_CLIENT_ID is set, so an existing deployment keeps working exactly as before.
+//   "oauth-app"   Legacy, kept for the original deployment: an OAuth App and environment variables (GITHUB_CLIENT_ID,
+//                 TOKEN_KEY, ...). Chosen whenever GITHUB_CLIENT_ID is set, so an existing deployment keeps working
+//                 exactly as before. Not documented for new users: its `repo` scope reaches every repository.
 //   "github-app"  A deployment made by the Deploy button: no environment variables typed by anyone. Its GitHub App's
 //                 credentials and its TOKEN_KEY are written once, by the first-run setup page, to the deployment's
 //                 private Vercel Blob store (never to the repository, never to a log), and cached in memory.

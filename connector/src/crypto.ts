@@ -10,7 +10,7 @@
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-export type Purpose = "client" | "state" | "code" | "access" | "refresh" | "pat" | "google" | "google-state";
+export type Purpose = "client" | "state" | "code" | "access" | "refresh" | "pat";
 const VERSION = 1;
 
 export function seal(key: Buffer, purpose: Purpose, payload: Record<string, unknown>): string {

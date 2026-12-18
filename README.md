@@ -28,7 +28,7 @@ Full documentation: [harold.works/docs](https://harold.works/docs).
 
 ## What Else Is Here
 
-- `connector/` is your connector's code, and `vercel.json` tells Vercel how to build it. A change that touches only your records does not rebuild it.
+- `connector/` is your connector's code, with its tests and `ARCHITECTURE.md`, and `vercel.json` tells Vercel how to build it. A change that touches only your records does not rebuild it.
 - `tools/jobs/` holds the prompts for optional scheduled jobs (the clean-up audit and the morning brief), which you can set up as scheduled tasks in an AI tool that runs them.
 - `tools/tests/` checks the starter's own rules; contributors run it with `node --test tools/tests/*.test.js`.
 

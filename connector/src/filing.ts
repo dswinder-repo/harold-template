@@ -1,14 +1,14 @@
-// Filing checks that run on file_write, before anything is committed. A port of the checks Harold's close-out blocks on
-// (bin/harold-format-check and bin/harold) that make sense for one file written on its own. The rules are read from the
+// Filing checks that run on file_write, before anything is committed. The checks that make sense
+// for one file written on its own. The rules are read from the
 // repository at run time (formats/<type>.md, tools/jobs/housekeeping.json), so Harold stays the single source; only the
 // fallback budgets below are built in, for a repository that has no housekeeping settings.
 //
 // Findings are blocks (the write is refused with code "filing", nothing is written) or warnings (returned with the write).
 // A structural failure (sections, frontmatter, a copied FORMAT block) always blocks. A project-page finding blocks when
-// close_checks.<finding> is "block" in housekeeping.json, as at close-out, and warns otherwise.
+// close_checks.<finding> is "block" in housekeeping.json, and warns otherwise.
 //
 // Left out on purpose: the checks that only make sense across a session (daily note exists, unpushed commits, lost links
-// against an old original, starter leak) and the keyword guess for a "Waiting on Dustyn" item with no task number.
+// against an old original, starter leak) and the keyword guess for a "Waiting on the owner" item with no task number.
 
 import { normTaskStatus, parseSettings } from "./cards.js";
 import { GithubError, type HaroldRepo } from "./github.js";
@@ -344,7 +344,7 @@ export function stampFindings(text: string): Finding[] {
   return [];
 }
 
-// ───────────── "Waiting on Dustyn" ─────────────
+// ───────────── "Waiting on the owner" ─────────────
 
 export interface TaskInfo { status: string }
 export type TaskLookup = (refs: string[]) => Promise<Map<string, TaskInfo | "archived">>;
@@ -352,8 +352,8 @@ const TASK_OPEN = ["open", "in progress"];
 
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The page's "Waiting on <who>" bullet: "Waiting on Dustyn" in the original deployment; in GitHub App mode "Waiting on
- *  the operator" (the starter's format), "the owner" or the owner's name (owner.ts waitingOnNames). */
+/** The page's "Waiting on <who>" bullet: "Waiting on the operator" (the starter's format), "the owner" or the owner's
+ *  name (owner.ts waitingOnNames). */
 function waitingLine(text: string, names: string[]): { label: string; value: string } | null {
   const re = new RegExp(`^\\s*[-*]\\s+\\*\\*Waiting on (${names.map(escRe).join("|")}):?\\*\\*:?\\s*(.+)$`, "mi");
   const m = text.match(re);
@@ -370,7 +370,7 @@ export function waitingItems(text: string, names: string[] = waitingOnNames()): 
 
 export async function waitingFindings(text: string, lookup: TaskLookup, names: string[] = waitingOnNames()): Promise<Finding[]> {
   const items = waitingItems(text, names);
-  const label = waitingLine(text, names)?.label ?? "Waiting on Dustyn";
+  const label = waitingLine(text, names)?.label ?? `Waiting on ${names[names.length - 1] ?? "the owner"}`;
   if (!items) return [];
   const refsOf = (item: string) => [...new Set((item.match(/\bH-\d+\b/gi) ?? []).map(r => r.toUpperCase()))];
   const all = [...new Set(items.flatMap(refsOf))];

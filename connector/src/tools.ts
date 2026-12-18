@@ -50,7 +50,7 @@ export const TOOL_NAMES = [...FILE_TOOL_NAMES, ...MORE_TOOL_NAMES] as const;
 /** Top-level folders the connector may write to or remove from. Roles, playbooks, formats, AGENTS.md and archive/ are
  *  writable too, through the same file tools and the same filing checks (one way in). bin/, tools/, .github/ and
  *  CLAUDE.md are machinery and change only in a code session. */
-export const WRITABLE_DIRS = ["tasks", "people", "companies", "projects", "meetings", "office", "research", "daily", "blockers", "roles", "playbooks", "formats", "archive"] as const;
+export const WRITABLE_DIRS = ["tasks", "people", "companies", "projects", "meetings", "office", "research", "daily", "roles", "playbooks", "formats", "archive"] as const;
 /** The one root file that may be written. */
 export const WRITABLE_ROOT_FILES = ["AGENTS.md"] as const;
 const MACHINERY = /^(bin|tools|\.github|\.git)(\/|$)|(^|\/)CLAUDE\.md$/i;
@@ -76,7 +76,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = defaultDeps) {
 
   server.registerTool("harold_start_here", {
     title: "Harold: start here",
-    description: personalize("Call this at the start of every conversation, before anything else. It loads who Dustyn is, his projects and how he works, including who he is and how to work with him (his About Me page, in full): the constitution (AGENTS.md), the project map, the roles (each with what it is for) and the names of the playbooks, and the current date and time in his time zone (New York) with a short alert summary (overdue tasks, follow-ups past due, what is waiting on him). Read-only; takes no arguments. Do not answer anything about his work, people, projects or commitments until you have it."),
+    description: personalize("Call this at the start of every conversation, before anything else. It loads who the owner is, their projects and how they work, including how to work with them (their About Me page, in full): the constitution (AGENTS.md), the project map, the roles (each with what it is for) and the names of the playbooks, and the current date and time in their time zone (HAROLD_TZ in office/settings) with a short alert summary (overdue tasks, follow-ups past due, what is waiting on them). Read-only; takes no arguments. Do not answer anything about their work, people, projects or commitments until you have it."),
     inputSchema: z.object({ ref: refField }),
     annotations: READ,
   }, async ({ ref }, ctx) => guard(async () => {
@@ -138,7 +138,7 @@ export function registerTools(server: McpServer, deps: ToolDeps = defaultDeps) {
 
   server.registerTool("file_write", {
     title: "Create or replace a file",
-    description: personalize(`Write one text file as one commit. Without sha it creates the file and fails with code "conflict" if it already exists. With sha it replaces the file only if it is still at that sha (compare-and-swap); if anyone changed it, it fails with code "conflict" and nothing is written: re-read, re-apply the change, retry. Returns {sha, commit} and, when the page is acceptable but could be better, {warnings}. Before committing, the write is checked against Harold's filing rules (record format sections and frontmatter, project-page size and Current Status, lines cut with no archive copy, \"Waiting on Dustyn\" items with no open task, AI attribution in the message): a write that fails is refused with code \"filing\", a list of what is wrong and how to fix it, and nothing is written. Writes are limited to the folders ${WRITABLE_DIRS.join(", ")} and the file AGENTS.md; content that looks like a secret is refused.`),
+    description: personalize(`Write one text file as one commit. Without sha it creates the file and fails with code "conflict" if it already exists. With sha it replaces the file only if it is still at that sha (compare-and-swap); if anyone changed it, it fails with code "conflict" and nothing is written: re-read, re-apply the change, retry. Returns {sha, commit} and, when the page is acceptable but could be better, {warnings}. Before committing, the write is checked against Harold's filing rules (record format sections and frontmatter, project-page size and Current Status, lines cut with no archive copy, \"Waiting on the owner\" items with no open task, AI attribution in the message): a write that fails is refused with code \"filing\", a list of what is wrong and how to fix it, and nothing is written. Writes are limited to the folders ${WRITABLE_DIRS.join(", ")} and the file AGENTS.md; content that looks like a secret is refused.`),
     inputSchema: z.object({
       path: z.string().min(1).max(400).describe("Repo-relative path, e.g. 'tasks/Call the bank.md'"),
       text: z.string().describe("The full new text of the file"),

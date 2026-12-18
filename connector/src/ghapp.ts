@@ -130,10 +130,21 @@ const tokens = new Map<string, { token: string; until: number }>();
  * An installation token for the Harold repository only, with contents:write and metadata:read. GitHub issues them for
  * an hour; this instance reuses one until five minutes before it expires.
  */
+// Calls that need a token at the same moment (parallel reads) share one request instead of each minting a token.
+const minting = new Map<string, Promise<string>>();
+
 export async function installationToken(creds: AppCredentials, installationId: number, repo: string, fetchImpl: FetchLike, now = Date.now()): Promise<string> {
   const key = `${creds.appId}:${installationId}:${repo}`;
   const hit = tokens.get(key);
   if (hit && hit.until > now) return hit.token;
+  const pending = minting.get(key);
+  if (pending) return pending;
+  const p = mintInstallationToken(creds, installationId, repo, fetchImpl, now, key).finally(() => minting.delete(key));
+  minting.set(key, p);
+  return p;
+}
+
+async function mintInstallationToken(creds: AppCredentials, installationId: number, repo: string, fetchImpl: FetchLike, now: number, key: string): Promise<string> {
   const name = repo.split("/")[1];
   const r = await fetchImpl(`${GITHUB_API}/app/installations/${installationId}/access_tokens`, {
     method: "POST",
@@ -151,7 +162,7 @@ export async function installationToken(creds: AppCredentials, installationId: n
   return j.token;
 }
 
-export function _resetInstallationTokens() { tokens.clear(); }
+export function _resetInstallationTokens() { tokens.clear(); minting.clear(); }
 
 /** Revoke a GitHub App user token once it has served its one purpose (learning who signed in). Best effort. */
 export async function revokeUserToken(creds: Pick<AppCredentials, "clientId" | "clientSecret">, userToken: string, fetchImpl: FetchLike): Promise<void> {

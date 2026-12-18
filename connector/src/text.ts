@@ -2,7 +2,7 @@
 
 // ───────────── secrets ─────────────
 
-/** bin/harold SECRET_PATTERNS, verbatim, plus plain password assignments. */
+/** What looks like a secret (keys, tokens, private keys), plus plain password assignments. */
 export const SECRET_PATTERNS: RegExp[] = [
   /sb_secret_[A-Za-z0-9_-]{10,}/, /sk-or-v1-[a-f0-9]{20,}/, /sk-ant-[A-Za-z0-9_-]{20,}/,
   /eyJhbGciOi[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, /ghp_[A-Za-z0-9]{30,}/, /github_pat_[A-Za-z0-9_]{30,}/,

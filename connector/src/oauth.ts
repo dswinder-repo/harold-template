@@ -222,7 +222,7 @@ export async function authorize(req: Request, deps: Deps): Promise<Response> {
 
   // Consent step. This server signs in to GitHub with ONE static OAuth app for every MCP client,
   // and GitHub skips its own consent screen once the app is approved. Without a page here, a link to
-  // /authorize crafted from someone else's connector flow would complete silently with Dustyn's GitHub
+  // /authorize crafted from someone else's connector flow would complete silently with the owner's GitHub
   // session (the MCP spec's "confused deputy" case). Since any redirect host or app scheme may be
   // registered, this page is also where the owner sees exactly where the code will go. The nonce
   // cookie stops a cross-site form post from skipping the page.
@@ -292,6 +292,9 @@ export async function approve(req: Request, deps: Deps): Promise<Response> {
   const gh = new URL("https://github.com/login/oauth/authorize");
   gh.searchParams.set("client_id", c.githubClientId);
   gh.searchParams.set("redirect_uri", `${c.publicBaseUrl}/github/callback`);
+  // Legacy OAuth App mode only (the original deployment): an OAuth App cannot be limited to one repository, so `repo`
+  // reaches every repository the signed-in account can; the connector itself only ever touches HAROLD_REPO. New
+  // deployments use GitHub App mode, whose app is installed on the Harold repository alone.
   gh.searchParams.set("scope", "repo");
   gh.searchParams.set("state", form.get("request")!);
   gh.searchParams.set("allow_signup", "false");

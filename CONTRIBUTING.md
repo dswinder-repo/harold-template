@@ -16,7 +16,7 @@ Open an issue with the **Bug report** form. Say what you did, what you expected 
 ## Propose a Change
 
 1. Fork this repository and make the change on a branch of your fork. Never make it in your own Harold repository, which holds your private content.
-2. Run the tests: `node --test tools/tests/*.test.js` for the starter's rules, and, for a change to the connector, `npm ci && npm test` in `connector/`'s source repository.
+2. Run the tests: `node --test tools/tests/*.test.js` for the starter's rules, and, for a change to the connector, `npm ci && npm test` in `connector/` (its unit tests, sign-in and filing included, are in `connector/test/unit/`; `connector/ARCHITECTURE.md` explains the two sign-in modes).
 3. Open a pull request against `main`. Say what the change does and why every Harold user needs it.
 
 Nothing reaches `main` except through a reviewed pull request. Changes to the documentation site are made separately; mention in your pull request if the docs would need to change too.

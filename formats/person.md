@@ -8,7 +8,7 @@ location:
 email:
 phone:
 website:
-region:        # e.g. a region of a country; mostly for investors
+region:        # e.g. a region of a country, where it matters
 investor_type: # VC | PE | Family Office | Angel | Strategic | Other, for investors
 priority:      # high | medium | low
 warmth:        # Hot | Warm | Lukewarm | Cold, tracked for going cold; blank = not tracked. Team and other internal people: always blank
@@ -62,15 +62,15 @@ Example:
 
 # Jane Doe
 
-**Partner** at [[Acme Ventures]] · Lisbon · Met through [[Sam Lee]], Oct 2026
+**Head of Operations** at [[Acme]] · Lisbon · Met through [[Sam Lee]], Oct 2026
 
 ## Who They Are
-Leads Acme's seed investments in southern Europe, mainly fintech and logistics. Prefers short written updates to calls.
+Runs Acme's warehouses and suppliers in southern Europe. Prefers short written updates to calls.
 
 ## Where Things Stand
-Reviewing the deck; promised a reply after Acme's partner meeting on 12 Dec. Next: the operator checks in on 15 Dec.
+Reviewing the proposal; promised a reply after Acme's planning meeting on 12 Dec. Next: the operator checks in on 15 Dec.
 
 ## Timeline
-- **2026-11-20** — First call: liked the market thesis, asked for unit economics ([[2026-11-20 Jane Doe First Call]]).
+- **2026-11-20** — First call: liked the plan, asked for a cost breakdown ([[2026-11-20 Jane Doe First Call]]).
 - **2026-10-30** — Intro from Sam Lee by email.
 -->
