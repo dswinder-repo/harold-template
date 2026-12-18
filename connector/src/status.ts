@@ -12,10 +12,6 @@ import {
 } from "./cards.js";
 import { prepare } from "./search.js";
 import { personalize, withAboutMe } from "./owner.js";
-import { deploymentMode } from "./appstore.js";
-
-/** The original deployment's field names for the owner's open desk questions (see status()). */
-export const LEGACY = { count: "waiting_on_dustyn", group: "decisions_waiting_on_dustyn" } as const;
 
 /** office/settings, with the About Me name (owner.ts ownerName) when the snapshot holds office/about-me.md. */
 export const settingsOf = (files: Files): Settings => withAboutMe(parseSettings(files.get("office/settings")), files.get("office/about-me.md"));
@@ -172,9 +168,6 @@ export function status(files: Files, today: string, sections?: string[], project
     const alerts = computeAlerts(live, people, today);
     const counts: Record<string, number> = alertCounts(alerts), decisions = alerts.filter(a => a.kind === "decision");
     const groups: Record<string, Alert[]> = { decisions_waiting_on_owner: decisions, tasks_overdue_or_due_within_2_days: alerts.filter(a => a.kind === "task"), follow_ups_past_their_date: alerts.filter(a => a.kind === "follow-up"), blocker_tasks_open_over_7_days: alerts.filter(a => a.kind === "blocker") };
-    // The original deployment (OAuth App mode) named these fields after its owner, and readers built on it may still
-    // look for them, so that mode sends them under the old names too. The new names are the ones to read.
-    if (deploymentMode() !== "github-app") { counts[LEGACY.count] = counts.waiting_on_owner; groups[LEGACY.group] = decisions; }
     out.alerts = { counts, total: alerts.length, groups };
   }
   if (want.has("cold")) { const c = goneCold(files, today, s); out.cold = { count: c.cold.length, undated: c.undated, thresholds_days: c.thresholds, people: c.cold }; }

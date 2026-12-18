@@ -8,7 +8,6 @@ import { ABOUT_ME, SETTINGS, caller, connectHarold, seedHarold, type Harness } f
 import { deploymentMode } from "../../src/appstore.js";
 import { _resetSettingsCache, ownerName, waitingOnNames, withAboutMe } from "../../src/owner.js";
 import { parseSettings } from "../../src/cards.js";
-import { LEGACY } from "../../src/status.js";
 
 let gh: FakeGithub, h: Harness, call: ReturnType<typeof caller>;
 beforeEach(async () => {
@@ -54,10 +53,11 @@ describe("the original deployment on its owner's own records", () => {
     expect(tools.find(t => t.name === "task_create")!.description).toMatch(/something Jordan must do/);
   });
 
-  it("harold_status sends the new field names, and the old ones too in this mode", async () => {
+  it("harold_status sends only the owner-neutral field names, in this mode too", async () => {
     const a = (await call("harold_status", { sections: ["alerts"] })).structuredContent!.alerts;
-    expect(a.counts.waiting_on_owner).toBe(a.counts[LEGACY.count]);
-    expect(a.groups.decisions_waiting_on_owner).toEqual(a.groups[LEGACY.group]);
+    expect(Object.keys(a.counts)).toContain("waiting_on_owner");
+    expect(Object.keys(a.groups)).toContain("decisions_waiting_on_owner");
+    expect(JSON.stringify(a)).not.toMatch(/waiting_on_(?!owner)/);
   });
 
   it("without a time zone in office/settings, dates are UTC and the start pack says so", async () => {

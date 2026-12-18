@@ -1,4 +1,3 @@
-import { LEGACY } from "../../src/status.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeGithub } from "./fakes.js";
 import { OWNER, setTestEnv } from "./env.js";
@@ -22,7 +21,7 @@ describe("harold_status", () => {
   });
   it("alerts: desk question, overdue and due-today tasks, a follow-up past its date and an old blocker, each with its source card", async () => {
     const a = (await call("harold_status", { sections: ["alerts"] })).structuredContent!.alerts;
-    expect(a.counts).toEqual({ overdue_tasks: 1, due_today: 1, follow_ups_past_due: 1, waiting_on_owner: 1, old_blockers: 1, [LEGACY.count]: 1 }); // the original deployment also sends its old field names
+    expect(a.counts).toEqual({ overdue_tasks: 1, due_today: 1, follow_ups_past_due: 1, waiting_on_owner: 1, old_blockers: 1 });
     const tasks = a.groups.tasks_overdue_or_due_within_2_days;
     expect(tasks.map((t: any) => [t.ref, t.state, t.days])).toEqual([["H-1", "overdue", 7], ["H-2", "due today", 0]]);
     expect(tasks[0].source).toBe("tasks/Call the bank.md");

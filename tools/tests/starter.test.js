@@ -99,6 +99,22 @@ test("the starter carries no one's content", () => {
   assert.deepStrictEqual(projects, ["projects/Example Project/Example Project.md"]);
 });
 
+// The starter ships mechanism only, so the original owner's first name appears nowhere but the LICENSE's copyright line
+// (the pattern is built from parts so this file does not match itself).
+test("the original owner's name appears only in the LICENSE", () => {
+  const NAME = new RegExp(["dus", "tyn"].join(""), "i");
+  const skip = p => p.startsWith(".git/") || p.includes("node_modules/") || p === "LICENSE";
+  const files = fs.readdirSync(ROOT, { recursive: true, withFileTypes: true }).filter(e => e.isFile())
+    .map(e => path.posix.join(path.relative(ROOT, e.parentPath ?? e.path).split(path.sep).join("/"), e.name)).filter(p => !skip(p));
+  const hits = [];
+  for (const p of files) {
+    let text; try { text = read(p); } catch { continue; }
+    if (NAME.test(p)) hits.push(p);
+    text.split("\n").forEach((line, i) => { if (NAME.test(line)) hits.push(`${p}:${i + 1}`); });
+  }
+  assert.deepStrictEqual(hits, []);
+});
+
 test("text files use LF line endings", () => {
   const crlf = [...RULES, "README.md", "vercel.json", "connector/ignore-build.sh"].filter(p => read(p).includes("\r\n"));
   assert.deepStrictEqual(crlf, []);
