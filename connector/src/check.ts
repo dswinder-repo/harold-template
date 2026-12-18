@@ -11,6 +11,7 @@ import {
 import { DEFAULT_BUDGETS, pageMeasure, pageSizeFindings, parseRules, recordType, runFilingChecks, stampFindings, statusLabels, waitingFindings, type Finding, type RecordType, type TaskLookup } from "./filing.js";
 import type { DirEntry, HaroldRepo, RepoFile } from "./github.js";
 import { settingsOf } from "./status.js";
+import { mapStatusFindings } from "./consistency.js";
 import { isMemoPath, memoFindings, memosIn, staleMemoMessages } from "./memos.js";
 import type { Snapshot } from "./snapshot.js";
 import { startOfDayInZone, todayInZone } from "./orientation.js";
@@ -148,7 +149,10 @@ export async function runCheck(repoAtHead: HaroldRepo, snap: Snapshot, o: { scop
   // 9. follow-through on new meeting notes and new contact cards
   for (const m of followThrough(files, changed, today)) add("follow_through", "warning", m);
 
-  // 10. memos waiting in an inbox for more than two days
+  // 10. the project map: an entry whose notes call it archived or deleted has a status line
+  if (changedPaths.has("office/projects.md")) for (const f of mapStatusFindings(files.get("office/projects.md") as string)) add(f.check, "warning", f.message, "office/projects.md");
+
+  // 11. memos waiting in an inbox for more than two days
   for (const m of staleMemoMessages(memosIn(files), o.now)) add("memo_age", "warning", m.message, m.path);
 
   return finish({ scope: o.scope ?? "day", today, since: sinceIso, commits_in_window: commits.length, changed_files: changed.length, format_checked: formatRuns, daily_notes_today: todays }, out);
@@ -222,6 +226,7 @@ export async function checkAll(files: Files, today: string) {
     if (type === "project") for (const f of stampFindings(text)) add(f.check, "problem", `${path}: ${f.message}`, path);
   }
   out.push(...mapFindings(files, projects));
+  if (files.has("office/projects.md")) for (const f of mapStatusFindings(files.get("office/projects.md") as string)) add(f.check, "warning", f.message, "office/projects.md");
   for (const [path, text] of files) if (isMemoPath(path)) for (const f of memoFindings(path, text)) add(f.check, f.check.startsWith("format_") ? "problem" : "warning", `${path}: ${f.message}`, path);
 
   const live = taskCards(files), open = openTasks(live);

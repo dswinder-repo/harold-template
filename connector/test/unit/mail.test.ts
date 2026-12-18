@@ -114,9 +114,11 @@ describe("memo_send", () => {
 });
 
 const DESK = "tasks/desk-question Which vendor.md";
+const DESK_BODY = "Why now: the order goes out Friday.\nBlocks: the build.\nRecommendation: Acme, cheaper.\nOptions: Acme (recommended) || Globex\nAsked by: Atlas : PM\nAsked: 2026-12-15T10:00Z\n";
 const deskCard = (extra: Record<string, string>) => {
   const t = gh.files.get(DESK)!;
-  return t.replace(/\n---\n/, `\n${Object.entries(extra).map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n`);
+  const withBody = /^Why now:/m.test(t) ? t : `${t.trimEnd()}\n\n${DESK_BODY}`;
+  return withBody.replace(/\n---\n/, `\n${Object.entries(extra).map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n`);
 };
 
 describe("answered_at and answer_seen on desk questions", () => {

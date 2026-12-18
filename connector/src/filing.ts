@@ -13,6 +13,7 @@
 import { NOTHING_WORDS } from "./text.js";
 import { isMemoPath, memoFindings } from "./memos.js";
 import { deskAnswerFindings } from "./desk.js";
+import { closedRefFindings, deskQuestionFindings, mapStatusFindings, nextStepFindings, orgTaskFindings } from "./consistency.js";
 import { normTaskStatus, parseSettings } from "./cards.js";
 import { GithubError, type HaroldRepo } from "./github.js";
 import { repoSettings, waitingOnNames } from "./owner.js";
@@ -469,7 +470,8 @@ export async function taskIdFindings(repo: HaroldRepo, path: string, text: strin
   return [{ check: "format_task_id", message: `task id ${id} is already used by ${clash.join(" and ")}: every task has its own number. Use task_create (the server assigns the next free number), or pick a number above the highest one in tasks/ and archive/tasks/` }];
 }
 
-export async function runFilingChecks(repo: HaroldRepo, w: WriteInput, now?: { lookup?: TaskLookup; uniqueTaskId?: boolean }): Promise<FilingResult> {
+/** strictDesk: an open desk question missing its body lines is refused (task_create, task_update) rather than warned about. */
+export async function runFilingChecks(repo: HaroldRepo, w: WriteInput, now?: { lookup?: TaskLookup; uniqueTaskId?: boolean; strictDesk?: boolean }): Promise<FilingResult> {
   const findings: Finding[] = [...attributionFindings(w.message)];
   const type = w.type ?? recordType(w.path);
   const blocks: Finding[] = [], warnings: Finding[] = [];
@@ -482,11 +484,15 @@ export async function runFilingChecks(repo: HaroldRepo, w: WriteInput, now?: { l
     if (cp(w.text) > budget) warnings.push({ check: "agents_budget", message: `AGENTS.md is ${cp(w.text).toLocaleString("en-US")} characters, over its budget of ${budget.toLocaleString("en-US")}: move detail into the playbook or role that owns it` });
   }
   if (isMemoPath(w.path)) findings.push(...memoFindings(w.path, w.text));
+  if (w.path === "office/projects.md") findings.push(...mapStatusFindings(w.text));
   if (!type) { split(findings); return { blocks, warnings }; }
 
   findings.push(...commonFindings(w.text, type));
   if (type === "task" && now?.uniqueTaskId) findings.push(...await taskIdFindings(repo, w.path, w.text));
-  if (type === "task") findings.push(...deskAnswerFindings(w.text));
+  if (type === "task") {
+    findings.push(...deskAnswerFindings(w.text), ...orgTaskFindings(w.text, await readOrNull(repo, "office/projects.md")));
+    findings.push(...deskQuestionFindings(w.text).map(f => (now?.strictDesk ? { ...f, check: "format_desk_question" } : f)));
+  }
   let rules: Rules | undefined;
   const tpl = TEMPLATE[type];
   if (tpl) {
@@ -522,7 +528,11 @@ export async function runFilingChecks(repo: HaroldRepo, w: WriteInput, now?: { l
         const cut = cutLines(old, w.text);
         if (cut.length) findings.push(...archiveFinding(w.path, lostLines(cut, await archivePool(repo, w.path))));
       }
-      if ((frontmatter(w.text)?.status ?? "").toLowerCase() !== "archived") findings.push(...await waitingFindings(w.text, (now?.lookup ?? taskLookup(repo)), waitingOnNames(await repoSettings(repo, parseSettings))));
+      if ((frontmatter(w.text)?.status ?? "").toLowerCase() !== "archived") {
+        const lookup = now?.lookup ?? taskLookup(repo);
+        findings.push(...await waitingFindings(w.text, lookup, waitingOnNames(await repoSettings(repo, parseSettings))));
+        findings.push(...await closedRefFindings(w.text, lookup), ...nextStepFindings(w.text));
+      }
     }
   }
   split(findings, rules);

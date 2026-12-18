@@ -46,7 +46,7 @@ async function atHead<T>(repo: HaroldRepo, what: string, attempt: (head: string,
 }
 
 async function checkCard(repo: HaroldRepo, path: string, text: string, message: string) {
-  const r = await runFilingChecks(repo, { path, text, message });
+  const r = await runFilingChecks(repo, { path, text, message }, { strictDesk: true });
   if (r.blocks.length) throw new Refused("filing", `Not written: ${path} does not meet Harold's filing rules (${r.blocks.length}). ${r.blocks.map((b, i) => `${i + 1}. ${b.message}`).join(" ")}`, { problems: r.blocks.map(b => ({ check: b.check, message: b.message })) });
   return r.warnings.map(w => w.message);
 }
