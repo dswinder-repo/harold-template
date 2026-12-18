@@ -86,11 +86,14 @@ export function cardsBranch(): string {
   return (process.env.HAROLD_CARDS_BRANCH || (deploymentMode() === "github-app" ? "main" : "cards")).trim();
 }
 
-export const COMMIT_AUTHOR = { name: "Harold (connector)", email: "dswinder@gmail.com" };
+/** The neutral commit address used when no owner address is known; never a person's. */
+export const FALLBACK_COMMIT_EMAIL = "harold-connector@users.noreply.github.com";
 
-/** Who commits: the original deployment's fixed author, or in GitHub App mode the owner's GitHub no-reply address. */
+/** Who commits: in the original deployment HAROLD_COMMIT_EMAIL, else the neutral address; in GitHub App mode the
+ *  owner's GitHub no-reply address once setup is stored, else the neutral address. */
 export function commitAuthor(): { name: string; email: string } {
-  if (deploymentMode() !== "github-app") return COMMIT_AUTHOR;
+  const name = "Harold (connector)";
+  if (deploymentMode() !== "github-app") return { name, email: (process.env.HAROLD_COMMIT_EMAIL || "").trim() || FALLBACK_COMMIT_EMAIL };
   const a = cachedAppConfig();
-  return a ? { name: "Harold (connector)", email: `${a.owner.id}+${a.owner.login}@users.noreply.github.com` } : { name: "Harold (connector)", email: "harold@users.noreply.github.com" };
+  return { name, email: a ? `${a.owner.id}+${a.owner.login}@users.noreply.github.com` : FALLBACK_COMMIT_EMAIL };
 }
