@@ -96,11 +96,11 @@ describe("playbook lines", () => {
     expect(t).toContain("Jordan says 'prep me for [event]'");
     expect(t).not.toContain("long aside");
   });
-  it("fit thirteen ~600-character descriptions under the ceiling, and any number of playbooks too", () => {
+  it("fit fourteen ~600-character descriptions under the ceiling, and any number of playbooks too", () => {
     const long = (i: number) => real(`playbook-${i}`, `Purpose sentence number ${i} that runs on for a while to fill space, and then some more words. Use when Jordan says 'thing ${i}', 'other thing', 'a third thing', when a related event happens on a weekday, when another playbook hands over material of type ${i}, after a restructure or migration, and on any correction to the records (an aside of reasonable length that explains more of the detail here). Always on.`);
-    const thirteen = buildInstructions(Array.from({ length: 13 }, (_, i) => long(i)));
-    expect(thirteen.length).toBeLessThanOrEqual(INSTRUCTIONS_MAX_CHARS);
-    expect(thirteen).toContain("- playbook-12: when Jordan says 'thing 12'");
+    const fourteen = buildInstructions(Array.from({ length: 14 }, (_, i) => long(i)));
+    expect(fourteen.length).toBeLessThanOrEqual(INSTRUCTIONS_MAX_CHARS);
+    expect(fourteen).toContain("- playbook-13: when Jordan says 'thing 13'");
     const many = buildInstructions(Array.from({ length: 60 }, (_, i) => long(i)));
     expect(many.length).toBeLessThanOrEqual(INSTRUCTIONS_MAX_CHARS);
     expect(many.startsWith(STATIC_INSTRUCTIONS)).toBe(true);
