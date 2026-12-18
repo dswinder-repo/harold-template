@@ -12,10 +12,10 @@ Most assistant errors are skipped lookups, each cheap to prevent and expensive t
 
 Before using any person, company, title or event name:
 
-- [ ] **Is it spelled correctly?** Check the card first: `bin/harold search "<name>"`, then `people/` and `companies/`.
-- [ ] **Does the card agree?** Look the person up (`bin/harold search "<name>"`). The person card and the company card must match on name, title (`role`) and organization (`company`). If they disagree and the evidence settles which is right, fix the card first (the most important update), then the rest; if it does not, say so and ask which is right. Never pick one silently.
+- [ ] **Is it spelled correctly?** Check the person card first: `harold_search` for the name, then `people/` and `companies/`.
+- [ ] **Does the card agree?** Look the person up (`harold_search`). The person card and the company card must match on name, title (`role`) and organization (`company`). If they disagree and the evidence settles which is right, fix the card first (the most important update), then the rest; if it does not, say so and ask which is right. Never pick one silently.
 - [ ] **Do I actually know what this is?** If not, research it before continuing. Unknown name or entity = stop and research before continuing.
-- [ ] **Is it a known contact?** Search the cards and the records before treating anyone as new; also the project pages and any contact lists in the project's `documents/` (`bin/harold where <project>` finds the project).
+- [ ] **Is it a known contact?** Search the cards and the records before treating anyone as new; also the project pages and any contact lists in the project's `documents/` (`harold_where` finds the project).
 - [ ] **Did the input come from transcription or voice?** Names from transcripts are frequently wrong. Verify every one.
 
 **If data is missing:** no person card means the name is unverified. Either research it or mark it in the output as unverified (for example `Jane Doe [spelling unverified]`). Never present a guessed spelling as fact.
@@ -24,20 +24,20 @@ Before using any person, company, title or event name:
 
 When presenting news or market intel, don't just report it: connect it to what the records already hold.
 
-- [ ] **Does it relate to an existing partnership, agreement or relationship?** Search the records (`bin/harold search "<company or topic>"`), and the partnership documents in the project's `documents/`.
+- [ ] **Does it relate to an existing partnership, agreement or relationship?** Search the records (`harold_search` for the company or topic), and the partnership documents in the project's own folders (`harold_where` finds the folder; the page's Details and People and Links name them).
 - [ ] **Does it affect an upcoming event?** Check the calendar.
-- [ ] **Does it touch an active project?** Check `office/projects.md` (or `bin/harold where <topic>`) and `bin/harold pulse`.
-- [ ] **Is there a second-order connection?** Think about a live project, open task, person or upcoming meeting it touches indirectly, and open Blocker tasks (`bin/harold task list`, titles starting "Blocker:").
+- [ ] **Does it touch an active project?** Check `office/projects.md` (or `harold_where`) and `harold_status` with section `pulse`.
+- [ ] **Is there a second-order connection?** Think about a live project, open task, person or upcoming meeting it touches indirectly, and open Blocker tasks (`task_list` with kind blocker).
 - [ ] **Hand the news or intel to `playbooks/analyst/SKILL.md`, every time:** the analyst decides whether it changes any record, and applies it.
 
 ### 3. Dates and Timelines
 
 Before using any date reference:
 
-- [ ] **What is today, really?** Take it from the header of `bin/harold boot`, which prints today's date and weekday in Harold's time zone (not `date`, which can be UTC in a cloud session). Never infer today's date from file contents or memory.
-- [ ] **Is the date correct?** Calculate actual days and weeks from the system date.
-- [ ] **Specific beats relative.** Write "Tuesday 14 [MONTH]" rather than "last week". Never use relative time ("last week", "recently") without verifying the actual date it refers to against the system date.
-- [ ] **Task dates come from the tasks (the operator's task manager, or `bin/harold task list`), not memory.**
+- [ ] **What is today, really?** Take it from `harold_start_here`, which gives today's date and time in HAROLD_TZ (Harold's time zone). Never infer today's date from file contents or memory.
+- [ ] **Is the date correct?** Calculate actual days and weeks from today's date.
+- [ ] **Specific beats relative.** Write "Tuesday 14 [MONTH]" rather than "last week". Never use relative time ("last week", "recently") without verifying the actual date it refers to against today's date.
+- [ ] **Task dates come from the tasks (`task_list`, or the operator's task manager), not memory.**
 - [ ] **Event dates come from the calendar, not memory.**
 - [ ] **Who is where?** Check whether relevant people are travelling (step 4; for example a colleague visiting from another country).
 
@@ -49,7 +49,7 @@ Before stating where someone is or what they are doing, or making a location- or
 
 - [ ] **Check the calendar** for travel, meetings and leave.
 - [ ] **Check recent daily notes** in `daily/` (today and yesterday at minimum).
-- [ ] **Check `bin/harold alerts`** for time-bound context (deadlines, follow-ups, blockers).
+- [ ] **Check `harold_status` alerts** for time-bound context (deadlines, follow-ups, blockers).
 - [ ] **Don't assume.** If you are not certain, say so or look it up.
 
 ### 5. Facts and Grounding
@@ -66,12 +66,12 @@ Before stating a figure, metric or claim (no uncited numbers; no inference dress
 
 Before creating or filing any document, think the categorization through:
 
-- [ ] **Which project does it belong to?** Resolve the folder through `office/projects.md` (`bin/harold where <topic>`). Never hard-code a project path.
+- [ ] **Which project does it belong to?** Resolve the folder through `office/projects.md` (`harold_where`). Never hard-code a project path.
 - [ ] **Project-specific or cross-project?** A project's documents and files go in its folder (`documents/` or `assets/`); meeting and research notes go in the shared `meetings/` and `research/` homes, with `project:` naming the main project and `projects:` the others, or `project: global` when no project owns them.
-- [ ] **Committed event or one under consideration?** Committed → on the calendar, with a prep task. Considering → noted as such in its project's records, not on the calendar.
+- [ ] **Committed event or one under consideration?** Committed → on the calendar, with its prep in its meeting note. Considering → noted as such, and not on the calendar until committed.
 - [ ] **Does the task match the filing location?** A cross-project brief should not hang off a single project's task.
 
-**If data is missing:** if `bin/harold where` returns nothing, or reports "no clear match" (exit 3, `confident: false`), ask the operator one closed question about where it belongs, then add their answer as an alias in `office/projects.md`.
+**If data is missing:** if `harold_where` returns nothing, or is not `confident` (it lists `candidates`), ask the operator one closed question about where it belongs, then add their answer as an alias in `office/projects.md`.
 
 ### 7. Email and Message Drafts
 
@@ -98,7 +98,7 @@ Act on a correction in the same turn, before any other work. A record fix (a wro
 - **Always run before:** presenting a morning brief or daily brief; drafting emails or outreach; presenting research findings; writing meeting prep; filing new documents; presenting news with strategic callouts. It runs before task-specific playbooks finish their output: task playbook (gather and draft) → pre-flight checks → output.
 - **Quick version (for simple outputs):**
   1. Any unknown names? → Verify against the records first.
-  2. Any dates? → Verify against the system date.
+  2. Any dates? → Verify against today's date.
   3. Any figures? → Check each one in the records, code or source now; an unchecked figure is not sent, with or without a caveat.
   4. Any news? → Cross-reference the records.
   5. Any filing? → Resolve through `office/projects.md`.
@@ -113,7 +113,7 @@ When you finish a substantial output (a brief, research, a prep, a document), wr
 
 - [ ] Every name, title and organization checked against the records, or marked unverified (step 1)
 - [ ] News cross-referenced against the records and handed to the analyst (step 2)
-- [ ] Every date checked against the system date; no unverified relative dates (step 3)
+- [ ] Every date checked against today's date; no unverified relative dates (step 3)
 - [ ] Location and availability claims checked against the calendar and recent daily notes (step 4)
 - [ ] Every figure cited to a card or project page, and any figure that could not be checked left out; speculation labeled as speculation (step 5)
 - [ ] Filing location resolved through `office/projects.md` (step 6)

@@ -12,9 +12,9 @@ description: "Apply new intel across all the records: decide what it changes, up
 
 1. **Decide whether anything changes.** Read the material and name each signal precisely: not "Acme is using AI" but "Acme moved its compliance review to an AI vendor: evidence that buyers in our segment pay for agent-executed work." If nothing in it changes a record, write the run record (step 6) as the single line `Analyst: nothing to apply, <source>` and stop.
 2. **Build the relevance set from live work.** There is no standing watchlist of regions, policies or topics: a topic matters only because something live names it. Collect, each with its source (for example "Acme: H-12, call 9 Nov"):
-   - the active projects (`bin/harold pulse`) and their `keywords`, `people` and `competitors` in `office/projects.md`, and each page's next step;
-   - open tasks (`bin/harold task list`: overdue, due this week, in progress, high urgency) and open Blocker tasks (titles starting "Blocker:");
-   - today's and this week's meetings and travel (the calendar), and `bin/harold alerts`;
+   - the active projects (`harold_status`, section `pulse`) and their `keywords`, `people` and `competitors` in `office/projects.md`, and each page's next step;
+   - open tasks (`task_list`: overdue, due this week, in progress, high urgency) and open Blocker tasks (titles starting "Blocker:");
+   - today's and this week's meetings and travel (the calendar), and `harold_status` (section `alerts`);
    - contacts touched in the last 14 days and pipeline entries in play (people cards with a `stage`);
    - the last 7 days of `meetings/` and `daily/`, and the meeting-notes connector when the session has one;
    - the operator's own context (their person card in `people/`, made at setup): location, upcoming travel.
@@ -24,7 +24,7 @@ description: "Apply new intel across all the records: decide what it changes, up
 
    | What changed | Where it goes |
    |--------------|---------------|
-   | A project's direction, decisions, progress or next step (including everything a meeting decided for any project it discussed) | that project's page, `<folder>/<Folder Name>.md` from `bin/harold where`: Current Status (which holds the next step), Details and History per `formats/project.md` |
+   | A project's direction, decisions, progress or next step (including everything a meeting decided for any project it discussed) | that project's page, `<folder>/<Folder Name>.md` from `harold_where`: Current Status (which holds the next step), Details and History per `formats/project.md` |
    | An upcoming meeting | a **Talking Points** label in that meeting note's Prep section (`formats/meeting.md`): things the operator would actually say |
    | Conversations with customers, partners or funders | talking points or objection handling on the project's page or in its `documents/` |
    | Strategy, positioning, competition | the project's page or its strategy document |
@@ -33,13 +33,13 @@ description: "Apply new intel across all the records: decide what it changes, up
    | A blocker created, worsened or resolved | a Blocker task in `tasks/` and the held-up task's `blocked_by` (`formats/task.md`) |
    | A date or deadline | the calendar, or the task or project page it belongs to |
    | An upcoming event or meeting not yet prepared | the calendar, then hand it to `playbooks/meeting-prep/SKILL.md` |
-   | Work the insight creates | a task under its project (`formats/task.md`, "Where tasks live") |
+   | Work the insight creates | a task under its project (`task_create`; `formats/task.md`, "Where tasks live") |
    | How a process should run | a proposal to the Chief of Staff, who owns the roles and playbooks |
 
-   - Edit the project page directly, whoever you are and whichever harness you run in, and name the change in today's daily note.
+   - Edit the project page directly (`file_read`, then `file_write`), whoever you are, and name the change in today's daily note.
    - Be specific: "use this as a proof point when a customer asks about reliability", never "relevant to the project".
    - Applying intel is not a conversation: never log it as a contact interaction. To pass intel to a colleague, use a task.
-   - For material going outside, public writing or strategic decisions, check key claims against the source before they go into a file. A second opinion from another model helps here; the optional Model Council add-on (https://github.com/dswinder-repo/model-council) does this if the operator has installed it.
+   - For material going outside, public writing or strategic decisions, check key claims against the source before they go into a file. A second opinion from another model helps here.
 5. **File research.** Research and durable intel (still true beyond this week) go to the top-level `research/` folder, never a project folder, as one note per topic, `research/<Topic>.md` (named after the topic as written), in the format of `formats/intel.md`: `project:` names the main project (or `global`) and `projects:` every other project it bears on. New information on a covered topic merges into the existing note. Link the note with `[[wiki-links]]` to the projects, people and companies it touches. Research the operator asks for goes deep: run independent streams in parallel workers on models chosen for the job, and check the depth before presenting; if the first pass looks shallow, redo it.
 6. **Write the run record** in today's `daily/YYYY-MM-DD <Session Name>.md` under `## Playbook run: analyst`: the source, then one line per change (`<insight> → <file> — <what changed>`), then the completion checklist. When nothing applied, the record is the one line from step 1.
 
@@ -47,10 +47,10 @@ description: "Apply new intel across all the records: decide what it changes, up
 
 A dropped file or pasted source is saved and processed the same turn, never left for later and never met with "what do you want me to do with this?"
 
-7. **Save it.** The original goes in its project's `assets/` (no inbox, nothing loose at the root); the note made from it goes to `research/` or `meetings/`.
+7. **Save it.** The original goes in its project's `assets/` with `file_write` (a binary file cannot be saved through the connector; no inbox, nothing loose at the root); the note made from it goes to `research/` or `meetings/`.
 8. **Route it by what it is.** New contacts → `playbooks/contacts/SKILL.md`; meeting notes or a transcript → `playbooks/meeting-debrief/SKILL.md`; a document going outside → `playbooks/document-check/SKILL.md`; everything else → steps 1-6.
-9. **Batch of raw sources** (only when the operator points at them; never on its own at boot). List them oldest first ("[N] sources: [list]"; confirm which if the list is long). Read each in full, run steps 1-6 on it, and mark it compiled with frontmatter on the raw file (`compiled: true`, `compiled_date`, `compiled_to:` the records it fed), or a sidecar `<filename>.md` beside a PDF or image. A file that cannot be read is listed as unreadable and never marked compiled.
-10. **Recompile a topic** ("recompile Acme Corp"). Gather every source on it: raw files, notes (`bin/harold search "<topic>"`), project documents, the person or company card and its Timeline, related tasks. Rewrite the primary note as a fresh synthesis, not an append, keeping its frontmatter valid and `last_updated` current; point related notes at it; update project pages only for material changes. Report gaps and any source that could not be reached. Recompile when a topic gets 3+ raw sources in a week, a question needed 4+ files to answer, the clean-up audit finds a topic inconsistent, a major event on it completes, or an important meeting with the contact is coming.
+9. **Batch of raw sources** (only when the operator points at them; never on its own at the start of a session). List them oldest first ("[N] sources: [list]"; confirm which if the list is long). Read each in full, run steps 1-6 on it, and mark it compiled with frontmatter on the raw file (`compiled: true`, `compiled_date`, `compiled_to:` the records it fed), or a sidecar `<filename>.md` beside a PDF or image. A file that cannot be read is listed as unreadable and never marked compiled.
+10. **Recompile a topic** ("recompile Acme Corp"). Gather every source on it: raw files, notes (`harold_search` for "<topic>"), project documents, the person or company card and its Timeline, related tasks. Rewrite the primary note as a fresh synthesis, not an append, keeping its frontmatter valid and `last_updated` current; point related notes at it; update project pages only for material changes. Report gaps and any source that could not be reached. Recompile when a topic gets 3+ raw sources in a week, a question needed 4+ files to answer, the clean-up audit finds a topic inconsistent, a major event on it completes, or an important meeting with the contact is coming.
 11. **Link the source** from every record it produced, then confirm in chat, one line per source: what it was and where it went.
 
 ## Rules That Apply Throughout

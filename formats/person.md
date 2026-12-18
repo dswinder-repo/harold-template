@@ -54,8 +54,8 @@ Sections, in this order:
 - Related: one line each, with a few words on why; no duplicates; projects and companies included.
 
 Frontmatter carries the contact facts (warmth, stage, last_contact, next_followup, company, projects); the Timeline
-carries the touchpoints. Warmth: anyone with a warmth is tracked for going cold (bin/harold cold); no
-warmth means not tracked; team members and other internal people get no warmth. One card per person: never a separate "dossier" or second card. Longer research on a person goes in a research note
+carries the touchpoints. Warmth: anyone with a warmth is tracked for going cold (`harold_status`, section `cold`); no
+warmth means not tracked; team members and other internal people get no warmth. One card per person: never a separate "dossier" or second card. Longer research on a person goes in an intel note
 linked from Related. Whole card: aim for under 50 lines.
 
 Example:

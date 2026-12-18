@@ -10,22 +10,22 @@ body:
     id: what-happened
     attributes:
       label: What happened
-      description: What you ran, what you expected, and what happened instead.
+      description: What you asked or did, what you expected, and what happened instead.
     validations:
       required: true
   - type: input
-    id: harness
+    id: app
     attributes:
-      label: Harness and model
-      description: The harness you ran Harold in (for example Codex, Antigravity, Grok Build, Claude Code), and the model if you know it.
+      label: App and model
+      description: The app you used Harold in (for example Claude, ChatGPT, Codex, Gemini, Antigravity, Grok, Grok Build), and the model if you know it.
   - type: input
     id: version
     attributes:
       label: Starter version
-      description: The commit in tools/upstream.json, or the date you copied the starter.
+      description: The date you deployed Harold, or the commit your Harold repository started from.
   - type: textarea
-    id: check
+    id: message
     attributes:
-      label: Output of bin/harold check
-      description: With anything private removed.
+      label: What Harold said
+      description: The connector's message or what harold_check listed, with anything private removed.
       render: text

@@ -14,11 +14,11 @@ When editing **any** of the files below, check the cascade column. If the field 
 
 | Field | Authoritative Source | Also Appears In | Cascade |
 |-------|---------------------|-----------------|---------|
-| Active blocker list | open Blocker task cards in `tasks/` (titled "Blocker: waiting on X for Y") | the `blocked_by` line of each task it holds up | Edit the Blocker card first, then set `blocked_by` on the tasks it holds up (`bin/harold task create|update --blocked-by H-n`) → `bin/harold alerts` lists it once it is over 7 days |
-| Blocker age (days) | the Blocker task's `created` date | `bin/harold alerts` | Worked out from `created` each time; nothing is stored |
-| Blocker resolution | the Blocker task (done or cancelled) | `blocked_by` on the tasks | `bin/harold task done <ref>` on the Blocker card; a closed task blocks nothing, so the alert drops out by itself; then clear `blocked_by` on the tasks it held up, in the same turn (`bin/harold task update <ref> --blocked-by none`) |
+| Active blocker list | open Blocker task cards in `tasks/` (titled "Blocker: waiting on X for Y") | the `blocked_by` line of each task it holds up | Edit the Blocker card first, then set `blocked_by` on the tasks it holds up (`task_create` or `task_update` with `blocked_by`) → `harold_status`'s alerts list it once it is over 7 days |
+| Blocker age (days) | the Blocker task's `created` date | `harold_status`'s alerts | Worked out from `created` each time; nothing is stored |
+| Blocker resolution | the Blocker task (done or canceled) | `blocked_by` on the tasks | `task_update` with status done on the Blocker card; a closed task blocks nothing, so the alert drops out by itself; then clear `blocked_by` on the tasks it held up, in the same turn (`task_update` with `blocked_by` empty) |
 
-**Validation rule:** `blocked_by` names an existing task (H-n), never the task itself; `bin/harold check` warns when it does not.
+**Validation rule:** `blocked_by` names an existing open task (H-n), never the task itself; `task_create` and `task_update` refuse one that does not.
 
 ---
 
@@ -27,10 +27,10 @@ When editing **any** of the files below, check the cascade column. If the field 
 | Field | Authoritative Source | Also Appears In | Cascade |
 |-------|---------------------|-----------------|---------|
 | Upcoming events | the calendar (connector) | the morning brief | The calendar is the source → the morning brief flags proximity |
-| Event prep status | the meeting note's Prep section (the prep task is simply open or done) | the morning brief | If the prep task is open or missing and the event is <10 days out, the `meeting-prep` playbook fires |
-| Event debrief status | the event's debrief task (due two days after the event, `playbooks/meeting-prep/SKILL.md`) | the morning brief | If the event is over and the debrief task is past its due date, the brief offers the debrief |
+| Event prep status | the meeting note's Prep section, and the project page | the morning brief | If the event is <10 days out and its meeting note has no completed prep, the `meeting-prep` playbook fires |
+| Event debrief status | the meeting note (debriefed or not) | the morning brief | If the event is over and its meeting note has no debrief after 3 days, the brief offers the debrief |
 
-**Validation rule:** No ended event should have a debrief task still open past its due date.
+**Validation rule:** No ended event should go more than 3 days without a debrief in its meeting note. Prep and debriefs are agent work, never tasks.
 
 ---
 
@@ -60,20 +60,20 @@ When editing **any** of the files below, check the cascade column. If the field 
 
 | Field | Authoritative Source | Also Appears In | Cascade |
 |-------|---------------------|-----------------|---------|
-| Task completion | the task (in the operator's task manager if they use one, otherwise its card, `H-n`) | `bin/harold pulse` | The task is the single source of truth |
+| Task completion | the task (in the operator's task manager if they use one, otherwise its card, `H-n`) | `harold_status`'s pulse | The task is the single source of truth |
 | Project deadlines | the project's page and its tasks | the calendar (if event-based) | The page and the tasks are authoritative for project-level deadlines → cascade to events if date-specific |
-| Priority/focus areas | the project pages (`bin/harold pulse` shows each next step) | the morning brief | The project pages are authoritative |
+| Priority/focus areas | the project pages (`harold_status`'s pulse shows each next step) | the morning brief | The project pages are authoritative |
 
 ---
 
 ## Alerts (Worked Out, Never Saved)
 
-`bin/harold alerts` works alerts out from the cards each time; no file holds them. Everything in it traces to a card:
+`harold_status` (section `alerts`) works alerts out from the cards each time; no file holds them. Everything in it traces to a card:
 
 | Alert | Source | Rule |
 |-------|--------|------|
 | Task overdue or due within 2 days | `tasks/` | open task with a `due` date on or before today + 2 |
-| Decision waiting on the operator | `tasks/` | open task titled `[question]` |
+| Decision waiting on the operator | `tasks/` | open task titled `[desk-question]` |
 | Follow-up past its date | `people/` | `next_followup` before today, person not archived |
 | Blocker open over 7 days | `tasks/` | open Blocker task created more than 7 days ago, with the tasks whose `blocked_by` names it |
 
@@ -85,8 +85,8 @@ Judgement items (calendar clashes, risks, intel) live in the morning brief, writ
 
 When you edit... | Also update...
 --- | ---
-Blocker task — add/clear blocker | → `blocked_by` on the tasks it holds up (`bin/harold task update <ref> --blocked-by H-n`)
-the calendar — add/complete event | → prep and debrief tasks, project page if project-specific
+Blocker task — add/clear blocker | → `blocked_by` on the tasks it holds up (`task_update` with `blocked_by`)
+the calendar — add/complete event | → the meeting note's prep, project page if project-specific
 person or company card — add/change contact | → Relevant project page
 project page — change deadline or priority | → the calendar if date-specific
 New spelling error found | → Fix all files → add to `research/Terminology.md`

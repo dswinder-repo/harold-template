@@ -1,9 +1,9 @@
 ---
 tags: [project]
-status:               # blank or archived; autonomous is set only in office/projects.md, never here. Pulse reads archived here (as in the project map) and never judges those projects; active or quiet is worked out from the manager and recent activity, never set by hand; a project on hold says so in Current Status
-type:                 # organisation | venture | workstream | personal | tool
+status: active        # active | archived; autonomous is set only in office/projects.md, never here. Pulse reads archived here (as in the project map) and never judges those projects; active or quiet is worked out from the manager and recent activity, never set by hand; a project on hold says so in Current Status
+type:                 # organization | venture | workstream | personal | tool
 parent:               # name of the parent project or organization, if any
-folder: {{path/relative/to/repository}}
+folder: {{path/relative/to/the/repository}}
 owner: the operator
 manager:              # session id of the project's manager, e.g. session_...; blank when none
 aliases: []
@@ -64,8 +64,8 @@ Sections, in this order, and nothing else:
   there are more or fewer than seven bullets). "Paused work" says what the last manager left
   mid-way and where to pick it up, so a new manager starts from it. REPLACED WHOLE by every heartbeat, with a fresh
   "_Updated" stamp; never a second status block, never dated sub-sections, never a bullet of dated progress ("Merged
-  9 Dec ...", "Decided ...": that goes to the day's History line). Close-out sends back a session whose change appends. "Waiting on the operator" carries every open question for them, each
-  naming its open task card by number (H-123; close-out checks the task exists and is open); when they
+  9 Dec ...", "Decided ...": that goes to the day's History line). The connector refuses a write that appends. "Waiting on the operator" carries every open question for them,
+  each naming its open task card by number (H-123; the connector checks the task exists and is open); when they
   answer, the answer goes where it belongs (Details, or the day's History line) and the item leaves this list.
 - Details: how the project works now (scope, design, terms, money, roles, rules), under 3-8 ### topic headings,
   in plain sentences. Each fact once, rewritten in place when it changes (the old version goes to the archive
@@ -88,15 +88,15 @@ Not on the page: test numbers, commit hashes, session IDs (other than `manager:`
 120 lines.
 
 Budgets: characters are what count, since a page packed into long lines passes a line count.
-bin/harold-format-check measures each page against them (the numbers are set under "size_budgets" → "project_page"
-in tools/jobs/housekeeping.json; change them there to suit you). Close-out checks a page the session changed. It sends
-the session back to fix it, after the work is saved and pushed, when Current Status is not exactly the seven bullets or
-was appended to, when a section is 50% over its budget (Current Status over 1,400 characters, Details over 9,000, the
-page over 18,000), or when lines were cut from the page (outside Current Status) without first being copied word for
-word to the project folder's archive/<Project> YYYY-MM.md, or into the document in its documents/ folder the text now
-belongs to: archive before cutting. Near
-the budget (900, 6,000 and 12,000) it only warns. Which findings block is set under "close_checks" in the same file.
-The clean-up audit runs `bin/harold check --project-pages` over every active page and has any page over budget
+The connector measures each page against them (the numbers are set under "size_budgets" → "project_page"
+in tools/jobs/housekeeping.json) on every write. It refuses the write, with code `filing` and what to fix,
+when Current Status is not exactly the seven bullets or was appended to, when a
+section is 50% over its budget (Current Status over 1,400 characters, Details over 9,000, the page over 18,000), or
+when lines were cut from the page (outside Current Status) without first being copied word for word to
+the project folder's archive/<Project> YYYY-MM.md, or into the document in its documents/ folder the text now belongs
+to: archive before cutting. Near the
+budget (900, 6,000 and 12,000) it only warns. Which findings block is set under "close_checks" in the same file.
+The clean-up audit runs `harold_check` with `scope: "project-pages"` over every active page and has any page over budget
 rewritten to this format.
 
 Example:

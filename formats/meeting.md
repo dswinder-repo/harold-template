@@ -32,7 +32,8 @@ One note per meeting or event, in `meetings/`, named as written with the meeting
 (for example `2026-12-04 Northwind Pricing Call.md`; unique: on a collision add a clarifying word, never overwrite). A meeting is one record from prep to debrief: meeting prep creates the note with
 a Prep section before the meeting, and the debrief fills in the same note afterwards. A second debrief, transcript or
 follow-up email about the same meeting is merged into this note, never a new one. Before the debrief, Summary says why
-the meeting is happening and what the operator wants from it, and Action Items holds the prep and debrief tasks.
+the meeting is happening and what the operator wants from it. Prep and debrief are agent work, never tasks: the Prep
+section's Prep status says how far the prep has got, and the filled-in note shows the debrief is done.
 
 Sections and length: Summary 2-3 sentences; Action Items; Key Points up to about 15 bullets (what was agreed is an
 ordinary point, saying who agreed it), grouped under bold topic labels if there are several; Related. Whole note under about 80
@@ -76,7 +77,7 @@ with their source) and **Lessons for Next Time** (what worked, what to do differ
 
 Action Items: one line per commitment, each with its task ID once the task exists (created automatically, never
 on request); a follow-up on someone else's promise is also a task. An idea that is not a commitment is marked
-"(no task: an idea, not a commitment)". A task URL works in place of the ID. bin/harold close warns about an item
+"(no task: an idea, not a commitment)". A task URL works in place of the ID. `harold_check` lists an item
 with neither. Ticked ([x]) in place when done.
 
 Updated in place: corrections rewrite the line they correct; later facts go in Key Points; the people's and

@@ -1,6 +1,6 @@
 ---
 tags: [project]
-status:
+status: active
 type: workstream
 parent:
 folder: projects/Example Project

@@ -38,20 +38,3 @@ npm-debug.log*
 *.webm
 *.zip
 *.dmg
-
-# Local-only harness state
-.claude/settings.local.json
-.claude/worktrees/
-**/.claude/worktrees/
-
-# Run state and generated files (bin/harold writes these)
-office/logs/.sessions/
-office/logs/.brief-job.json
-office/logs/.brief-context.md
-office/logs/.housekeeping-job.json
-office/logs/.housekeeping-context.md
-office/logs/.last-boot
-office/logs/*.tmp-*
-tools/index/search.db*
-tools/index/graph.json
-

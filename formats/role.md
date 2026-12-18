@@ -32,7 +32,7 @@ work any role does (a debrief, a contact, a brief) belongs in a playbook, which 
 
 - Title: `# Role: <Title>`. There are no Purpose or Trigger lines and no dated history: a role says what to do, and
   history goes in the daily note.
-- Who This Role Is: the identity in a few sentences: its place in the management layer, the session name it boots
+- Who This Role Is: the identity in a few sentences: its place in the management layer, the session name it runs
   under, who starts it, and its limits.
 - What It Owns: what this role keeps current and answers for, one line each.
 - Steps: the role's duties in the order it does them, grouped under `### 1. <Duty>` headings, each step naming the
@@ -42,6 +42,6 @@ work any role does (a debrief, a contact, a brief) belongs in a playbook, which 
 - Sections are titled exactly as above, in Title Case. Extra `##` sections (a launch brief, a section for the operator's own
   setup) are allowed but warned about, so they stay rare. About 200 lines at most.
 - Only the Chief of Staff edits roles (`AGENTS.md`, "Harold changes only when the operator decides"). When a new or changed role
-  is missing a section or has them out of order, close sends the session back to fix it (after saving); anything
+  is missing a section or has them out of order, the connector refuses the write (code `filing`) until it is fixed; anything
   else it only warns about.
 -->

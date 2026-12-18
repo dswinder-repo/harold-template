@@ -22,7 +22,7 @@ Used by the clean-up audit, Step 13, written into `daily/YYYY-MM-DD Full Audit.m
 | Records hygiene | OK / Warn / Fail | [n] | [brief] |
 | Card consistency | OK / Warn / Fail / Skipped | [n] | [brief] |
 | Size budgets (Step 11) | OK / Warn | [n files over budget] | [moved or listed] |
-| Project records (Step 11a) | OK / Warn | [pages over budget] | before → after: [each page's measures from `bin/harold check --project-pages`]; [pages tidied, pages handed to their managers, entries archived] |
+| Project records (Step 11a) | OK / Warn | [pages over budget] | before → after: [each page's measures from `harold_check` with `scope: "project-pages"`]; [pages tidied, pages handed to their managers, entries archived] |
 | Fix list | OK / Warn | [n open] | [oldest] |
 | Role and playbook review (Step 12a) | OK / Warn | [n] | [merged, retired, flagged: one plain line each] |
 | Loose sources | [n] moved | | |
