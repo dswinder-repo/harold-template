@@ -89,10 +89,10 @@ export const num = (s: Settings, k: string, d: number) => { const v = Number(s[k
 
 export const PRIORITIES = ["high", "medium", "low"];
 export const TASK_OPEN = ["open", "in progress"];
-/** The task statuses Harold writes and advertises (American spelling). */
+/** The task statuses Harold writes and advertises. */
 export const TASK_STATUSES = ["open", "in progress", "done", "canceled"] as const;
 /** A task status as written on a card or given by a caller, normalized: lower case, spaces for underscores, and the
- *  British "cancelled" read as "canceled", so cards written before the spelling change stay closed. */
+ *  older spelling "cancelled" read as "canceled", so older cards stay closed. */
 export const normTaskStatus = (s: unknown) => { const v = String(s ?? "").toLowerCase().replace(/_/g, " ").trim(); return v === "cancelled" ? "canceled" : v; };
 export const TASK_GROUPS = ["Overdue", "Due today", "Due this week", "In progress", "Later or undated"] as const;
 const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };

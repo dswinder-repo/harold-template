@@ -29,3 +29,7 @@ export function isProbablyBinary(buf: Uint8Array): boolean {
 }
 
 export const BINARY_EXT = /\.(png|jpe?g|gif|webp|heic|ico|pdf|zip|gz|tgz|dmg|mp[34]|mov|webm|wav|m4a|xlsx?|docx?|pptx?|key|numbers|pages|sqlite|db|woff2?|ttf|otf|eot|psd|ai|sketch|fig|bin|exe|so|dylib|class|jar|pyc)$/i;
+
+/** "Nothing" as a value's first word, in the languages records are commonly written in (English, Spanish, French,
+ *  German, Italian, Portuguese), so "Waiting on ...: nada" or "Just finished: rien" reads as empty, not as an item. */
+export const NOTHING_WORDS = "nothing|none|nada|ninguno|ninguna|rien|aucun|aucune|néant|nichts|keine|keiner|niente|nessuno|nessuna|nenhum|nenhuma";

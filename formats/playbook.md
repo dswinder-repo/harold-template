@@ -45,7 +45,7 @@ the Harold connector's standing note, on every turn, and `harold_start_here` lis
 - Rules That Apply Throughout: rules that hold across every step, including what happens when data is missing.
 - What Done Looks Like: the end state in plain words, so the agent knows when to stop.
 - Completion Checklist: one checkable line per step or rule, each naming the step it checks.
-- Sections are titled exactly as above, in Title Case. Extra `##` sections are allowed where a playbook needs them (a
+- Sections are titled exactly as above, whatever language the prose is in. Extra `##` sections are allowed where a playbook needs them (a
   template it fills in, a reference table) but are warned about, so they stay rare.
 - About 250 lines at most; detail beyond that goes to a reference file in the playbook's own folder, linked.
 - A new playbook is proposed to the operator first and written only on their yes (`AGENTS.md`, "Harold changes only when the operator decides").

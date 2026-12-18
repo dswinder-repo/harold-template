@@ -4,6 +4,7 @@
 // Git commit history is not counted as project activity (the connector reads one snapshot, not a clone with history). A project's page "_Updated" stamp, its notes, its meetings and its tasks
 // due within the window still count, and a manager on the page still makes a project active.
 
+import { NOTHING_WORDS } from "./text.js";
 import {
   addDays, computeAlerts, daysBetween, fm, goneCold, groupTasks, inDir, isDeskQuestion, loadProjects, num, openTasks, parseSettings,
   peopleCards, projectNames, projectPagePath, projectRecords, rankProjects, resolveTaskProject, taskCards, taskView, whereClear, TASK_GROUPS,
@@ -46,7 +47,7 @@ function nextStep(page: string): string {
   return "";
 }
 
-const NOOP = /^\W*(nothing|none|unchanged|no (new |recorded )?(work|activity|update|progress|change)s?|n\/?a)\b/i;
+const NOOP = new RegExp(`^[^\\p{L}\\p{N}]*(?:${NOTHING_WORDS}|unchanged|no (?:new |recorded )?(?:work|activity|update|progress|change)s?|n\\/?a)(?![\\p{L}\\p{N}])`, "iu");
 /** The date the page's Current Status was last updated, dated by the work it names when that is earlier. */
 function pageHeartbeat(page: string, today: string): string | null {
   const m = page.match(/^## Current Status\s*$([\s\S]*?)(?=^## |(?![\s\S]))/im);

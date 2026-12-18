@@ -127,7 +127,7 @@ Set or clear `manager:` in the same turn as any start or archive.
 
 ### How Each Verb Is Done
 
-Managers and workers are sessions in the operator's AI tool for agents (one that can start sessions), each started on a model passed explicitly: a manager on the Chief of Staff's own model, in its product's repository when it has code and with no repository otherwise. Every one reaches Harold through the same connector, added to that tool once. Use the tool's own way to do each of these:
+Managers and workers are sessions in the operator's agent harness: an agent harness, the kind that runs long sessions and can start further sessions (for example Claude Code, Codex, Antigravity or Grok Build), each started on a model passed explicitly: a manager on the Chief of Staff's own model, in its product's repository when it has code and with no repository otherwise. Every one reaches Harold through the same connector, added to that tool once. Use the tool's own way to do each of these:
 
 | Verb | What the tool needs to offer |
 |------|------------------------------|

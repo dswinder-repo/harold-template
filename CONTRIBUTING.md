@@ -6,7 +6,7 @@ Thank you for helping improve Harold. This page covers how to report a problem a
 
 - **Never paste your own Harold content.** Your Harold repository holds your notes, contacts and settings. An issue or pull request is public. Describe the problem in general terms, and strip names, keys and anything private from what you paste.
 - **Keep to Harold's machinery.** A contribution changes how Harold works for everyone: its structure, roles, playbooks, formats, the constitution or the connector. Your own notes, settings and preferences stay in your own Harold repository.
-- **Harold works the same in every AI tool, with whichever model it runs.** A change must not favor or assume one tool or model. General text says "AI tool" and names no product. Where products must be named, name every family in full and the same way, chat app then agent tool: Claude and Claude Code; ChatGPT and Codex; Gemini and Antigravity; Grok and Grok Build.
+- **Harold works the same in every AI tool, with whichever model it runs.** A change must not favor or assume one tool or model. General text says "AI tool" and names no product. Where products must be named, name every family in full and the same way, chat app then agent harness: Claude and Claude Code; ChatGPT and Codex; Gemini and Antigravity; Grok and Grok Build.
 - **Only what every user needs.** A change goes in only if you can say why every Harold user needs it. Anything that only makes sense for one person's way of working belongs in that person's own copy.
 
 ## Report a Problem

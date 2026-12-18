@@ -10,6 +10,7 @@
 // Left out on purpose: the checks that only make sense across a session (daily note exists, unpushed commits, lost links
 // against an old original, starter leak) and the keyword guess for a "Waiting on the owner" item with no task number.
 
+import { NOTHING_WORDS } from "./text.js";
 import { normTaskStatus, parseSettings } from "./cards.js";
 import { GithubError, type HaroldRepo } from "./github.js";
 import { repoSettings, waitingOnNames } from "./owner.js";
@@ -364,7 +365,7 @@ export function waitingItems(text: string, names: string[] = waitingOnNames()): 
   const line = waitingLine(text, names);
   if (!line) return null;
   const val = line.value.trim();
-  if (/^(nothing|none|no\b|n\/a|—|-|\.)/i.test(val)) return null;
+  if (new RegExp(`^(?:(?:${NOTHING_WORDS})(?![\\p{L}\\p{N}])|no\\b|n\\/a|—|-|\\.)`, "iu").test(val)) return null;
   return val.split(/;\s+|\s\(\d\)\s/).map(x => x.trim()).filter(x => x.length >= 3);
 }
 
