@@ -132,6 +132,14 @@ export class HaroldRepo {
     return Buffer.from(await r.arrayBuffer());
   }
 
+  /** The same tarball as a stream, read as it downloads (getSnapshot), so the archive is never held whole. */
+  async tarballStream(sha: string): Promise<ReadableStream<Uint8Array>> {
+    const r = await this.api("GET", `/repos/${this.repo}/tarball/${sha}`, undefined, "application/vnd.github+json");
+    if (!r.ok) await this.fail(r, "download repository");
+    if (!r.body) throw new GithubError(502, "download repository: GitHub sent no body");
+    return r.body as ReadableStream<Uint8Array>;
+  }
+
   /** One commit that adds or replaces files, accepted only if the branch is still at `expectedHead`: the branch update is a
    *  fast-forward or it is refused (GithubError 409/422), so two writers can never both build on the same parent. */
   async commitAtHead(expectedHead: string, files: { path: string; text: string | null }[], message: string): Promise<{ commit: string }> {

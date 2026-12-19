@@ -6,7 +6,7 @@ type Json = Record<string, unknown>;
 const res = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /** A gzipped tar the way GitHub serves a repository: a pax global header, one top folder, long names through pax records. */
-export function tarballOf(files: Map<string, string>, top = "owner-login-harold-abc1234"): Buffer {
+export function tarballOf(files: Map<string, string | Buffer>, top = "owner-login-harold-abc1234"): Buffer {
   const blocks: Buffer[] = [];
   const header = (name: string, size: number, type: string, prefix = "") => {
     const h = Buffer.alloc(512);
@@ -22,7 +22,7 @@ export function tarballOf(files: Map<string, string>, top = "owner-login-harold-
   const g = pax({ comment: "fake" }); blocks.push(header("pax_global_header", g.length, "g")); body(g);
   blocks.push(header(`${top}/`, 0, "5"));
   for (const [path, text] of files) {
-    const data = Buffer.from(text, "utf8"), full = `${top}/${path}`;
+    const data = typeof text === "string" ? Buffer.from(text, "utf8") : text, full = `${top}/${path}`;
     if (full.length > 100) { const x = pax({ path: full }); blocks.push(header("PaxHeader", x.length, "x")); body(x); blocks.push(header(full.slice(-100), data.length, "0")); }
     else blocks.push(header(full, data.length, "0"));
     body(data);
@@ -66,6 +66,7 @@ export class FakeGithub {
   private pendingTrees = new Map<string, { path: string; sha: string | null }[]>();
   private pendingCommits = new Map<string, { parent: string; tree: string; message: string }>();
   commits: { sha: string; message: string; paths: string[] }[] = [];
+  tarballFailAfter?: number;                 // the next tarball download breaks after this many bytes
   beforeRefUpdate?: () => void;              // runs once just before the next ref update: simulates a concurrent writer
   bump() { this.head = this.sha(`head${++this.counter}`); }
 
@@ -129,7 +130,16 @@ export class FakeGithub {
     }
     const repoRoot = url.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)$/)?.[1] ?? "";
     if (method === "GET" && /^\/commits\/[^/]+$/.test(repoRoot) && new Headers(init?.headers).get("accept") === "application/vnd.github.sha" && !/^\/commits\/[0-9a-f]{40}$/.test(repoRoot)) { this.headCalls++; return new Response(this.head, { status: 200 }); }
-    if (method === "GET" && repoRoot.startsWith("/tarball/")) { this.tarballs++; return new Response(tarballOf(this.files) as unknown as BodyInit, { status: 200, headers: { "Content-Type": "application/x-gzip" } }); }
+    if (method === "GET" && repoRoot.startsWith("/tarball/")) {
+      this.tarballs++;
+      const gz = tarballOf(new Map<string, string | Buffer>([...this.files, ...this.bins]));
+      const cut = this.tarballFailAfter;
+      if (cut === undefined) return new Response(gz as unknown as BodyInit, { status: 200, headers: { "Content-Type": "application/x-gzip" } });
+      this.tarballFailAfter = undefined;
+      // The download breaks after `cut` bytes, the way a dropped connection does.
+      const body = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array(gz.subarray(0, cut))); c.error(new TypeError("terminated")); } });
+      return new Response(body, { status: 200, headers: { "Content-Type": "application/x-gzip" } });
+    }
     if (method === "GET" && /^\/git\/commits\/[0-9a-f]+$/.test(repoRoot)) return res(200, { sha: repoRoot.slice(13), tree: { sha: `tree-${repoRoot.slice(13)}` } });
     if (method === "POST" && repoRoot === "/git/blobs") { const b = JSON.parse(String(init?.body)); const bytes = b.encoding === "base64" ? Buffer.from(b.content, "base64") : Buffer.from(b.content, "utf8"); const sha = this.sha(bytes); this.blobs.set(sha, bytes); return res(201, { sha }); }
     if (method === "GET" && /^\/git\/blobs\/[0-9a-f]{40}$/.test(repoRoot)) {

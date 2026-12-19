@@ -2,7 +2,8 @@
 // "Today" in every test that uses it is Thursday 2026-12-17, 9:00 AM New York (14:00 UTC).
 
 import { FakeGithub } from "./fakes.js";
-import { PROJECT_TEMPLATE, personPage, projectPage, seedHarold } from "./harold-fixtures.js";
+import { PROJECT_TEMPLATE, mapEntry, personPage, projectPage, seedHarold } from "./harold-fixtures.js";
+import { addDays } from "../../src/cards.js";
 
 export const NOW = new Date("2026-12-17T14:00:00Z");
 export const TODAY = "2026-12-17";
@@ -40,4 +41,47 @@ export function seedWork(gh: FakeGithub) {
   gh.files.set("meetings/2026-12-15 Atlas kickoff.md", "---\ntags: [meeting]\nproject: Atlas\ndate: 2026-12-15\nlast_updated: 2026-12-15\n---\n# Atlas kickoff\n\n## Summary\n\nWe discussed the construction loan guarantee with [[Sam Lee]].\n\n## Action Items\n\n- Send the revised deck (H-2)\n- Call the lender about the guarantee\n\n## Key Points\n\n- Loan covers 75%.\n\n## Related\n\n- [[Atlas]]\n");
   gh.files.set("research/Loan structures.md", "---\ntags: [intel]\nproject: Atlas\nlast_updated: 2026-12-12\n---\n# Loan structures\n\n## Summary\n\nA guarantee backs the construction loan; fee is 1%.\n\n## Detail\n\nText.\n\n## What It Means for Us\n\nText.\n\n## Sources\n\nText.\n\n## Related\n\n- [[Atlas]]\n");
   gh.files.set("daily/2026-12-16 Harold - Chief of Staff.md", "---\ntags: [daily]\ndate: 2026-12-16\nsession: Harold - Chief of Staff\nproject: Atlas\n---\n# 2026-12-16 — Harold - Chief of Staff\n\n## What Was Done\n\n- Filed things.\n\n## Contacts Touched\n\n- none\n\n## Files Changed\n\n- none\n\n## Next\n\n- none\n");
+}
+
+const DESK_BODY = (i: number) => `Why now: the vendor holds the price until Friday (${i}).\nBlocks: the build plan\nRecommendation: take the cheaper one, it is good enough\nOptions: Vendor A || Vendor B (recommended) || Wait a month\n${i % 3 === 0 ? "Urgent: yes\n" : ""}Asked by: Atlas : PM\nAsked: 2026-12-16T10:0${i % 10}Z\n`;
+
+/** A realistic office: 25 projects under 5 organizations, 200 tasks of every kind, people with follow-ups, briefs. */
+export function seedOffice(g: FakeGithub) {
+  const orgs = ["North", "South", "East", "West", "Home"];
+  const entries: string[] = [];
+  const projects: string[] = [];
+  for (const [i, o] of orgs.entries()) {
+    entries.push(mapEntry(o, { folder: `projects/${o}`, type: i % 2 ? "organization" : "organisation", aliases: o }));
+    for (let k = 1; k <= 4; k++) {
+      const name = `${o} ${k}`, folder = `projects/${o}/${name}`;
+      projects.push(name);
+      entries.push(mapEntry(name, { folder, type: "workstream", aliases: name, card: `${folder}/${name}.md`, ...(k === 4 && i === 4 ? { status: "archived" } : {}) }));
+      const page = projectPage({ stamp: `_Updated 2026-12-${String(1 + ((i * 4 + k) % 16)).padStart(2, "0")} 10:00 UTC by the PM_` })
+        .replace("folder: projects/Acme/Atlas", `folder: ${folder}`).replace("# Atlas", `# ${name}`)
+        .replace("status: active", `status: active${k % 2 ? `\nmanager: pm-${name.toLowerCase().replace(/ /g, "-")}` : ""}\nnext_step: Next for ${name}`);
+      g.files.set(`${folder}/${name}.md`, page);
+    }
+  }
+  const map = g.files.get("office/projects.md")!;
+  g.files.set("office/projects.md", `${map}\n${entries.join("\n")}`);
+  const pool = ["Atlas", ...projects, "global"];
+  const dueOf = (n: number) => [addDays(TODAY, -(1 + (n % 9))), TODAY, addDays(TODAY, 1), addDays(TODAY, 2), addDays(TODAY, 5), addDays(TODAY, 30), ""][n % 7];
+  for (let n = 10; n < 210; n++) {
+    const t: TaskSpec = { id: `H-${n}`, title: `Task number ${n}`, project: pool[n % pool.length], due: dueOf(n), urgency: ["high", "medium", "low"][n % 3] };
+    if (n % 11 === 0) t.status = "in progress";
+    if (n % 13 === 0) t.status = "done";
+    if (n % 17 === 0) t.status = "canceled";
+    if (n % 19 === 0) { t.title = `Blocker: waiting on Sam Lee for H-${n - 1}`; t.created = "2026-12-01"; }
+    if (n % 23 === 0) { t.title = `[desk-question] Pick a vendor ${n}?`; t.file = `desk-question Pick a vendor ${n}`; }
+    putTask(g, t);
+    const p = `tasks/${t.file ?? t.title.replace(/[:\[\]]/g, "")}.md`;
+    let text = g.files.get(p)!;
+    if (t.status === "done") text = text.replace("completed: 2026-12-05", `completed: ${addDays(TODAY, -(n % 10))}`);
+    if (n % 23 === 0) text = text.replace(/\n\nNotes for .*\n$/, `\n\n${DESK_BODY(n)}`);
+    g.files.set(p, text);
+  }
+  for (let n = 0; n < 12; n++) g.files.set(`people/Person ${n}.md`, person({ warmth: "Warm", last_contact: "2026-11-20", next_followup: addDays(TODAY, n - 6), status: n === 1 ? "archived" : "active" }));
+  for (const d of ["2026-12-17", "2026-12-16", "2026-12-14"]) g.files.set(`office/briefs/${d}.md`, `# Brief ${d}\n`);
+  g.files.set("office/briefs/2026-12-16 wrap-up.md", "# Wrap-up\n");
+  g.files.set("office/briefs/README.md", "# Briefs\n");
 }
