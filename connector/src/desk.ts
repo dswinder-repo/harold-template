@@ -29,3 +29,18 @@ export function deskAnswerFindings(text: string): Finding[] {
   }
   return out;
 }
+
+/** A desk question's body lines as the desks read them ("Key: value" at a line start; formats/task.md, the desk-question form).
+ *  Options are split on "||"; the one marked "(recommended)" is named by its index, with the mark removed. */
+export interface DeskQuestionLines { why: string; blocks: string; recommendation: string; options: string[]; recommended: number | null; urgent: boolean; asked_by: string; asked: string }
+export function deskQuestionLines(text: string): DeskQuestionLines {
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+  const line = (k: string) => (body.match(new RegExp(`^${k}:[ \\t]*(.*)$`, "im"))?.[1] ?? "").trim();
+  let recommended: number | null = null;
+  const options = line("Options").split("||").map(s => s.trim()).filter(Boolean).map((o, i) => {
+    if (!/\(recommended\)/i.test(o)) return o;
+    if (recommended === null) recommended = i;
+    return o.replace(/\s*\(recommended\)\s*/i, " ").trim();
+  });
+  return { why: line("Why now"), blocks: line("Blocks"), recommendation: line("Recommendation"), options, recommended, urgent: /^(yes|true|y)\b/i.test(line("Urgent")), asked_by: line("Asked by"), asked: line("Asked") };
+}

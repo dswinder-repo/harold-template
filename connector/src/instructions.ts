@@ -29,7 +29,7 @@ How to work with it:
 - Tell the owner in one plain line what you saved, as a chief of staff texts the person they work for: short, plain, no file paths or machinery.
 - Last step of a turn: harold_check, then fix what it lists.
 
-Tools (each description has the detail): file_list, file_read, file_read_many, file_write, file_remove; harold_search, harold_related, harold_where, harold_status, task_list, task_create, task_update, log_contact, harold_check; memo_send, waiting_mail; record_edit, file_download, file_upload, file_promote. Every one takes an optional ref (branch).
+Tools (each description has the detail): file_list, file_read, file_read_many, file_write, file_remove; harold_search, harold_related, harold_where, harold_status, task_list, task_create, task_update, log_contact, harold_check, desk_snapshot; memo_send, waiting_mail; record_edit, file_download, file_upload, file_promote. Every one takes an optional ref (branch).
 
 Writing: pass the sha from file_read to file_write; omit it to create. A write is checked against Harold's filing rules (formats/) and refused with code "filing" and a numbered fix list; nothing is saved, so fix and write again. On "conflict", re-read, re-apply and retry once. Writes are limited to the folders tasks, people, companies, projects, meetings, office, research, daily, roles, playbooks, formats and archive, and the file AGENTS.md. Error codes: conflict, not_found, forbidden, invalid, secret, too_large, binary, filing.`;
 

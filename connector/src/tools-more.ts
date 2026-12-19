@@ -1,5 +1,5 @@
 // The working tools beyond the file tools: search, related notes, where a topic lives, status, tasks, contacts and the
-// day-level filing check. Nine tools in all. The six that only read are marked
+// day-level filing check, and the desk's first screen in one call. Ten tools in all. The seven that only read are marked
 // read-only; the three that write (task_create, task_update, log_contact) each make one commit and say what they wrote.
 
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
@@ -17,10 +17,11 @@ import { todayInZone } from "./orientation.js";
 import { DOC_TYPES, related, search } from "./search.js";
 import { getSnapshot } from "./snapshot.js";
 import { STATUS_SECTIONS, settingsOf, status, taskList, where } from "./status.js";
+import { deskSnapshot } from "./desk-snapshot.js";
 import { READ, WRITE, FileToolError, guard, refField, refOf } from "./toolkit.js";
 import type { ToolDeps } from "./tools.js";
 
-export const MORE_TOOL_NAMES = ["harold_search", "harold_related", "harold_where", "harold_status", "task_list", "task_create", "task_update", "log_contact", "harold_check"] as const;
+export const MORE_TOOL_NAMES = ["harold_search", "harold_related", "harold_where", "harold_status", "task_list", "task_create", "task_update", "log_contact", "harold_check", "desk_snapshot"] as const;
 
 export function registerMoreTools(server: McpServer, deps: ToolDeps) {
   const repoAt = (ctx: ServerContext, ref?: string) => deps.repoFor(ctx).withBranch(refOf(ref));
@@ -83,6 +84,16 @@ export function registerMoreTools(server: McpServer, deps: ToolDeps) {
     const r = status(snap.files, todayInZone(new Date(), zoneOf(settingsOf(snap.files)).tz).iso, sections, project) as Record<string, unknown>;
     if (typeof r.error === "string") throw new FileToolError("not_found", r.error);
     return { ...r, as_of: asOf(snap.head) };
+  }));
+
+  server.registerTool("desk_snapshot", {
+    title: "The desk's first screen",
+    description: personalize("Everything the desk's first screen needs, in one call from one snapshot of the repository: today in the owner's time zone, the time zone and the operator's name; counts (decisions waiting on the owner, tasks overdue, tasks due within 2 days, follow-ups past their date, tasks finished today); the open desk questions with their parsed lines (why, blocks, recommendation, options with the recommended one, urgent, asked by, asked); the overdue and due-soon tasks; every active and quiet project with its organization, status, manager, next step and open-task count, and each organization's rollup; whether today's brief exists and the earlier brief dates; and the tasks finished in the last 7 days. The counts are the ones harold_status and task_list give. Read-only."),
+    inputSchema: z.object({ ref: refField }),
+    annotations: READ,
+  }, async ({ ref }, ctx) => guard(async () => {
+    const snap = await getSnapshot(repoAt(ctx, ref));
+    return { ...deskSnapshot(snap.files, todayInZone(new Date(), zoneOf(settingsOf(snap.files)).tz).iso), as_of: asOf(snap.head) };
   }));
 
   server.registerTool("task_list", {

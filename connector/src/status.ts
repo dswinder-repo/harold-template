@@ -19,7 +19,12 @@ const TERMINAL = ["archived", "autonomous"];
 const firstWord = (s?: string) => ((s || "").trim().toLowerCase().match(/^[a-z]+/) || [""])[0];
 // "organisation" is the spelling in older records; both are read as an organization.
 const ORG_TYPES = ["organization", "organisation"];
-const isOrg = (p: Project) => ORG_TYPES.includes((p.type || "").trim().toLowerCase()) && !TERMINAL.includes(firstWord(p.status));
+export const isOrg = (p: Project) => ORG_TYPES.includes((p.type || "").trim().toLowerCase()) && !TERMINAL.includes(firstWord(p.status));
+/** The projects under an organization: in its folder, or naming it as their parent. */
+export function orgKids(o: Project, projects: Project[]): Project[] {
+  const of = (o.folder || "").replace(/\/+$/, "");
+  return projects.filter(q => q !== o && !isOrg(q) && ((q.folder || "").startsWith(`${of}/`) && of || normName((q.parent || "").replace(/\s*\(.*$/, "")) === normName(o.name)));
+}
 const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 
 // ───────────── pulse ─────────────
@@ -128,8 +133,7 @@ export function pulse(files: Files, today: string, s: Settings = settingsOf(file
   const rest = items.filter(x => x.status !== "active" && x.status !== "quiet").sort((a, b) => a.name.localeCompare(b.name));
   const state = Object.fromEntries(items.map(x => [x.name, x.status]));
   const orgs = projects.filter(isOrg).map(o => {
-    const of = (o.folder || "").replace(/\/+$/, "");
-    const kids = projects.filter(q => q !== o && !isOrg(q) && ((q.folder || "").startsWith(`${of}/`) && of || normName((q.parent || "").replace(/\s*\(.*$/, "")) === normName(o.name)));
+    const kids = orgKids(o, projects);
     const a = kids.filter(k => state[k.name] === "active").map(k => k.name), qn = kids.filter(k => state[k.name] === "quiet").length;
     return { name: o.name, status: a.length ? "active" : "quiet", active_projects: a.length, quiet_projects: qn };
   });
