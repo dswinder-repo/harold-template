@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { FakeGithub } from "./fakes.js";
 import { OWNER, setTestEnv } from "./env.js";
 import { caller, connectHarold, type Harness } from "./harold-fixtures.js";
-import { seedWork, seedOffice, NOW, TODAY } from "./work-fixtures.js";
+import { seedWork, seedOffice, NOW, TODAY, person } from "./work-fixtures.js";
 import { clearSnapshots } from "../../src/snapshot.js";
 import { _resetSettingsCache } from "../../src/owner.js";
 import { deskQuestionLines } from "../../src/desk.js";
@@ -57,6 +57,11 @@ describe("desk_snapshot", () => {
     expect(d.projects.map((p: any) => [p.name, p.status, p.manager, p.next_step])).toEqual(st.pulse.projects.map((p: any) => [p.name, p.status, p.manager, p.next_step]));
     expect(d.organizations.map((o: any) => [o.name, o.status, o.active_projects, o.quiet_projects])).toEqual(st.pulse.organizations.map((o: any) => [o.name, o.status, o.active_projects, o.quiet_projects]));
     expect(d.projects).toHaveLength(st.pulse.projects.length);
+    // follow-ups and each project's page and last activity are harold_status's own
+    expect(d.follow_ups).toEqual(groups.follow_ups_past_their_date.map((a: any) => ({ name: a.name, due: a.due, days_overdue: a.days, source: a.source, ref: null })));
+    expect(d.follow_ups.length).toBeGreaterThan(0);
+    expect(d.projects.map((p: any) => [p.page, p.last_activity])).toEqual(st.pulse.projects.map((p: any) => [p.page, p.last ? { date: p.last.date, kind: p.last.label, title: p.last.title } : null]));
+    expect(d.projects.filter((p: any) => p.last_activity).length).toBeGreaterThan(0);
     for (const p of d.projects) {
       const open = sc(await call("task_list", { project: p.name, kind: "work" })).total_open + sc(await call("task_list", { project: p.name, kind: "blocker" })).total_open;
       expect(p.open_tasks, p.name).toBe(open);
@@ -64,6 +69,17 @@ describe("desk_snapshot", () => {
     expect(d.projects.find((p: any) => p.name === "North 2").org).toBe("North");
     const north = d.organizations.find((o: any) => o.name === "North");
     expect(north.open_tasks).toBe(d.projects.filter((p: any) => p.org === "North").reduce((n: number, p: any) => n + p.open_tasks, 0));
+  });
+
+  it("lists at most 50 follow-ups, oldest date first, and never cuts the count", async () => {
+    for (let n = 0; n < 60; n++) gh.files.set(`people/Late ${String(n).padStart(2, "0")}.md`, person({ warmth: "Warm", last_contact: "2026-10-01", next_followup: addDays(TODAY, -1 - (n % 20)) }));
+    const d = sc(await call("desk_snapshot", {}));
+    const st = sc(await call("harold_status", { sections: ["alerts"] }));
+    expect(d.counts.follow_ups).toBe(st.alerts.counts.follow_ups_past_due);
+    expect(d.counts.follow_ups).toBeGreaterThan(60);
+    expect(d.follow_ups).toHaveLength(50);
+    expect(d.follow_ups.map((f: any) => f.source)).toEqual(st.alerts.groups.follow_ups_past_their_date.slice(0, 50).map((a: any) => a.source));
+    expect(JSON.stringify(d).length).toBeLessThan(30_000);
   });
 
   it("parses each open desk question's lines", async () => {
